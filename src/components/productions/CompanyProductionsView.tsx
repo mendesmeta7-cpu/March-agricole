@@ -434,6 +434,7 @@ export default function CompanyProductionsView({
               production={production}
               onEdit={handleOpenEdit}
               onDelete={(prod) => setDeletingProduction(prod)}
+              isArchiving={isArchiveLoading && archivingProduction?.id === production.id}
               onArchive={(prod) => {
                 // A4 / D3 — archivage refusé tant qu'une campagne active ou suspendue y est rattachée
                 if (prod.has_engaging_campaign) {

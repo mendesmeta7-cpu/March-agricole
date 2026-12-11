@@ -18,6 +18,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { formatAmount, formatMoney, formatQuantityWithUnit } from "@/lib/utils/numberFormat";
+import { formatLocation } from "@/lib/utils/accountDisplay";
 
 interface CompanyOrderCardProps {
   order: OrderDetail;
@@ -128,8 +129,10 @@ export default function CompanyOrderCard({
               {order.reseller.business_name}
             </span>
             <span className="text-xs text-gray-500 block truncate">
-              {order.reseller.city ? `${order.reseller.city}, ` : ""}
-              {order.reseller.provinces?.name || order.delivery_province?.name || "RDC"}
+              {formatLocation(
+                order.reseller.city,
+                order.reseller.provinces?.name || order.delivery_province?.name
+              )}
             </span>
           </div>
         </div>

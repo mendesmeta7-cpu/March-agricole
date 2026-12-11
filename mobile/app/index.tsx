@@ -8,7 +8,8 @@ import { colors, spacing } from "@/theme";
 
 /**
  * Aiguillage à l'ouverture, sur le modèle du middleware du Web (src/lib/supabase/middleware.ts) :
- * pas de session → connexion ; rôle non attribué ou onboarding incomplet → onboarding ;
+ * pas de session → accueil (page d'accueil du Web : connexion ou création de compte) ;
+ * rôle non attribué ou onboarding incomplet → onboarding ;
  * Société et Revendeur → leur espace ; administrateur → le Web (hors périmètre mobile, ADR-067).
  */
 export default function Index() {
@@ -39,7 +40,7 @@ export default function Index() {
   }
 
   const session = state.session;
-  if (!session) return <Redirect href="/login" />;
+  if (!session) return <Redirect href="/welcome" />;
   if (session.role === "unassigned" || !session.onboardingCompleted) return <Redirect href="/onboarding" />;
   if (session.role === "company") return <Redirect href="/company" />;
   if (session.role === "reseller") return <Redirect href="/reseller" />;

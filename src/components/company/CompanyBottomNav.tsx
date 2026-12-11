@@ -21,10 +21,13 @@ import Drawer from "@/components/ui/Drawer";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { logoutAction } from "@/lib/actions/auth";
 import { createClient } from "@/lib/supabase/client";
+import CompteurIndisponible from "@/components/ui/CompteurIndisponible";
 
 export interface CompanyBottomNavProps {
-  unreadNotificationsCount?: number;
-  pendingOrdersCount?: number;
+  /** null : lecture en échec, pastilles « Indisponible » (jamais 0) */
+  unreadNotificationsCount?: number | null;
+  /** null : lecture en échec, pastilles « Indisponible » (jamais 0) */
+  pendingOrdersCount?: number | null;
   entityName?: string;
   userName?: string;
   userEmail?: string;
@@ -76,7 +79,8 @@ export default function CompanyBottomNav({
       label: "Commandes",
       href: "/dashboard/company/orders",
       icon: ShoppingBag,
-      badge: pendingOrdersCount > 0 ? pendingOrdersCount : undefined,
+      badge: pendingOrdersCount !== null && pendingOrdersCount > 0 ? pendingOrdersCount : undefined,
+      indisponible: pendingOrdersCount === null,
       isActive:
         pathname === "/dashboard/company/orders" ||
         pathname.startsWith("/dashboard/company/orders/"),
@@ -105,7 +109,11 @@ export default function CompanyBottomNav({
       description: "Alertes commandes, messages et évolutions du marché",
       href: "/dashboard/company/notifications",
       icon: Bell,
-      badge: unreadNotificationsCount > 0 ? unreadNotificationsCount : undefined,
+      badge:
+        unreadNotificationsCount !== null && unreadNotificationsCount > 0
+          ? unreadNotificationsCount
+          : undefined,
+      indisponible: unreadNotificationsCount === null,
     },
     {
       id: "profile",
@@ -174,7 +182,14 @@ export default function CompanyBottomNav({
                         : "stroke-[1.8] text-gray-500"
                     }`}
                   />
-                  {/* Badge commandes en attente sur l'onglet */}
+                  {/* Badge commandes en attente sur l'onglet (« ? » neutre si la lecture a échoué) */}
+                  {tab.indisponible && (
+                    <CompteurIndisponible
+                      forme="pastille"
+                      libelle="Nombre de commandes en attente indisponible"
+                      className="absolute -top-1 -right-1.5"
+                    />
+                  )}
                   {typeof tab.badge === "number" && tab.badge > 0 && (
                     <span className="absolute -top-1 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-700 text-white text-[11px] font-extrabold flex items-center justify-center shadow-2xs">
                       {tab.badge > 9 ? "9+" : tab.badge}
@@ -195,7 +210,11 @@ export default function CompanyBottomNav({
           <button
             type="button"
             onClick={() => setIsMoreSheetOpen(true)}
-            aria-label="Plus d'options de navigation"
+            aria-label={
+              unreadNotificationsCount === null
+                ? "Plus d'options de navigation, nombre de notifications non lues indisponible"
+                : "Plus d'options de navigation"
+            }
             aria-expanded={isMoreSheetOpen}
             className={`flex flex-col items-center justify-center flex-auto h-full py-1 px-0.5 transition-colors relative rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-forest-600 ${
               isMoreActive
@@ -211,8 +230,14 @@ export default function CompanyBottomNav({
                     : "stroke-[1.8] text-gray-500"
                 }`}
               />
-              {/* Badge si notifications non lues */}
-              {unreadNotificationsCount > 0 && (
+              {/* Badge si notifications non lues (« ? » neutre si la lecture a échoué) */}
+              {unreadNotificationsCount === null ? (
+                <CompteurIndisponible
+                  forme="pastille"
+                  libelle="Nombre de notifications non lues indisponible"
+                  className="absolute -top-1 -right-1.5"
+                />
+              ) : unreadNotificationsCount > 0 && (
                 <span className="absolute -top-1 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-forest-700 text-white text-[11px] font-extrabold flex items-center justify-center shadow-2xs">
                   {unreadNotificationsCount > 9 ? "9+" : unreadNotificationsCount}
                 </span>
@@ -298,6 +323,9 @@ export default function CompanyBottomNav({
                         <span className="text-xs sm:text-sm font-bold truncate">
                           {sec.label}
                         </span>
+                        {sec.indisponible && (
+                          <CompteurIndisponible libelle="Nombre de notifications non lues indisponible" />
+                        )}
                         {typeof sec.badge === "number" && sec.badge > 0 && (
                           <span className="text-[11px] font-extrabold px-1.5 py-0.5 rounded-full bg-forest-700 text-white">
                             {sec.badge > 99 ? "99+" : sec.badge}

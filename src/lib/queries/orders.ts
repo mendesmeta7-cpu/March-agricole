@@ -945,7 +945,7 @@ export async function getCompanyOrdersForFinancials(
  * - Le résultat provient directement du header content-range de PostgREST.
  * - Le filtre company_id garantit l'isolation stricte multi-tenant.
  */
-export async function getCompanyPendingOrdersCount(companyId: string): Promise<number> {
+export async function getCompanyPendingOrdersCount(companyId: string): Promise<number | null> {
   const supabase = await createClient();
 
   const { count, error } = await supabase
@@ -954,11 +954,12 @@ export async function getCompanyPendingOrdersCount(companyId: string): Promise<n
     .eq("company_id", companyId)
     .eq("status", "pending");
 
+  // Lecture en échec : null (pastille « Indisponible »), jamais un faux 0 (finitions UX du 2026-11-20).
   if (error) {
     console.error("Erreur comptage des commandes en attente:", error);
-    return 0;
+    return null;
   }
 
-  return count || 0;
+  return count ?? 0;
 }
 

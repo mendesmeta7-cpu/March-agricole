@@ -30,6 +30,7 @@ import {
   Info,
 } from "lucide-react";
 import { formatAmount, formatMoney, formatQuantity, formatQuantityWithUnit, unitLabel } from "@/lib/utils/numberFormat";
+import { formatLocation } from "@/lib/utils/accountDisplay";
 
 interface ResellerOrderDetailDrawerProps {
   order: OrderDetail | null;
@@ -475,8 +476,7 @@ export default function ResellerOrderDetailDrawer({
                   {order.company.name}
                 </span>
                 <span className="text-xs text-gray-500 block">
-                  {order.company.city ? `${order.company.city}, ` : ""}
-                  {order.company.provinces?.name || "RDC"}
+                  {formatLocation(order.company.city, order.company.provinces?.name)}
                 </span>
               </div>
             </div>

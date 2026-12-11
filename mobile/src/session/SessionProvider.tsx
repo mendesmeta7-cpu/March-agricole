@@ -34,6 +34,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     void refresh();
   }, [refresh]);
 
+  // Session fermée hors de l'application (feuille de route § 13.4) : retour à l'accueil.
+  useEffect(() => services.auth.onSessionEnded?.(() => setState({ status: "ready", session: null })), []);
+
   const value = useMemo(() => ({ state, refresh, setSession }), [state, refresh, setSession]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

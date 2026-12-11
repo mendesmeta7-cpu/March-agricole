@@ -26,6 +26,7 @@ import {
 import Link from "next/link";
 import { formatProductionSeasonCalendar } from "@/lib/utils/seasonalMonths";
 import { formatQuantityWithUnit } from "@/lib/utils/numberFormat";
+import { formatLocation } from "@/lib/utils/accountDisplay";
 import type { Metadata } from "next";
 
 // Lot UX/UI 6B (NAV-04) : titre d'onglet propre à la page.
@@ -83,11 +84,11 @@ export default async function ResellerProductionDetailPage(props: ResellerProduc
 
   const { plantingPeriod, harvestPeriod, hasPlanting, hasHarvest } = formatProductionSeasonCalendar(production);
 
-  const provinceName = (production.company as any)?.provinces?.name || "";
-  const countryName = (production.company as any)?.countries?.name || "RDC";
-  const locationDisplay = [production.location_name, provinceName, countryName]
-    .filter(Boolean)
-    .join(", ");
+  // Mission corrective A5 : seules les parties renseignées (aucun pays supposé).
+  const companyProvinceName = (production.company as any)?.provinces?.name;
+  const companyCountryName = (production.company as any)?.countries?.name;
+  const locationDisplay = formatLocation(production.location_name, companyProvinceName, companyCountryName);
+  const companyLocation = formatLocation(companyProvinceName, companyCountryName);
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -268,7 +269,7 @@ export default async function ResellerProductionDetailPage(props: ResellerProduc
                     {production.company.name}
                   </span>
                   <span className="text-xs text-gray-500 block truncate">
-                    {provinceName}, {countryName}
+                    {companyLocation}
                   </span>
                 </div>
               </Link>

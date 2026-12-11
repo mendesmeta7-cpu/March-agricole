@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { getAppUrl, sanitizeRedirectPath } from "@/lib/utils/url";
 import { RECOVERY_PROOF_COOKIE } from "@/lib/auth/recoveryProof";
+import { parseResellerType } from "@/lib/utils/resellerType";
 
 export interface AuthActionResult {
   success?: boolean;
@@ -432,7 +433,8 @@ export async function completeOnboardingAction(
     companyName = formData.get("companyName")?.toString().trim() || null;
     companyDescription = formData.get("companyDescription")?.toString().trim() || null;
     companyAddress = formData.get("companyAddress")?.toString().trim() || null;
-    // companyPhone est pré-rempli depuis le champ dédié Société (rétrocompatibilité) ou du champ commun
+    // Numéro PUBLIC de la Société (champ dédié), indépendant du numéro privé du compte (décision du
+    // 2026-12-03) : vide s'il n'est pas saisi, jamais complété par le champ « phone » du compte.
     companyPhone = formData.get("companyPhone")?.toString().trim() || null;
 
     if (!companyName) {
@@ -440,12 +442,14 @@ export async function completeOnboardingAction(
     }
   } else if (role === "reseller") {
     businessName = formData.get("businessName")?.toString().trim() || null;
-    resellerType = formData.get("resellerType")?.toString().trim() || "wholesaler";
     deliveryAddress = formData.get("deliveryAddress")?.toString().trim() || null;
 
-    if (![ "wholesaler", "semi_wholesaler", "retailer", "processor"].includes(resellerType)) {
-      resellerType = "wholesaler";
+    // Mission A5 (BR-RES-04) : type choisi explicitement, jamais « wholesaler » par défaut.
+    const typeCheck = parseResellerType(formData.get("resellerType")?.toString());
+    if (!typeCheck.ok) {
+      return { error: typeCheck.error };
     }
+    resellerType = typeCheck.value;
   }
 
   // AUTH-5.14 : Lecture du champ téléphone commun (champ "phone" du formulaire OnboardingForm)
@@ -464,9 +468,10 @@ export async function completeOnboardingAction(
     return { error: "Votre session a expiré ou est invalide. Veuillez vous reconnecter." };
   }
 
-  // AUTH-5.14 : Mise à jour préalable de profiles.phone si un téléphone commun a été saisi.
-  // Ceci permet notamment au COALESCE de la RPC (v_profile.phone) de l'utiliser pour la Société,
-  // et constitue le seul vecteur de sauvegarde du téléphone pour le Revendeur.
+  // AUTH-5.14 : Mise à jour préalable de profiles.phone (numéro privé du compte) si un téléphone
+  // commun a été saisi ; seul vecteur de sauvegarde du téléphone pour le Revendeur. Depuis la
+  // décision du 2026-12-03, ce numéro n'alimente plus le téléphone public de la Société : tant que
+  // MP-2 n'est pas appliquée, la RPC en production le recopie encore quand companyPhone est vide.
   if (sharedPhone) {
     const { error: phoneUpdateError } = await supabase
       .from("profiles")

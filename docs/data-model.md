@@ -127,6 +127,7 @@ erDiagram
 * `city` : `VARCHAR(100)`
 * `delivery_address` : `TEXT`
 * `reseller_type` : `VARCHAR(50) NOT NULL DEFAULT 'wholesaler' CHECK (reseller_type IN ('wholesaler', 'semi_wholesaler', 'retailer', 'processor'))`
+  * *Mission A5 (2026-11-29, ADR-083, BR-RES-04)* : l'application Web et Radiza Mobile exigent un type choisi explicitement et refusent un type absent ou invalide ; la valeur par défaut de la colonne et le repli `'wholesaler'` de `complete_user_onboarding` restent dans la base. Proposé, **non exécuté** : migration retirant ce repli de la fonction (erreur pour un type absent ou invalide) et, au choix, `ALTER COLUMN reseller_type DROP DEFAULT` ; NOT NULL et CHECK conservés, aucune donnée existante modifiée.
 * `created_at`, `updated_at` : `TIMESTAMPTZ NOT NULL DEFAULT NOW()`
 * *Index* : `idx_resellers_province_id`, `idx_resellers_country_id`
 * *Trigger* : `trg_resellers_updated_at`
@@ -223,6 +224,7 @@ erDiagram
 * `status` : `VARCHAR(30) NOT NULL DEFAULT 'proposed' CHECK (status IN ('proposed', 'accepted', 'ordered', 'refused', 'cancelled'))`
 * `created_at`, `updated_at` : `TIMESTAMPTZ NOT NULL DEFAULT NOW()`
 * *Contrainte* : `UNIQUE (demand_id, company_id)`
+* *Colonne proposée, non appliquée (ADR-083, 2026-11-29)* : `estimated_delivery_date DATE NULL` (date de livraison estimée d'une proposition). Absente du schéma : le champ a été retiré du formulaire du Web en attendant la migration. Fonctionnalité conservée : réintroduction prévue au plan d'intégration Supabase (guide mobile §4.1), sur le Web et le mobile (enregistrement, lecture, affichage).
 * *Index* : `idx_demand_responses_demand_id`, `idx_demand_responses_company_id`, `idx_demand_responses_status`
 * *Trigger* : `trg_demand_responses_updated_at`
 
@@ -377,7 +379,7 @@ Procédure transactionnelle `SECURITY DEFINER` créant une commande ferme depuis
 
 ---
 
-## 4. FONCTIONS ET TRIGGERS AJOUTÉS PAR LES MIGRATIONS 29 À 31 (2026-11-01/02 — NON APPLIQUÉES)
+## 4. FONCTIONS ET TRIGGERS AJOUTÉS PAR LES MIGRATIONS 29 À 33 (2026-11-01 À 06 — APPLIQUÉES EN PRODUCTION, CONSTAT DU 2026-11-24, ADR-076)
 
 | Objet | Migration | Rôle |
 | :--- | :--- | :--- |
@@ -404,4 +406,21 @@ Procédure transactionnelle `SECURITY DEFINER` créant une commande ferme depuis
 | `technical_operation_identity()` | 32 | Identité d'une opération sans utilisateur : session directe avec motif, sinon NULL (interne) |
 | `authorize_campaign_reopening(uuid)` | 32 | Autorise ou refuse une réouverture, renvoie l'identité à journaliser (interne) |
 | `update_destination_order_deadline(uuid, date)` | 32 (redéfinie) | Fonction de la 030 avec la date du jour en UTC |
-| Tâche `radiza_close_expired_campaigns` | 33 | `pg_cron`, tous les jours à 00 h 05 UTC, **créée inactive** |
+| Tâche `radiza_close_expired_campaigns` | 33 | `pg_cron`, tous les jours à 00 h 05 UTC, **créée inactive** ; active depuis le 2026-11-07, activation autorisée par le propriétaire du projet (ADR-076) |
+
+---
+
+## 5. NOTES INTERNES PRIVÉES (MIGRATIONS 035 ET 036 — PRÉPARÉES, NON APPLIQUÉES, ADR-076)
+
+`company_product_private_notes` (une ligne au plus par produit d'une société) :
+
+| Colonne | Type | Contrainte |
+| :--- | :--- | :--- |
+| `company_product_id` | `uuid` | Clé primaire |
+| `company_id` | `uuid` | NOT NULL ; avec `company_product_id`, clé étrangère vers `company_products (id, company_id)`, différée, ON DELETE et ON UPDATE CASCADE |
+| `notes` | `text` | NOT NULL, non vide (`btrim(notes) <> ''`) |
+| `created_at`, `updated_at` | `timestamptz` | `now()` ; `updated_at` tenu par `update_updated_at_column` |
+
+* `company_products` reçoit la contrainte unique `company_products_id_company_id_key (id, company_id)`, cible de la clé composite.
+* Après la 035, `company_products.notes` reste présente mais toujours vide (`company_products_notes_legacy_empty`, déclencheur `trg_company_products_divert_legacy_notes`) ; la 036 la supprime.
+* Entités inchangées : un produit d'une société (`company_products`) reste distinct de sa note interne, qui n'est ni une production, ni une campagne, ni une commande.

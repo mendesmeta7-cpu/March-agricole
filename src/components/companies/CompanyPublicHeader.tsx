@@ -4,6 +4,7 @@ import { useState } from "react";
 import { PublicCompanyProfile } from "@/lib/queries/companies";
 import { Building2, MapPin, Calendar, Sparkles, CheckCircle2, ShieldCheck, ImageOff } from "lucide-react";
 import Badge from "@/components/ui/Badge";
+import { joinLocation } from "@/lib/utils/accountDisplay";
 
 interface CompanyPublicHeaderProps {
   company: PublicCompanyProfile;
@@ -23,11 +24,8 @@ export default function CompanyPublicHeader({ company }: CompanyPublicHeaderProp
     }
   })();
 
-  const provinceName = company.provinces?.name || "";
-  const countryName = company.countries?.name || "RDC";
-  const locationDisplay = [company.city, provinceName, countryName]
-    .filter(Boolean)
-    .join(", ");
+  // Mission corrective A5 : seules les parties renseignées (aucun pays supposé) ; rien si aucune.
+  const locationDisplay = joinLocation(company.city, company.provinces?.name, company.countries?.name);
 
   return (
     <div className="bg-white rounded-3xl border border-gray-200/80 p-6 sm:p-8 shadow-xs relative overflow-hidden">

@@ -1,0 +1,26 @@
+-- ============================================================================
+-- ⚠️  MIGRATION NON APPLIQUÉE — AUTORISATION EXPLICITE REQUISE AVANT TOUTE EXÉCUTION
+-- ============================================================================
+-- 037 — Rattrapage : suppression de la politique products_select_active (chantier C1, ADR-076)
+-- Préparée le 2026-11-24.
+--
+-- CONSTAT (cartographie C1 du 2026-11-24, lecture seule)
+--   La migration 008 crée sur public.products la politique permissive
+--     products_select_active : FOR SELECT USING (is_active = TRUE OR current_user_role() = 'admin')
+--   Le script de la 008 enregistré dans l'historique distant (20260909084038) la contient bien,
+--   mais elle est ABSENTE de la production, et aucune migration du dépôt ne la supprime : elle a
+--   été retirée hors migration. La 014 a remplacé les politiques de products sans la viser.
+--
+-- RISQUE
+--   Aucun en production (politique absente). Mais toute base reconstruite depuis le dépôt
+--   (environnement de test, reprise après incident) la recréerait : combinée par OU aux
+--   politiques de la 014, elle rendrait lisible par tous, visiteurs compris, chaque produit
+--   personnalisé PRIVÉ actif (is_global = FALSE), contrairement à BR-PROD et à la matrice RLS.
+--
+-- EFFET : en production, aucun (DROP POLICY IF EXISTS sur une politique absente).
+--         Sur une base reconstruite : état identique à la production.
+-- Après application : inscrire la ligne d'historique (convention ADR-040).
+-- Retour arrière : sans objet en production.
+-- ============================================================================
+
+DROP POLICY IF EXISTS "products_select_active" ON public.products;

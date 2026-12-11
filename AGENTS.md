@@ -1,6 +1,6 @@
 # RÈGLES DE COMPORTEMENT DE L'AGENT (AGENTS.md)
 *Memory Bank — Plateforme Agricole V1 Expérimentale*
-*Dernière mise à jour : 2026-09-09*
+*Dernière mise à jour : 2026-11-29*
 
 ---
 
@@ -81,3 +81,6 @@ L'état de connaissance et les directives du projet sont centralisés dans les f
 | `docs/decisions-log.md` | Journal d'audit et registre de toutes les décisions architecturales et arbitrages. |
 | `docs/development-status.md` | État d'avancement phase par phase (Phase 0 à Phase 11), jalons et prochaines étapes. |
 | `docs/changelog.md` | Journal chronologique des évolutions apportées à la plateforme et à la documentation. |
+| `docs/mobile-development-guide.md` | Radiza Mobile (Expo, React Native, TypeScript) : décisions D-M1 à D-M8 (ADR-067), cartographie des espaces Société et Revendeur du Web, architecture, dépendances, environnement et étapes du projet mobile. |
+| `docs/supabase-integration-audit.md` | Audit de préparation à l'intégration Supabase (ADR-084) : constats de sécurité S-01 à S-15 avec niveaux de preuve, état des migrations et de l'historique, procédure sécurisée d'application, anomalies à préserver, cartographie fonctionnalités / tables / RPC / canaux. |
+| `docs/supabase-integration-roadmap.md` | Feuille de route d'intégration Supabase Web + Mobile (ADR-084) : architecture cible, phases 0 à 8 et lots, statut des lots mobiles M1 à M6.3, fonctionnalités reportées, décisions attendues, première mission. |

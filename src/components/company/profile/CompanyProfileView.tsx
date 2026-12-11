@@ -14,6 +14,7 @@ import { Tabs, TabPanel } from "@/components/ui/Tabs";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { useToast } from "@/components/ui/Toast";
 import DataUnavailableNotice from "@/components/ui/DataUnavailableNotice";
+import { companyMemberRoleLabel } from "@/lib/utils/accountDisplay";
 import {
   Building2,
   MapPin,
@@ -71,6 +72,10 @@ interface CompanyProfileViewProps {
   productionsCount: number | null;
   campaignsCount: number | null;
   ordersCount: number | null;
+  /** A4 : rôle lu dans company_members (owner, admin, member) ; null si aucun rattachement. */
+  memberRole?: string | null;
+  /** A4 : lecture du rôle en échec (« Indisponible »). */
+  memberRoleUnavailable?: boolean;
 }
 
 /** Classes du chiffre d'une carte d'activité, ou de la mention « Indisponible » (Lot 7). */
@@ -91,6 +96,8 @@ export default function CompanyProfileView({
   productionsCount,
   campaignsCount,
   ordersCount,
+  memberRole = null,
+  memberRoleUnavailable = false,
 }: CompanyProfileViewProps) {
   const router = useRouter();
   const { toast } = useToast();
@@ -112,8 +119,10 @@ export default function CompanyProfileView({
   const rawCountry = Array.isArray(company.countries)
     ? company.countries[0]
     : company.countries;
-  const countryName = rawCountry?.name || "République Démocratique du Congo";
-  const countryCode = rawCountry?.code || "COD";
+  // Mission corrective A5 : aucun pays supposé quand il n'est pas renseigné.
+  const countryName: string | null = rawCountry?.name || null;
+  const countryCode: string | null = rawCountry?.code || null;
+  const roleLabel = companyMemberRoleLabel(memberRole, memberRoleUnavailable);
 
   // Formatage des dates
   const creationDateFormatted = company.created_at
@@ -265,7 +274,7 @@ export default function CompanyProfileView({
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-forest-50 text-forest-800 text-xs font-semibold border border-forest-100">
                   <MapPin className="w-3.5 h-3.5 text-forest-600" />
-                  {company.city ? `${company.city}, ` : ""}{provinceName} ({countryCode})
+                  {company.city ? `${company.city}, ` : ""}{provinceName}{countryCode ? ` (${countryCode})` : ""}
                 </span>
 
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gray-50 text-gray-600 text-xs border border-gray-100">
@@ -506,7 +515,8 @@ export default function CompanyProfileView({
                   <div className="flex items-center gap-2 mt-1">
                     <Phone className="w-4 h-4 text-forest-700" />
                     <span className="font-bold text-gray-900 text-base">
-                      {company.phone || profile?.phone || "Non renseigné"}
+                      {/* Numéro public de la Société, distinct du numéro privé du compte (décision du 2026-12-03) : jamais de repli sur profile.phone. */}
+                      {company.phone || "Non renseigné"}
                     </span>
                   </div>
                 </div>
@@ -518,7 +528,8 @@ export default function CompanyProfileView({
                   <div className="flex items-center gap-2 mt-1">
                     <Mail className="w-4 h-4 text-forest-700" />
                     <span className="font-bold text-gray-900 text-base">
-                      {company.email || user.email || "Non renseigné"}
+                      {/* Adresse publique de contact, distincte de l'adresse de connexion (décision du 2026-12-03) : jamais de repli sur user.email. */}
+                      {company.email || "Non renseigné"}
                     </span>
                   </div>
                 </div>
@@ -558,7 +569,9 @@ export default function CompanyProfileView({
                       Pays
                     </span>
                     <span className="font-bold text-gray-900 mt-0.5 block">
-                      {countryName} ({countryCode})
+                      {countryName
+                        ? `${countryName}${countryCode ? ` (${countryCode})` : ""}`
+                        : "Non renseigné"}
                     </span>
                   </div>
 
@@ -725,9 +738,10 @@ export default function CompanyProfileView({
                   <span className="text-xs text-gray-500 uppercase font-semibold block">
                     Rôle
                   </span>
+                  {/* A4 : rôle réel lu dans company_members, jamais écrit en dur */}
                   <span className="inline-flex items-center gap-1.5 text-forest-800 font-bold mt-1 text-sm">
                     <ShieldCheck className="w-4 h-4 text-forest-600" />
-                    Propriétaire du compte
+                    {roleLabel}
                   </span>
                 </div>
 

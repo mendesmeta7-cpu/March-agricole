@@ -13,6 +13,7 @@ import Select from "@/components/ui/Select";
 import { usePhotoForUpload } from "@/components/ui/usePhotoForUpload";
 import PhotoUploadFeedback from "@/components/ui/PhotoUploadFeedback";
 import { AlertCircle, CheckCircle2, Trash2, Image as ImageIcon } from "lucide-react";
+import { unitOptionsWithCurrent } from "@/lib/utils/units";
 
 interface AdminProductModalProps {
   isOpen: boolean;
@@ -33,15 +34,8 @@ const DEFAULT_CATEGORIES = [
   "Autres productions agricoles",
 ];
 
-const DEFAULT_UNITS = [
-  { value: "tonne", label: "Tonne (t)" },
-  { value: "sac_100kg", label: "Sac de 100 kg" },
-  { value: "sac_50kg", label: "Sac de 50 kg" },
-  { value: "sac_25kg", label: "Sac de 25 kg" },
-  { value: "kg", label: "Kilogramme (kg)" },
-  { value: "carton", label: "Carton" },
-  { value: "panier", label: "Panier" },
-];
+// Mission corrective B3 : liste d'unités unique (src/lib/utils/units.ts), partagée avec le
+// catalogue des sociétés, les productions et les demandes.
 
 export default function AdminProductModal({
   isOpen,
@@ -80,7 +74,10 @@ export default function AdminProductModal({
     [allCategories]
   );
 
-  const unitOptions = useMemo(() => DEFAULT_UNITS, []);
+  const unitOptions = useMemo(
+    () => unitOptionsWithCurrent(productToEdit?.default_unit),
+    [productToEdit?.default_unit]
+  );
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 

@@ -3,6 +3,522 @@
 
 Toutes les modifications notables apportées à ce projet sont consignées dans ce document de manière chronologique.
 
+## [W1-PUSH-PREPARE] - 2026-12-11
+### Préparation Finale du Push et de la Fusion de W1 (rien exécuté)
+
+- **Vérification Git en lecture seule** (`GIT_OPTIONAL_LOCKS=0`, aucune écriture) : commit W1 de 408 entrées (96 modifiées, 311 ajoutées, 1 renommée), liste validée de 409 chemins identique à la vue de Git ; `main` sans changement propre depuis `439c262`, donc aucun conflit attendu ; migrations 37 = 37 lignes de l'historique de production.
+- **Contrôles** : aucun secret dans les fichiers à publier ; fichiers sensibles déjà ignorés (`.claude/scheduled_tasks.lock` par `.git/info/exclude`) ; historique déjà poussé : jetons `anon` seulement, mot de passe administrateur changé le 2026-11-06, 2 valeurs non identifiées dans `0a66d81`.
+- **Préparé** : commandes exactes, message du commit, procédure de Pull Request, de prévisualisation et de fusion (`docs/w1-publication-procedure.md` § 9 à 11). Dépôt GitHub rendu privé par le porteur du projet.
+- **Risque signalé** : identité Git locale « Votre Nom » (adresse d'exemple), à corriger avant le commit.
+
+## [W1-NODE24-PUBLICATION-PREPAREE] - 2026-12-11
+### Procédure de Publication de W1, Node 24 Retenu pour Vercel, Build de Vérification Node 24 Réussi, Dépôt Public Signalé (rien de publié)
+
+- **Procédure** : `docs/w1-publication-procedure.md` (branche, commit de production à relever dans Vercel, fichiers du prochain commit estimés sans Git, exclusions, configuration Vercel et déploiement automatique, déroulé). Aucune commande Git, aucun push, aucun déploiement.
+- **Node** (ADR-093) : Vercel propose 26.x, 24.x et 22.x, pas 25.x ; **24.x retenu** par le porteur du projet (réglage du projet Vercel, sans modification du dépôt).
+- **Build de vérification avec Node 24.22.3 portable** : code 0, `BUILD_ID` `a_PcpPeAcAUSIRz9HjLmS`, 54 routes identiques au build Node 25, aucun secret serveur, `package-lock.json` inchangé ; essai local sans aucun écart avec le build Node 25, aucune erreur serveur.
+- **Dépôt GitHub public** : le prochain commit publierait des corrections de sécurité non appliquées et l'audit ; options présentées (rendre le dépôt privé recommandé) ; décision attendue avant tout commit.
+- **À exclure du commit** : `.claude/scheduled_tasks.lock` (non ignoré).
+
+## [W1-DECISIONS-A1-A2] - 2026-12-11
+### S-06 et Lots de W1 : Option A ; Corrections A-1 et A-2 (local, non publié)
+
+- **Décisions** (ADR-092) : S-06, option A (W1 publiée sans correction, lot S-06 dédié avant G5) ; lots de W1, option A (validation un à un pendant la recette en ligne).
+- **A-1** : `next.config.mjs` garde `Referrer-Policy: no-referrer` sur `/auth/confirm` (règle propre, après la règle générale).
+- **A-2** : `src/app/dashboard/reseller/page.tsx` renvoie un visiteur sans session vers `/login` au lieu de lever une erreur serveur.
+- **Test** : `tests/unit/w1EssaiLocalAnomalies.test.ts` (6 tests) ; 196/196 dans la copie `D:\radiza-build-w1`, identique à l'original ; vérification de types ciblée sans erreur.
+- **Nouveau build de W1** (12:24–12:27 UTC, après fermeture de Chrome, Notion et Telegram sur demande du porteur du projet) : code 0, `BUILD_ID` `rU95gk-jKMsPeJW1U0T0_`, 54 routes conformes à `src/app`, aucun secret serveur dans les fichiers du navigateur ; l'ancien build est conservé sous un autre nom.
+- **Essai local ciblé** (`next start`, limité à ce poste) : `/auth/confirm` en `Referrer-Policy: no-referrer` avec tous les autres en-têtes de sécurité ; `/dashboard/reseller` sans session renvoyé vers `/login`, aucune erreur serveur ; autres résultats inchangés. Rien de publié.
+
+## [SEANCE-3-W1-LOCAL] - 2026-12-11
+### Build de W1 Réussi, Sauvegarde après la 035, Essai Local, Diagnostic S-06 et Inventaire de W1 (rien de publié)
+
+- **Tests** : 3 fichiers corrigés pour l'état d'après la séance 2, sur autorisation (`c1MigrationHistory`, `c2PrivateNotes`, `lot5bCoherence` : 37 migrations, empreintes exactes de 034, 035 et 037) ; 190/190 dans la copie `D:\radiza-build-w1`.
+- **Build de W1** (2026-12-10, 23:20–23:23 UTC, option B du porteur du projet : lancement à 2,5 Go de marge) : code 0, `BUILD_ID` `btEoN_iZQ8AjrfcT_nfiK`, 54 routes conformes à `src/app`, aucun secret serveur dans les fichiers du navigateur.
+- **Sauvegarde après la 035** : `2026-12-11_114757Z` (A1, A2, A3, A4 : code 0 ; 69 tables, 962 lignes ; historique de 37 lignes ; fiches validées et scellées) ; copie du conteneur sur D: identique (`f5790641…e037`).
+- **Essai local** (`next start`, visiteur) : pages publiques, refus des pages protégées, `/auth/confirm` conformes ; deux anomalies mineures relevées, non corrigées (en-tête `Referrer-Policy` de `/auth/confirm` remplacé par celui de la configuration ; erreur serveur sur `/dashboard/reseller` sans session). Essai connecté du porteur du projet fait sur le serveur de développement, pas sur le build.
+- **Documents créés** : `docs/s06-middleware-diagnostic.md` (S-06 : aucune faille, risque de déconnexions déduit, recommandation de publier W1 puis lot dédié) ; `docs/w1-inventaire-lots.md` (5 lots en attente de validation, 5 éléments couverts par D-08, seule route nouvelle : `/auth/confirm`).
+- **Non fait** : aucune commande Git, aucun déploiement, aucune écriture en production ; publication de W1 soumise à une autorisation distincte.
+
+## [G1-D08] - 2026-12-10
+### Porte G1 Franchie et Contenu de W1 Accepté (D-08), Séance 3 Ouverte (ADR-091)
+
+- **G1** franchie sur validation écrite du porteur du projet : conditions remplies sur preuves (séance 2, ADR-090). G1 débloque seulement le déploiement de W1.
+- **D-08** rendue : W1 contient tout le Web local non publié (lots UX/UI, mission corrective M6 et mission A5 côté Web, notes privées, `/auth/confirm`, demandes et campagnes « fonction d'abord, chemin direct si absente », adresse publique de la Société).
+- **Séance 3** ouverte pour ses étapes locales (contrôles, copie neuve sur D:, tests, build sous surveillance) ; publication par le porteur du projet ; aucune migration.
+
+## [SEANCE-2-MIGRATIONS-PRODUCTION] - 2026-12-10
+### Séance 2 : C1-A, C1-B, 034, 037 et 035 Appliquées en Production, Historique de 37 Lignes (ADR-090)
+
+- **Production** (chaque opération autorisée par écrit, séparément) : C1-A et C1-B (rapprochement de l'historique, 2026-12-09), 034 (dépôts fermés aux visiteurs), 037 (politique `products_select_active`), 035 (notes internes privées, 2026-12-10). Historique : 14 → **37 lignes**, pour **37 fichiers** dans `supabase/migrations/`. Constats fermés : S-14, S-02, S-03, S-01 pour l'accès (colonne héritée supprimée plus tard par la 036).
+- **Mode d'exécution** : `execute_sql` du connecteur Supabase, sur décision du porteur du projet du 2026-12-08 (amende ADR-040 pour cet outil seulement ; `apply_migration` reste interdit). Le connecteur refuse les scripts contenant `DROP` ou `DELETE` : la 037 et le test d'accès de la 035 ont été exécutés par le porteur du projet dans le SQL Editor.
+- **Contrôles** : chaque migration contrôlée en lecture ; 035 : « 035 CONFORME » avant et après les tests, test fonctionnel, accès A1 à A5 (membre, autre société, revendeur, administrateur, visiteur), API publique 401 / 42501 ; Web vérifié par le porteur du projet après la 034 et après la 035 ; finalisation de la 035 en cinq contrôles conformes. Security Advisor identique du début à la fin (1 erreur, 37 avertissements, 1 information).
+- **Exception C2** : le contrôle C2 du relevé du 2026-12-10 s'est arrêté avant la comparaison (référence à 34 migrations, dépôt à 36) ; **ni conforme ni validé** ; reconstruction de la référence plus tard, sur décision.
+- **Sauvegardes** : sauvegardes complètes vérifiées les 2026-12-08, 2026-12-09 et 2026-12-10 ; journal des sauvegardes complété ; copie du conteneur sur D: identique (H1 = H2 = H3 `a0d73b25…32af`), non indépendante (E-01). Aucune sauvegarde après la 035.
+- **Documentation** : `docs/seance-2-migrations-production-report.md` (nouveau), ADR-090, note d'exécution dans la procédure de la séance 2, `development-status.md`, `security-rules.md` § 9 et § 10, pilotage § 21.24 et § 22. G1 proposée, non déclarée.
+
+## [SEANCE-1-G0] - 2026-12-07
+### Séance 1 (Sauvegarde, Relevé, Comparaison, Copie sur D:) et Porte G0 Franchie (ADR-088, ADR-089)
+
+- **Séance 1** (lecture seule) : sauvegarde `2026-12-07_024252Z` (A2 et A3 code 0, Storage 18 / 18, configuration scellée), relevé `2026-12-07_030603Z` (C1 0, C2 0), comparaison au 2026-12-03 (nombres de lignes Auth seulement, expliqués par le porteur du projet), copie du conteneur sur D: (H1 = H2 = H3 `917376fc…d0f2`).
+- **Décisions** : D-01 (aucun support indépendant ; copies sur D: autorisées, non indépendantes ; risque accepté), D-03, D-06 (a) (ADR-088) ; **G0 franchie** le 2026-12-07 avec les réserves E-01 à E-03 acceptées, non résolues (ADR-089). G0 n'autorise aucune opération par elle-même.
+- Les travaux locaux des missions A et B depuis le 2026-12-03 (migrations préparées et répétées sur banc, contrats mobiles) sont suivis dans `docs/pilotage-missions-A-B.md` ; ils seront consignés ici à leur validation.
+
+## [B3-COMPARAISON-COPIE-PRODUCTION] - 2026-12-03
+### Mission 0-II : B3 Exécuté et Validé, Quatre Critères sur Cinq de R1 Remplis
+
+- **B3** (sans connexion, sur validation séparée du porteur du projet) : la copie restaurée `S:\r2` est comparée au relevé de la production `2026-12-03_094708Z`. **Code 0, copie identique** dans les 17 catégories : structure, droits, 51 fonctions, 62 tables et 771 lignes de chaque côté, fichiers Storage.
+- **Précautions** : B3 a reçu une copie vérifiée des 17 fichiers JSON (le bilan du lanceur n'est pas lisible par le comparateur). Les entrées, le relevé scellé et les sceaux de la sauvegarde sont inchangés. Contrôle de non-divulgation : 0. Résultat scellé (`0b7f456b…`).
+- **Validation** : résultat accepté par le porteur du projet ; critères 2 et 3 de R1 validés, soit quatre critères sur cinq. Le critère 5 (destruction de la copie) est reporté : B4 n'est pas lancé, et `S:\r1`, `S:\r2`, `S:` et R: sont conservés jusqu'à une décision après le lot 0.2c.
+- **Constat** : aucune ligne ajoutée ni supprimée en production entre la sauvegarde (2026-12-02 à 22:58 UTC) et le relevé (2026-12-03 à 09:47 UTC).
+- **Documentation mise à jour** : `development-status.md` (en-tête, lignes 0.1c et 0.2b), feuille de route (§19.2, §19.13, §21), rapport `docs/mission-0-II-B3-resultats-report.md`. Rapports et empreintes antérieurs conservés.
+
+## [LOT-0.2b-RELEVE-PRODUCTION] - 2026-12-03
+### Lot 0.2b (Mission 0-II) : Relevé de la Production en Lecture Seule, Écarts de Plateforme Classés, B3 Préparé
+
+- **Relevé** (C1, sur autorisation explicite du porteur du projet, qui a réévalué lui-même le poste) : `R:\sauvegardes-radiza\releves\2026-12-03_094708Z`, 17 relevés en transaction `READ ONLY` sur une seule connexion, code 0. Contrôle de non-divulgation : 0. Mot de passe tapé par le porteur du projet, absent des fichiers et de l'historique. Dossier scellé (20 fichiers).
+- **C2** : code 3, 5 écarts nouveaux, tous antérieurs à la sauvegarde (identiques dans la copie restaurée) : 3 droits par défaut de `postgres` pour lui-même et 2 déclencheurs de Supabase Storage (`protect_objects_delete`, `update_objects_updated_at`). Tous les contrôles sont conformes.
+- **Décision du porteur du projet** : ces écarts sont classés comme différences connues de l'environnement Supabase. `ecarts-connus.json` passe de 10 à 15 règles, avec l'origine, la source et des valeurs figées. C2 a été vérifié sur une copie temporaire : code 0 avec les règles, code 3 si une valeur figée change. Essais du kit : 156 sur 156. Kit rescellé (85 fichiers, `a135d538…0575`).
+- **B3 préparé, non exécuté** : `docs/mission-0-II-B3-preparation-report.md` et `D:\radiza-mission-0-II\executer-B3.ps1`. Le relevé scellé contient le bilan du lanceur, que le comparateur ne sait pas lire : B3 recevra une copie vérifiée des 17 fichiers JSON seuls.
+- **Documentation** : `development-status.md` (en-tête et ligne LOT-0.2b-RELEVE-PRODUCTION), rapports du lot. Aucune écriture en production, aucune migration, aucune commande Git, aucune destruction de copie ; R: et S: restent montés.
+
+## [LOT-0.2b-PREPARATION-KIT-C] - 2026-12-03
+### Mission 0-I Validée ; Vérification Finale et Correction du Kit C avant le Relevé de la Production (C1 non lancé)
+
+- **Mission 0-I validée** par le porteur du projet (lots A1 à A5 réalisés et validés) : `development-status.md` (ligne MISSION-0-I et en-tête), ADR-085 (statut et suivi), feuille de route §19.2. Les décisions sur S:, R: et la conservation des copies sont maintenues.
+- **Kit C vérifié en entier** : C1, le module de relevé et les 18 fichiers SQL. Chaque fichier contient 4 instructions, dont une transaction `READ ONLY` annulée par `ROLLBACK`. Aucune fonction applicative n'est appelée ; seule `query_to_xml` exécute un `count(*)`. Seules la structure et des nombres sont relevés.
+- **Correction du relevé 10** : plus aucun message d'exécution `pg_cron`, seulement le statut, les horaires et le bilan par statut. Une commande contenant un motif sensible est remplacée par son empreinte. La commande actuelle, lue dans la sauvegarde, ne contient aucune donnée sensible. Ligne 10 de `PROCEDURE-C-releve.md` mise à jour.
+- **Banc d'essai** : `preparer-banc.ps1` crée désormais `prod_imitee`. Essais refaits : 156 sur 156. Kit rescellé : 85 fichiers, `fbb1b542…6b8a`, certificat racine compris.
+- **Préparé, non exécuté** : le lanceur `D:\radiza-mission-0-II\lancer-C1.ps1`, avec 7 contrôles avant toute connexion, un mot de passe tapé et une recherche du mot de passe dans les fichiers et dans l'historique. Le détecteur de non-divulgation `controle-divulgation.cjs` a été essayé.
+- **Rapport** : `docs/lot-0.2b-preparation-releve-report.md`. Il contient la grille qui distingue les changements métier normaux des anomalies (§ 6) et les conditions avant C1 (§ 7). La première condition est la réévaluation du risque du poste.
+- Aucune connexion à Supabase, aucune modification de la production, aucune commande Git, aucune destruction de copie. S: reste monté.
+
+## [LOT-0.1c-RESTAURATION-LOCALE] - 2026-12-03
+### Lot 0.1c (Mission 0-II) : Restauration Locale R1 de la Sauvegarde avec le Kit B, Validée
+
+- **Restauration complète** de la sauvegarde `2026-12-02_225833Z` (variante complète, D-02) sur PostgreSQL 17.11 local (`127.0.0.1:54330`), dans le volume chiffré `S:` créé par le porteur du projet (BitLocker). B1 et B2 réussis : 903 entrées sur 1 091 restaurées en une seule transaction, 0 erreur, 0 entrée non prévue, 5 tables exclues par conception (125 lignes : `pg_cron`, Realtime, Vault).
+- **Contrôles** : 62 tables et 771 lignes identiques à l'archive (nombre et contenu) et au rapport A3 ; 16 contrôles structurels conformes (fonctions, politiques, contraintes, clés étrangères, index, déclencheurs, RLS, privilèges par défaut) ; droits cohérents avec la fiche 17 ; instance accessible depuis `127.0.0.1` seulement.
+- **Incident** : premier essai (`S:\r1`) arrêté en B1 par une BOM ajoutée par la console sur l'entrée standard, sans aucune donnée restaurée ; corrigé dans le script de lancement, kit inchangé.
+- **Garanties** : aucune connexion à Supabase ; sauvegarde inchangée (empreintes et sceaux vérifiés avant et après) ; aucun secret ni valeur de ligne dans le rapport `docs/mission-0-II-restauration-locale-report.md`.
+- **Validation** (2026-12-03) : volet restauration validé par le porteur du projet. Les critères 2 et 3 de R1 restent à vérifier par le relevé de la production (lot 0.2b, kit C) puis par B3. Copies `S:\r1` et `S:\r2` conservées et volume `S:` laissé monté jusqu'à la fin de B3 ; ni destruction, ni écriture sur `R:`, ni effacement du fichier d'échange autorisés à ce stade.
+- **Documentation mise à jour** : `docs/development-status.md`, `docs/supabase-integration-roadmap.md` (§19.2, §19.13, §21), rapport de la mission.
+
+## [LOT-0.1b-SAUVEGARDE-SUPABASE] - 2026-12-03
+### Lot 0.1b : Sauvegarde Complète du Projet Supabase avec le Kit A (A1 à A5)
+
+- **A1 à A4** (2026-12-02) : accès vérifié en lecture seule (`verify-full`), sauvegarde `2026-12-02_225833Z` de la base (67 tables, 896 lignes) et des 18 fichiers Storage, contrôlée par A3 (code 0). Aucune écriture sur Supabase.
+- **Configuration hors base** (2026-12-03) : inventaire, paramètres Auth et Security Advisor relevés en partie (sauvegarde et fonctions de lecture du connecteur Supabase), validés par le porteur du projet puis scellés ; A3 relancé conforme.
+- **A5** (2026-12-03) : copie du conteneur chiffré `radiza-sauvegardes.vhdx` dans `D:\radiza-chiffre\copies\2026-12-03\`, SHA-256 identique à l'original (`83ce367c…dbab`). Le transfert vers le téléphone Android de 256 Go sera effectué ultérieurement par le porteur du projet.
+- **Restauration non prouvée** : prochaine étape, mission 0-II (kit B, restauration locale R1).
+- **Documentation mise à jour** : `development-status.md`. Aucun code, aucune migration, aucun déploiement, aucune commande Git.
+
+## [KITS-SUPABASE-MISSION-0-I] - 2026-12-01
+### Mission 0-I : Kits de Sauvegarde, de Restauration, de Relevé et de Revue, sans Accès à Supabase
+
+- **Kits hors du dépôt**, dans `D:\radiza-kits-supabase\` : sauvegarde (A), restauration locale avec PostgreSQL 17.11 portable (B), relevé en lecture seule et comparaison au 2026-11-24 (C), revue des fonctions `SECURITY DEFINER` (D), procédures et gabarits.
+- **156 essais sur 156** sur une base locale jetable, supprimée à la fin. Rien n'a été exécuté sur Supabase ; la vraie restauration reste à prouver.
+- **Trois nouvelles observations**, OBS-1 à OBS-3, reproduites en local (OBS-2 : prix reproduit, statut constaté par lecture) : des messages d'erreur ou des réponses de fonctions révèlent des informations d'une autre société ou d'un autre revendeur. Aucune correction ; présence en production à confirmer (ADR-085).
+- **Décision du porteur du projet (ADR-085)** : le projet Supabase actuel peut continuer à servir aux développements et aux essais ; le changement d'environnement sera réexaminé quand le porteur du projet signalera de vrais utilisateurs ou de vraies données métier (D-06 a).
+- **Documentation mise à jour** : `decisions-log.md` (ADR-085), `development-status.md`. Feuille de route et audit ADR-084 non modifiés. Aucun code, aucune migration, aucune configuration, aucun déploiement, aucune commande Git.
+
+## [COMPLEMENT-FEUILLE-DE-ROUTE-SUPABASE] - 2026-11-30
+### Mission Complémentaire sur la Feuille de Route d'Intégration Supabase — Documentation Seulement
+
+- **Recommandation de D-12 corrigée** : comparée à la date UTC, une date de livraison déjà passée sur place est acceptée chaque jour, de minuit à 1 h (fuseau de Kinshasa) ou à 2 h (fuseau de Lubumbashi). Nouveau §8.9 : constats, quatre options de fuseau de référence (Z1 à Z4) sans choix imposé, règle de la garde, tests de changement de jour pour les deux fuseaux de la RDC. Le contrôle « date non passée » reste facultatif (ADR-083).
+- **Restauration locale R1 précisée** (§5.4, §5.7, §5.8) : schémas restaurés, simulés ou exclus ; limites face à une vraie restauration Supabase (ni Auth, ni Storage, ni PostgREST, ni `pg_cron`) ; volume chiffré dédié, dont seuls sortent des nombres, des empreintes et des définitions ; conservation et destruction de la copie. Décision D-02 complétée.
+- **Scénarios W2 et MP-1** (nouveau §9.5) : A, W2 sans la date de livraison, puis MP-1 et un déploiement W3 ; B, MP-1 appliquée avant W2, qui inclut alors la date. Aucun Web n'utilise la colonne avant que MP-1 soit appliquée et contrôlée.
+- **Environnement d'essai unique** (§12.3, §12.4, D-06, porte G5) : dès le premier utilisateur réel ou la première donnée métier réelle, plus aucun essai qui écrit en base, mobile en particulier, dans le projet partagé ; environnement d'essai durable décidé avant la mise en service.
+- **Documentation mise à jour** : `development-status.md` ; guide mobile (§4.1, note du §5.8, journal). Aucun ADR : aucune décision n'a été prise. Audit ADR-084 non modifié ; aucune opération sur le code, Git, Supabase ni les déploiements.
+
+## [REVISION-FEUILLE-DE-ROUTE-SUPABASE] - 2026-11-30
+### Révision et Consolidation de la Feuille de Route d'Intégration Supabase (Web + Mobile) — Documentation Seulement
+
+- **Document révisé** : `docs/supabase-integration-roadmap.md`, restructuré en 22 sections (0 à 21). L'audit `docs/supabase-integration-audit.md` (ADR-084) n'est pas modifié ; la feuille de route s'y adapte.
+- **Ordre corrigé** : rapprochement C1 avant la 034 (le script C1-A exige exactement 14 lignes d'historique) ; 035 → déploiement Web W1 → 036 ; MP-3a → W2 → MP-3b ; MP-7a (Web) → MP-7b ; MP-6 avant la publication.
+- **Sauvegarde** : formats personnalisé et SQL, fichiers Storage, SHA-256, deux supports chiffrés dont un hors du disque du poste ; preuve de restauration sur une copie locale PostgreSQL 17 (`pg_restore --list` ne prouve que la lisibilité) ; précautions pour `auth`, `storage`, `cron` et `supabase_migrations`.
+- **Ajouts** : relevé en lecture seule en 18 rubriques ; revue des fonctions `SECURITY DEFINER` ; classement des constats S-01 à S-15 ; fiches MP-1 à MP-7 en neuf rubriques ; tableau de séquencement ; portes G0 à G5 ; comparaison des environnements de test ; plan de tests de l'authentification et des liens profonds, Expo Go et build de développement distingués ; garde-fous A1 à A5 et B1 à B5 ; 28 décisions attendues (D-01 à D-28) ; 19 contradictions et omissions relevées.
+- **Missions** : phases 0 à 8 conservées, neuf rubriques par phase, 21 à 26 missions au lieu de 28 à 42 ; prochaine mission recommandée : 0-I (kits de sauvegarde, de restauration et de relevé, sans accès à la production).
+- **Documentation mise à jour** : `development-status.md` ; guide mobile (§4.1, note au §5.8, journal). Aucun ADR : aucune décision n'a été prise.
+- Aucun fichier source modifié ; aucune migration ; aucune opération Supabase ; aucun déploiement ; aucune commande Git ; aucun build ni test lancé.
+
+## [AUDIT-INTEGRATION-SUPABASE] - 2026-11-29
+### Audit Complet et Préparation de l'Intégration Supabase de Radiza, Web + Mobile (ADR-084) — Lecture Seule, Documentation Seulement
+
+- **Nouveaux documents** : `docs/supabase-integration-audit.md` (constats de sécurité, migrations, procédure sécurisée, anomalies à préserver, cartographie) ; `docs/supabase-integration-roadmap.md` (architecture cible, phases et lots, statut des lots mobiles, fonctionnalités reportées, première mission).
+- **Constats** : 15 (S-01 à S-15), dont 3 de gravité élevée (S-01 notes internes, S-04 écritures directes sur `demands`, S-13 absence de sauvegarde) ; 7 nouveaux (S-04, S-07 à S-12).
+- **Migrations proposées** (non écrites dans `supabase/`, non exécutées) : MP-1 à MP-7.
+- **Feuille de route** : 9 phases, 34 lots, 28 à 42 missions ; première mission : sauvegarde complète et relevé de l'état réel en lecture seule.
+- **Documentation mise à jour** : ADR-084, `development-status.md`, `security-rules.md` §10, guide mobile (§4.1, journal), `AGENTS.md` (tableau de la Memory Bank).
+- Aucun fichier source modifié ; aucune migration ; aucune opération Supabase ; aucun déploiement ; aucune commande Git.
+
+## [MISSION-A5-PAYS-TYPE-REVENDEUR] - 2026-11-29
+### Mission A5 — Pays des Demandes sur Production, Type de Revendeur Explicite, Pays et Province sans Présélection (ADR-083, Web + Mobile)
+
+- **Demandes sur production (BR-DEM-05)** : `createProductionDemandAction` n'utilise plus l'identifiant de pays fixe ; pays réellement enregistré pour la société (`productionDemandCountry`, `src/lib/utils/territorySelection.ts`), sinon refus avant écriture avec un message demandant de compléter le profil. Province de livraison : celle du formulaire, plus de reprise silencieuse du profil. Mobile : aucun pays envoyé (règle serveur).
+- **Type de revendeur (BR-RES-04)** : plus de « wholesaler » attribué en silence. `parseResellerType` (`src/lib/utils/resellerType.ts`) dans `completeOnboardingAction` ; `OnboardingForm` et `ResellerEditProfileDrawer` sans type présélectionné (« Sélectionner un type d'activité »). Mobile : `DEFAULT_RESELLER_TYPE` et `normalizeResellerType` retirés, refus avec le même message à l'onboarding et dans la modification du profil. Profils existants inchangés.
+- **Pays et province (BR-GEO-04)** : états « Sélectionner un pays » / « Sélectionner une province » ; plus de COD ni de première province présélectionnés (`GeographySelector`, `DemandFormModal`, `ProductionDemandModal`, `DemandResponsesModal` ; mobile `GeographyFields`, `DemandForm`, demande sur production) ; valeur déjà enregistrée proposée avec mention de provenance ; provinces filtrées par pays dans `DemandFormModal`.
+- **Tests** : Web 172/172 (`tests/unit/missionA5PaysTypeRevendeur.test.ts`, 16 tests) ; mobile 228/228 (`tests/territory-reseller-type.test.mjs`, 9 tests ; `access-validation.test.mjs` mis à jour). TypeScript Web complet et mobile : 0 erreur.
+- **Non modifié (intervention Supabase proposée, non exécutée)** : repli `'wholesaler'` de la fonction `complete_user_onboarding` et valeur par défaut de `resellers.reseller_type`.
+- Aucune migration, aucune intervention Supabase, aucun déploiement, aucune commande Git, aucun build Android ; Expo Go non lancé.
+
+## [CORRECTIF-M6-WEB-MOBILE-CLOTURE] - 2026-11-29
+### Clôture de la Mission Corrective Web + Mobile (ADR-083) — Vérification Technique et Documentaire, sans Modification de Code
+
+- **Essais physiques** : réalisés par le porteur du projet sur le Web (comptes de test) et sur Expo Go ; fonctionnement confirmé. Tests déjà réussis non relancés (Web 156/156, mobile 218/218).
+- **TypeScript Web complet** (`tsc --noEmit -p tsconfig.json`, configuration incrémentale du projet, sous surveillance de C: et de la mémoire) : code 0, aucune erreur ; 970 fichiers au programme, aucun en attente.
+- **A1** : date de livraison estimée conservée ; reprise inscrite au plan d'intégration Supabase (guide mobile §4.1) : migration, puis Web et mobile (enregistrement, lecture, affichage). Migration non exécutée.
+- **A5** : inspection statique sans modification ; arbitrages métier consignés dans l'ADR-083 (identifiant de pays fixe de `createProductionDemandAction`, typologie « wholesaler » attribuée en silence à l'onboarding, présélections COD et « wholesaler »).
+- **Documentation** : ADR-083 (statut et clôture), guide mobile (§4.1, §7.15, pointeurs des §7.11 à §7.13, journal), `data-model.md`, `development-status.md`.
+- Aucune opération sur Supabase ; aucune migration ; aucune commande Git ; aucun déploiement.
+
+## [CORRECTIF-M6-WEB-MOBILE] - 2026-11-29
+### Mission Corrective Transversale Web + Mobile : Anomalies A1 à A5 et B1 à B5 des Lots M6.1 à M6.3 (ADR-083) — Corrigées dans le Code Local, en Attente de Validation (Local, Non Commité)
+
+- **Arbitrages du porteur du projet** : A1 champ retiré du Web ; B3 liste unique « catalogue + cageot » ; B5 quantité minimale > 0 et ≤ quantité mise en vente, 1 par défaut ; A5 tout l'affichage du Web.
+- **A1** (`CompanyDemandProposalModal.tsx`) : champ « date / délai estimé » retiré (aucune colonne dans `demand_responses`) ; migration proposée, non appliquée.
+- **A2** (`src/lib/queries/demands.ts`, nouveau `src/lib/utils/marketDemands.ts` ; mobile `marketDemands.ts`, `app/company/demands.tsx`) : demandes refusées par la société exclues à chaque lecture, compteurs du tableau de bord compris.
+- **A3** (`CompanyDemandDetailView.tsx`, `ResellerProfileView.tsx`) : plus de repli « wholesaler » ; « Revendeur » ou « Non renseignée ».
+- **A4** (`dashboard/company/profile/page.tsx`, `CompanyProfileView.tsx`, nouveau `src/lib/utils/accountDisplay.ts`) : rôle lu dans `company_members.role`.
+- **A5** (`accountDisplay.ts` : `joinLocation`, `formatLocation` ; en-têtes des espaces, profils, fiche de demande, commandes Société et Revendeur, tiroir de campagne revendeur, fiche production revendeur, page publique ; mobile `companyOrders.ts`) : plus de « RDC » ni de « COD » supposés à l'affichage.
+- **B1** (`unitSeries.ts` : `buildDemandAnalysisByUnit` ; `getProductionDemandsAnalysis`, `ProductionDetailView.tsx`) : totaux et parts par unité, jamais d'addition entre unités ; mobile aligné et comparé.
+- **B2** (`ProductionCard.tsx`, `CompanyProductionsView.tsx`) : bouton « Archiver », verrou annoncé pour une production engagée.
+- **B3** (nouveaux `src/lib/utils/units.ts` et `mobile/src/domain/units.ts` ; `AddProductDrawer`, `EditProductDrawer`, `AdminProductModal`, `ProductionForm`, `DemandFormModal` ; listes mobiles) : une seule liste d'unités, anciennes valeurs conservées telles quelles.
+- **B4** (`CompanyCampaignDetailDrawer.tsx` ; mobile `companyCampaigns.ts`, `app/company/campaigns/[id].tsx`) : confirmation « Ouvrir la campagne ? » pour un brouillon.
+- **B5** (`CampaignForm.tsx`, `src/lib/actions/campaigns.ts`, nouveau `src/lib/utils/campaignMinOrder.ts` ; mobile `companyCampaigns.ts`, `CampaignWizard.tsx`) : champ « Quantité minimale par commande », contrôlé à la création et à la modification.
+- **Tests** : Web 156/156 (`tests/unit/missionCorrective2026-11-29.test.ts`, 3 tests B1 dans `unitSeries.test.ts`) ; mobile 218/218 (3 ajoutés, tests d'unités, de commandes et de campagnes mis à jour). TypeScript mobile 0 erreur ; Web : 0 erreur après correction de 2 erreurs de la première passe (vérification ciblée, passe complète non relancée faute d'espace sur C:).
+- **Non fait** : essais sur le Web avec de vrais comptes et sur Expo Go ; migration de A1 ; harmonisation des anciennes unités ; identifiant de pays fixe de `createProductionDemandAction` (écriture de données, documenté).
+- Aucune migration ; aucun changement de Supabase, d'Auth ni de Vercel ; aucune dépendance ajoutée ; aucun export ni build Android ; aucune commande Git.
+
+## [MOBILE-M6.2-M6.3] - 2026-11-28
+### Radiza Mobile — Lots M6.2 et M6.3 : Catalogue Produits, Productions et Campagnes de la Société (ADR-082) — Réalisés sans Connexion, en Attente de Validation (Local, Non Commité)
+
+- **Statut du lot précédent** : M6.1 essayé sur Expo Go par le porteur du projet (aperçu de démonstration) : « Tous les parcours essayés fonctionnent correctement ».
+- **Mission** : M6.2 (catalogue et productions) et M6.3 (campagnes) livrés ensemble, puis cohérence entre catalogue, productions et campagnes et non-régression des lots M4, M5 et M6.1 (guide §2.3 S-02, S-03, S-05 ; §7.12 à §7.14).
+- **Catalogue produits** (`mobile/app/company/products.tsx`, remplace la rubrique « en préparation » ; `products/add.tsx`, `products/edit/[id].tsx`) : indicateurs (productions liées, volume déclaré par unité), pastilles Tous / Actifs / Archivés, recherche, filtre de catégorie ; archiver, réactiver, retirer (confirmation du Web) ; ajout en deux étapes depuis le référentiel national ou produit personnalisé privé ; modification de la dénomination, de l'unité et de la description. Photo et notes internes : non disponibles sur le mobile (signalées).
+- **Productions** (`(tabs)/productions.tsx`, remplace la rubrique « en préparation » ; `productions/[id].tsx`, `productions/new.tsx`, `productions/edit/[id].tsx`, `components/company/ProductionFormView.tsx`) : pastilles En champ, Récoltées, Avec campagne, recherche, filtres statut et produit ; fiche (visibilité, cycle de vie, verrous du Web, analyse des demandes par unité, archivage, suppression, « Créer une campagne commerciale » si récoltée) ; déclaration et modification (produit figé en modification, unité, statut et visibilité verrouillés selon les engagements, mois de plantation et de récolte ; saisie protégée).
+- **Campagnes** (`(tabs)/campaigns.tsx`, remplace la rubrique « en préparation » ; `campaigns/[id].tsx`, `campaigns/new.tsx`, `campaigns/edit/[id].tsx`, `campaigns/reopen/[id].tsx`, `campaigns/dates/[id].tsx`, `components/company/CampaignWizard.tsx`) : indicateurs, pastilles par statut effectif, recherche ; fiche (stock, tarification, production, destinations et dépôts, partage par la feuille du système, « Voir les commandes de cette campagne ») ; ouvrir ou réactiver, suspendre, clôturer, annuler (confirmations du Web) ; assistant en cinq étapes (production récoltée et disponibilité lue du serveur, calendrier, provinces avec demandes observées, destinations et dépôts, récapitulatif et statut initial) ; modification ; réouverture et report des dates avec les règles du Web.
+- **Commandes reçues** (lot M4) : filtre de campagne présélectionnable depuis la fiche d'une campagne.
+- **Domaine** : `companyCatalog.ts`, `companyProductions.ts`, `companyCampaigns.ts`. **Contrats** : `CompanyProductService`, `CompanyProductionService`, `CompanyCampaignService`, « non connectés ». **Composants** : cartes d'un produit, d'une production et d'une campagne ; formulaire de production ; assistant de campagne. **Navigation** : dix écrans empilés.
+- **Aperçu de démonstration complété** (ADR-077, ADR-081) : catalogue, productions et campagnes de « Société de démonstration A », marqués « démonstration », cohérents entre eux et avec les commandes de démonstration ; réservé et disponible du tableau de bord de démonstration corrigés (15,5 t et 14,5 t au lieu de 12,5 t réservées). Toute écriture et le partage refusés avec un avis ; rien n'est créé dans Supabase.
+- **Anomalies du Web relevées, non corrigées** : analyse des demandes d'une production additionnant des unités différentes ; `onArchive` sans bouton sur la carte de production ; unités différentes entre catalogue et productions ; confirmation « Réactiver la campagne ? » pour ouvrir un brouillon ; quantité minimale enregistrée sans champ dans le formulaire. Arbitrage requis.
+- **Tests** : 215/215 (`node --test`), dont 30 nouveaux (`company-catalog` 6, `company-productions` 12, `company-campaigns` 12) et trois fichiers étendus (`routes`, `haptics`, `preview`) ; textes comparés aux fichiers du Web ; verrous, saisons, statut effectif et réouverture comparés aux modules du Web (`productionRules.ts`, `seasonalMonths.ts`, `campaignStatus.ts`, `campaignReopenRules.ts`) ; nouvelle aide `tests/helpers/aliases.mjs` (alias `@/` sous Node, sans dépendance). **TypeScript** : `tsc --noEmit` **0 erreur** (Node portable de D:, sous surveillance de C:). Fichiers mobiles en LF.
+- **Non essayé sur téléphone** : parcours d'essai par l'aperçu de démonstration décrit dans le guide (§7.14).
+- Aucune dépendance ajoutée ; aucun export ni build Android ; aucun changement du Web, de Supabase, d'Auth ni de Vercel ; aucune commande Git.
+
+## [MOBILE-M6.1] - 2026-11-27
+### Radiza Mobile — Lot M6.1 : Demandes du Marché, Notifications et Profil de la Société (ADR-081) — Réalisé sans Connexion, Aperçu de Démonstration Étendu à l'Espace Société, en Attente de Validation (Local, Non Commité)
+
+- **Statut du lot précédent** : M5 essayé sur Expo Go par le porteur du projet (aperçu de démonstration) : « tout fonctionne ».
+- **Lot identifié** : M6, « Société, priorité 2 » (ordre validé ADR-072, guide §7.4). Première partie retenue par le porteur du projet : **demandes du marché, notifications, profil** (guide §2.3 S-04, S-07, S-08 hors logo et mot de passe) ; productions, campagnes et catalogue ensuite.
+- **Demandes du marché** (`mobile/app/company/demands.tsx`, remplace la rubrique « en préparation ») : indicateurs par unité, onglets « Demandes générales » et « Analyse territoriale », recherche, filtres produit et province, cartes (compatibilité avec les productions, réponse déjà enregistrée), « Examiner », « Répondre », refus confirmé ; analyse territoriale en lignes ; avis distincts pour chaque lecture secondaire illisible.
+- **Fiche d'une demande** (`demands/[id].tsx`) et **proposition** (`demands/propose/[id].tsx`) : produit, quantité, destination, période, précisions, revendeur ; réponse enregistrée ou accès au formulaire (production réelle du produit demandé, quantité, prix unitaire, CDF ou USD, montant pendant la saisie, message ; saisie protégée) ; blocages du Web (réponse non vérifiable, productions illisibles, aucune production compatible).
+- **Notifications** (`notifications.tsx`, remplace la rubrique « en préparation ») : « Tout marquer comme lu », onglets avec légendes NAV-06, recherche, groupes par date, « Marquer comme lue », bouton d'action vers l'écran mobile (adresses limitées à l'espace Société, comme le Web).
+- **Profil de la société** (`profile.tsx`, remplace la rubrique « en préparation ») et **modification** (`profile/edit.tsx`) : identité, vérification, coordonnées avec les replis du Web, implantation, activité (« Indisponible » si illisible), compte et session, déconnexion ; raison sociale obligatoire, présentation, téléphone, e-mail, ville, adresse. Logo et mot de passe : sur le Web pour l'instant.
+- **Aperçu de démonstration étendu à l'espace Société** (accord du porteur du projet, modifie l'ADR-079) : bouton « Aperçu de l'espace Société (démonstration) » sur l'accueil ; l'aperçu n'ouvre que l'espace choisi ; données marquées « démonstration » ; toutes les écritures refusées avec un avis ; bandeau ajouté aux écrans du lot M4, désormais essayables sur Expo Go.
+- **Domaine** : `marketDemands.ts`, `companyNotifications.ts`, `companyProfile.ts`, `validation/proposal.ts`, `validation/companyProfile.ts`. **Contrats** : `MarketDemandService`, `ProfileService.getCompanyProfile` et `updateCompanyProfile`, « non connectés » ; notifications par le `NotificationService` du lot M5. **Composants** : carte d'une demande du marché ; légende facultative des onglets en pastilles.
+- **Anomalies du Web relevées, non corrigées** : date de livraison estimée jamais enregistrée par `createDemandProposalAction` ; demande refusée qui revient au rechargement ; « Grossiste » supposé quand la typologie manque ; « Propriétaire du compte » écrit en dur ; pays de repli affiché quand il manque. Arbitrage requis.
+- **Tests** : 185/185 (`node --test`), dont 24 nouveaux (`market-demands`, `company-notifications`, `company-profile`) et trois fichiers étendus (`routes`, `haptics`, `preview`) ; textes et messages comparés aux fichiers du Web, totaux par unité comparés au module `unitSeries.ts` du Web. **TypeScript** : `tsc --noEmit` **0 erreur** (Node portable de D:, sous surveillance de C:), après le chargement du module du Web par un chemin calculé dans le test. Fichiers mobiles en LF.
+- **Non essayé sur téléphone** : parcours d'essai par l'aperçu de démonstration décrit dans le guide (§7.11).
+- Aucune dépendance ajoutée ; aucun export ni build Android ; aucun changement du Web, de Supabase, d'Auth ni de Vercel ; aucune commande Git.
+
+## [MOBILE-M5] - 2026-11-27
+### Radiza Mobile — Lot M5 : Demandes, Propositions et Notifications du Revendeur, Priorité 2 (ADR-080) — Réalisé sans Connexion, en Attente de Validation (Local, Non Commité)
+
+- **Statut des lots précédents** : M3 et M3.1 validés physiquement sur Expo Go ; M4 validé techniquement (TypeScript sans erreur, 134/134), essai physique en attente d'une vraie connexion.
+- **Lot identifié** : M5, « Revendeur, priorité 2 » (ordre validé ADR-072, guide §7.4 ; périmètre §2.4 R-02, R-04, R-06, R-08 ; profil déjà livré au lot M3.1).
+- **Mes demandes** (`mobile/app/reseller/(tabs)/demands.tsx`, remplace la rubrique « en préparation ») : compteurs après lecture réussie, recherche, filtres (type, statut, produit, avec propositions), cartes, états vides et « Cycle de vie transparent » du Web.
+- **Fiche d'une demande** (`demands/[id].tsx`) : propositions, modification (générale active), retrait confirmé (active), territoire, calendrier, production associée, société ciblée, notes.
+- **Formulaires** : demande générale en création et modification (`demands/new.tsx`, `demands/edit/[id].tsx`, `DemandForm.tsx`) ; demande sur production (`demands/production/[productionId].tsx`). Saisie protégée, messages exacts des actions du Web, dates au clavier (JJ/MM/AAAA).
+- **Propositions et commande** (`demands/proposals/[id].tsx`, `demands/accept/[demandId]/[responseId].tsx`) : badges du Web, « Accepter et Commander » pour une proposition en attente seulement ; livraison et notes ; prix affiché renvoyé au serveur ; numéro et montant du serveur affichés après succès.
+- **Notifications** (`notifications.tsx`, remplace la rubrique « en préparation ») : pastille, « Tout marquer comme lu », compteurs, onglets, groupes par date, « Marquer lu », bouton d'action vers l'écran mobile (adresses limitées à l'espace Revendeur, comme le Web).
+- **Points d'entrée** : fiche production (demande si le serveur l'autorise), fiche campagne hors zone (« Exprimer une demande », BR-ORD-02).
+- **Domaine** : `demands.ts`, `notifications.ts`, `validation/demand.ts`. **Contrats** : `DemandService`, `NotificationService`, `OrderService.createFromProposal`, « non connectés ». **Aperçu de démonstration** (ADR-077) étendu : demandes, propositions et notifications marquées « démonstration », écritures refusées.
+- **Anomalies du Web relevées, non corrigées** : société ciblée jamais enregistrée par `createGeneralDemandAction` ni `updateDemandAction` ; période d'une demande sur production non enregistrée ; propositions refusées comptées ; repli du nom de production variable. Arbitrage requis.
+- **Calendrier natif** : `@react-native-community/datetimepicker` proposé, **non installé** (D-M6).
+- **Tests** : 161/161 (`node --test`), dont 27 nouveaux (`demands`, `demand-validation`, `notifications`) et trois fichiers étendus (`routes`, `haptics`, `preview`), libellés et messages comparés aux fichiers du Web. **TypeScript** : `tsc --noEmit` **0 erreur** (Node portable de D:, sous surveillance de C:). Fichiers mobiles en LF.
+- **Non essayé sur téléphone** : parcours d'essai par l'aperçu de démonstration décrit dans le guide (§7.10).
+- Aucune dépendance ajoutée ; aucun export ni build Android ; aucun changement du Web, de Supabase, d'Auth ni de Vercel ; aucune commande Git.
+
+## [MOBILE-M4] - 2026-11-26
+### Radiza Mobile — Lot M4 : Espace Société, Priorité 1 (ADR-079) — Réalisé sans Connexion ni Données de Démonstration, en Attente de Validation (Local, Non Commité)
+
+- **Validation des lots M3 et M3.1** : essais physiques du porteur du projet sur Expo Go, tous les parcours testés fonctionnent ; lots validés le 2026-11-26 (ADR-077, ADR-078).
+- **Lot identifié** : M4, « Société, priorité 1 » (ordre validé ADR-072, guide §7.4 ; périmètre §2.3 S-01 et S-06).
+- **Tableau de bord Société** (`mobile/app/company/(tabs)/index.tsx`) : bandeau compact et alertes du Web (3 visibles), premiers pas, actions à traiter, vue d'ensemble (productions, demandes, campagnes, commandes ; unités et devises jamais additionnées), statistiques financières par période (Aujourd'hui, Cette semaine, Ce mois, Historique complet), tirer pour actualiser. Chaque bloc signale sa propre panne, jamais un faux zéro.
+- **Commandes reçues** (`(tabs)/orders.tsx`) : indicateur « En Cours », accès à la livraison, onglets de statut avec leur nombre, recherche, filtre de campagne, cartes avec action rapide (Confirmer, Préparer, Marquer prête).
+- **Fiche d'une commande** (`orders/[id].tsx`) : actions selon le statut (confirmation de livraison, action rapide, changement de statut vers l'avant, annulation en `pending` ou `confirmed`), progression en 5 étapes, livraison, lignes, stock réservé, revendeur, dépôt, lieu de livraison, instructions.
+- **Livraison** (`orders/delivery.tsx`) : recherche par numéro (adresse ramenée à son dernier segment comme le Web), vérification, notes, confirmation en deux temps, réponse neutre BR-ORD-08, commande non prête ou déjà livrée signalée. Le QR n'est jamais montré à la Société (BR-ORD-07).
+- **Domaine** : `companyOrders.ts` (copie testée de `orderRules.ts`), `financials.ts` (copie testée de `realizedSales.ts`), `companyDashboard.ts` (alertes, premiers pas, actions). **Contrats** : `CompanyOrderService`, `CompanyDashboardService`, « non connectés ». **Composants** : `src/components/company/`. `OrderTracker` accepte des étapes en option (Revendeur inchangé).
+- **Scan du QR** : `expo-camera` proposé, **non installé** (D-M6) ; bouton désactivé et expliqué.
+- **Reportés** (lot M4.1 proposé) : graphiques des demandes, activité récente, période « Personnalisé ».
+- **Tests** : 134/134 (`node --test`), dont 28 nouveaux ou étendus, avec comparaison directe aux modules `orderRules.ts` et `realizedSales.ts` du Web. **TypeScript** : premier essai arrêté par la surveillance (C: à 274 Mo) ; après redémarrage, 4 erreurs dans `realizedSales.ts` du Web, vérifié à tort avec les options strictes du mobile parce qu'un test l'importait ; import du test rendu dynamique (Web et `tsconfig.json` inchangés) ; **`tsc --noEmit` : 0 erreur**, tests 134/134. Fins de ligne de `mobile/` vérifiées : toutes en LF (le CRLF signalé d'abord était une erreur de mesure).
+- **Non essayé sur téléphone** : sans session réelle, l'espace Société reste fermé et n'a pas d'aperçu.
+- Aucune dépendance ajoutée ; aucun export ni build Android ; aucun changement du Web, de Supabase, d'Auth ni de Vercel ; aucune commande Git.
+
+## [MOBILE-M3.1] - 2026-11-25
+### Radiza Mobile — Lot M3.1 : Tableau de Bord Revendeur Enrichi et Profil Revendeur (ADR-078) — Réalisé sans Connexion, en Attente de Validation (Local, Non Commité)
+
+- **Validation du lot M3** : testé par le porteur du projet sur téléphone Android avec Expo Go, parcours conformes ; validé le 2026-11-25 ; aperçu de démonstration conservé à sa demande (ADR-077).
+- **Tableau de bord** (`mobile/app/reseller/(tabs)/index.tsx`) réorganisé : bannière, catégories, productions disponibles, accès aux campagnes, note de transparence ; bouton « Mon profil » dans l'en-tête. Recherche, filtres, pagination, animations et retours haptiques du lot M3 conservés.
+- **Bannière « À la une »** (`BannerCarousel`) : bannières administrées, défilement automatique toutes les 5 s, balayage, points de position, pause ; arrêt si les animations sont réduites, si un lecteur d'écran est actif ou hors de l'écran ; bannière de repli verte sans nombre inventé ; image absente : fond vert.
+- **Catégories** (`CategoryScroller`) : catégories actives en base, image ou icône de repli du Web ; un appui filtre les productions.
+- **Accès aux campagnes** (`CampaignsShortcut`) : carte vers l'onglet Campagnes, titre selon le nombre lu.
+- **Profil Revendeur** (`mobile/app/reseller/profile.tsx`) : identité, établissement, coordonnées, territoire, accès rapides (« Indisponible » si un compteur n'est pas lu), compte, déconnexion confirmée ; **modification du profil** (`profile/edit.tsx`) et **du territoire principal** (`profile/territory.tsx`) avec les champs et contrôles du Web, e-mail non modifiable, confirmation obligatoire du changement de province. Mot de passe et photo : à gérer depuis le Web pour le moment.
+- **Architecture** : `FeedService.listBanners`, `CampaignService.countOpen`, nouveau `ProfileService`, tous « non connectés » hors aperçu ; `src/domain/dashboard.ts`, `src/domain/profile.ts`, `src/domain/validation/profile.ts`, `src/lib/imageUrl.ts`, `src/hooks/profile.ts`, `src/session/useSignOut.ts` ; composants `CheckboxField`, `GradientFill`, `ProfileAvatar` ; couleurs `amber-500`, `orange-500`, `yellow-600`.
+- **Aperçu de démonstration** : quatre bannières « Bannière de démonstration — … » (trois visuels de la page d'accueil du Web recadrés dans `mobile/assets/preview/`, une sans image), neuf catégories de la migration 022, profil de démonstration ; modifications du profil refusées avec un avis.
+- **Tests** : TypeScript sans erreur ; 106/106 tests Node (17 ajoutés : tableau de bord, profil, visuels de l'aperçu).
+- **Documents** : guide mobile (en-tête, §5.2, §5.3, §5.4, §5.7, §7, §7.4, §7.7, §7.8, journal), ADR-072, ADR-077, ADR-078, `development-status.md`.
+- **Inchangé** : application Web, Supabase, Auth, Vercel, déploiements, dépendances. Aucun export ni build Android. Aucune commande Git.
+
+## [MOBILE-M3] - 2026-11-24
+### Radiza Mobile — Lot M3 : Espace Revendeur, Priorité 1 (ADR-077) — Réalisé sans Connexion, en Attente de Validation (Local, Non Commité)
+
+- **Écrans** (`mobile/app/reseller/`) : tableau de bord (flux des productions, recherche, filtres, chargement par 12), détail de la production, fiche de la société, campagnes et détail, formulaire de commande (contrôles de saisie, protection de la saisie au retour), mes commandes (compteurs, recherche, filtre de statut), détail et suivi de la commande avec annulation, QR code de retrait (numéro lisible ; dessin du QR en attente d'une dépendance).
+- **Architecture** : contrats `FeedService`, `CompanyService`, `CampaignService`, `OrderService`, tous « non connectés » ; hooks `src/hooks/reseller.ts` ; `useServices()` ; règles d'affichage `src/domain/reseller.ts` et contrôles `src/domain/validation/order.ts` ; composants `src/components/reseller/` ; aucune valeur métier recalculée.
+- **Aperçu de démonstration** (mode développement seulement, à valider) : bouton sur l'écran d'accueil, aucune session, données signalées « démonstration » et `DEMO-`, bandeau sur chaque écran, aucune écriture ni accès réseau.
+- **Tests** : TypeScript sans erreur ; 89/89 tests Node (28 nouveaux : règles d'affichage, saisie de commande, saisons, aperçu, routes).
+- **Documents** : guide mobile (en-tête, §5.2, §5.3, §5.4, §5.7, §7.7, journal), ADR-077, `development-status.md`.
+- **Inchangé** : application Web, Supabase, Auth, Vercel, déploiements, dépendances. Aucun export ni build Android. Aucune commande Git.
+
+## [SECURITE-P0] - 2026-11-24
+### Sécurisation de Supabase avant le Lot M3 (ADR-076) — Préparé et Vérifié Localement, Rien n'est Appliqué en Production
+
+- **Décisions** : projet Supabase unique (données d'essai seulement), sans second projet ; activation de la tâche de clôture autorisée par le propriétaire du projet.
+- **C1** : cartographie des 34 migrations (28 prouvées, 1 fortement étayée, 5 impossibles à déterminer, aucune non appliquée) ; migrations 029 à 033 appliquées en production ; scripts de rapprochement de l'historique (variantes A et B, retour arrière) dans `supabase/operations/` ; migration de rattrapage 037 (`products_select_active`, absente de la production).
+- **C2** : migrations 035 (table privée `company_product_private_notes`, colonne héritée vidée et verrouillée) et 036 (suppression de la colonne, après déploiement du Web), retour arrière, test SQL ; Web : notes lues et écrites dans la table privée (`src/lib/queries/products.ts`, `src/lib/actions/products.ts`, `src/app/dashboard/company/products/page.tsx`). Accès de l'administration : à préciser.
+- **C4** : migration 034 prête ; version déployée vérifiée par des visites anonymes réelles (aucune lecture des dépôts).
+- **C5** : tâche de clôture vérifiée (18 exécutions sur 18, 5 clôtures conformes, commandes intactes).
+- **Sauvegardes** : métadonnées et `company_products` sur D: avec SHA-256 ; sauvegarde complète bloquée (outils et mot de passe).
+- **Tests** : TypeScript sans erreur ; tests unitaires 140/140 (dont 12 nouveaux : `tests/unit/c1MigrationHistory.test.ts`, `tests/unit/c2PrivateNotes.test.ts`) ; banc PGlite hors dépôt 49/49 (034 à 037) et 20/20 (rapprochement).
+- **Documents** : ADR-076, `development-status.md`, `security-rules.md` (§8, §9), `data-model.md` (§4, §5), `business-rules.md` (BR-CMP-08), `mobile-development-guide.md` (X4, §2, journal), `test-environment-setup.md`.
+- **Inchangé** : base de production, Auth, Vercel, déploiements, code mobile. Aucune commande Git.
+
+## [MOBILE-M2-VALIDATION] - 2026-11-24
+### Radiza Mobile — Lot M2 Validé après Essai sur Téléphone (ADR-074, ADR-075)
+
+- **Essai** : lot M2 (composants communs, langage d'animation, retours haptiques) sur le téléphone Android de test avec Expo Go.
+- **Retour du porteur du projet** : essai satisfaisant ; animations, transitions, interactions et retours haptiques conformes. Lot M2 clos.
+- **Restent à vérifier dans les lots suivants** (aucun écran ni session ne les emploie encore) : composants communs, d'abord employés au lot M3 ; formats `Intl` de Hermes sur Android ; retour de succès et retour léger ; lecteur d'écran. Export Android non relancé (consigne).
+- **Documents** : guide mobile (en-tête, §6.3, §7, §7.6, journal), ADR-072, ADR-074 et ADR-075 (statuts), `development-status.md`.
+- **Inchangé** : code mobile et Web, Supabase, Vercel, déploiements. Aucune commande Git.
+
+## [MOBILE-M2-HAPTIQUE] - 2026-11-23
+### Radiza Mobile — Retours Haptiques (`expo-haptics`), Complément du Lot M2 (ADR-075) — Réalisé, en Attente de Validation (Local, Non Commité)
+
+- **Dépendance** (autorisée par le porteur du projet le 2026-11-23) : `expo-haptics` ~58.0.8, version du SDK 58, installé par `npx expo install` sous surveillance des ressources (C: inchangé). Aucune autre dépendance ; `app.json` inchangé ; `expo install --check` à jour.
+- **Abstraction** : `src/haptics/core.ts` (correspondance, anti-rafale, échecs ; sans dépendance native) et `src/haptics/index.ts` (seul import d'`expo-haptics`). Quatre retours : `light`, `success`, `warning`, `error`.
+- **Android** : retour haptique du système seulement (`performAndroidHapticsAsync`), qui respecte le réglage du téléphone ; types choisis selon la version d'Android (CONFIRM et REJECT à partir d'Android 11).
+- **Comportement** : discret (pas de rafale, pas de répétition), jamais bloquant (erreurs absorbées, coupure après 3 échecs, aucun retour si le module manque).
+- **Emplois** : résultat d'envoi des formulaires d'accès et d'onboarding (avertissement, erreur, succès) ; retour léger au changement de sélection (`ChoiceList`, `FilterGroup`, `SelectField`, type de compte). Aucun retour à la navigation ni à chaque appui.
+- **Fichiers mobiles** :
+  - créés : `src/haptics/core.ts`, `src/haptics/index.ts`, `tests/haptics.test.mjs` ;
+  - modifiés : `package.json`, `package-lock.json` (ajout d'`expo-haptics`) ; `app/(auth)/login.tsx`, `forgot-password.tsx` ; `src/components/access/RegisterForm.tsx`, `OnboardingForm.tsx` ; `src/components/ui/ChoiceList.tsx`, `FilterSheet.tsx`, `SelectField.tsx` ; `tests/motion.test.mjs` (`expo-haptics` retiré de la liste des paquets interdits).
+- **Tests** : `tsc --noEmit` sans erreur ; 61 tests Node réussis sur 61, dont 17 sur les retours haptiques (correspondance avec les appels Expo, valeurs lues dans le paquet installé, anti-rafale, indisponibilité et erreurs, absence de retour à la navigation). Non vérifié : essai physique sur Android.
+- **Documents** : guide mobile (§5.2, §5.5, §5.7, §7.6, journal), ADR-074 (statut), ADR-075, `development-status.md`.
+- **Inchangé** : code du Web, Supabase, Vercel, déploiements. Aucun export ni build Android. Aucune commande Git.
+
+## [MOBILE-M2] - 2026-11-23
+### Radiza Mobile — Lot M2 : Composants Communs et Langage d'Animation (ADR-074) — Réalisé, en Attente de Validation (Local, Non Commité)
+
+- **Langage d'animation** (guide mobile §7.6), sur le modèle du Web (ADR-057) : enfoncement à 98 % à l'appui (100 ms, retour en 150 ms) ; atténuation à 50 % en fondu des éléments désactivés ou occupés ; anneau de focus des champs en fondu, sans décalage du texte ; avis et confirmations qui apparaissent en fondu (200 ms) ; premiers éléments d'une liste en fondu décalé ; pulsation commune des squelettes ; feuille basse qui monte en 360 ms sur un fond assombri en 300 ms.
+- **Transitions** : fondu entre les espaces, glissement natif depuis la droite pour un écran ouvert depuis un autre, fondu enchaîné de 150 ms entre les onglets ; une seule source (`src/navigation/transitions.ts`).
+- **Performances** : toutes les animations sur le pilote natif (opacité et transformations seulement) ; une seule animation pour tous les squelettes ; listes rendues par lots ; pas d'animation rejouée au défilement ni à l'actualisation.
+- **Moins d'animations** (réglage d'accessibilité du téléphone) : aucun mouvement ; changements d'écran en fondu ; apparitions directes ; squelettes immobiles.
+- **Composants communs** : `PressableScale`, `FadeIn`, `Card`, `InfoRow`, `BottomSheet`, `FilterSheet` (`FilterTrigger`, `FilterGroup`), `ActiveFilters`, `SearchField`, `DataList`, `ListSkeleton`, `StatusBadge` ; `StatusNotice` complété (variante « lecture indisponible », état « Nouvelle tentative... »).
+- **Logique** : formats fr-FR copiés du Web (`src/lib/format.ts` : montants, quantités, unités, dates ; date seule lue en UTC) ; statuts et libellés des badges du Web (`src/domain/status.ts`) ; états de lecture (`src/lib/resource.ts`, `useResource`) : chargement, panne, non connecté, vide et actualisation en échec restent distincts.
+- **Fichiers mobiles** :
+  - créés : `src/components/ui/PressableScale.tsx`, `FadeIn.tsx`, `Card.tsx`, `InfoRow.tsx`, `BottomSheet.tsx`, `FilterSheet.tsx`, `ActiveFilters.tsx`, `SearchField.tsx`, `DataList.tsx` ; `src/components/business/StatusBadge.tsx`, `index.ts` ; `src/domain/status.ts` ; `src/lib/format.ts`, `resource.ts` ; `src/hooks/useAnimatedToggle.ts`, `useResource.ts` ; `src/navigation/transitions.ts` ; `tests/format.test.mjs`, `status.test.mjs`, `resource.test.mjs`, `motion.test.mjs` ;
+  - modifiés : `app/_layout.tsx`, `app/(auth)/_layout.tsx`, `forgot-password.tsx`, `app/company/_layout.tsx`, `app/company/(tabs)/_layout.tsx`, `app/reseller/_layout.tsx`, `app/reseller/(tabs)/_layout.tsx` ; `src/components/ui/Button.tsx`, `TextField.tsx`, `ChoiceList.tsx`, `BackLink.tsx`, `SelectField.tsx`, `StatusNotice.tsx`, `Skeleton.tsx`, `SectionInPreparation.tsx`, `index.ts` ; `src/components/access/AccountTypeCard.tsx`, `EmailSentCard.tsx`, `OnboardingForm.tsx` ; `src/hooks/useReducedMotion.ts` ; `src/theme/tokens.ts`, `colors.ts`, `index.ts`.
+- **Tests** : `tsc --noEmit` sans erreur ; 44 tests Node réussis sur 44 (formats avec les cas du Web, statuts comparés aux fichiers du Web, états de lecture, règles d'animation) ; contrôle statique : aucun accès réseau, aucune clé, aucune donnée fictive, dépendances inchangées. Non vérifié : rendu et fluidité sur téléphone, formats de Hermes sur Android, lecteur d'écran ; export Android non relancé (consigne).
+- **Reports** (ADR-074) : cartes par entité avec leurs écrans (M3 à M6), statuts des réponses aux demandes (M5, M6), message bref après action (M3), retour haptique (`expo-haptics`, à soumettre), glisser pour fermer une feuille.
+- **Documents** : guide mobile (§5.2, §5.5, §6.3, §7, §7.5, §7.6, journal), ADR-072 et ADR-073 (statuts), ADR-074, `development-status.md`.
+- **Inchangé** : code du Web, Supabase, Vercel, déploiements, dépendances. Aucune commande Git.
+
+## [MOBILE-M1-VALIDATION] - 2026-11-23
+### Radiza Mobile — Lot M1 Validé après Essai sur Téléphone (ADR-073)
+
+- **Essai** : écrans du lot M1 sur un téléphone Android avec Expo Go 58.0.5 (`npx expo start`, sans export ni compilation Android).
+- **Retour du porteur du projet** : écran d'accueil correct ; identité visuelle Radiza respectée ; navigation et écrans testés fonctionnels ; rendu général satisfaisant. Amélioration demandée : animations et retours visuels des boutons et des interactions plus fluides, élégants et cohérents (traitée au lot M2).
+- **Export Android** : non relancé, à la demande du porteur du projet (espace sur C:).
+
+## [MOBILE-M1] - 2026-11-23
+### Radiza Mobile — Lot M1 : Écrans d'Accès et d'Onboarding sans Connexion à Supabase (ADR-073) — Réalisé, en Attente de Validation (Local, Non Commité)
+
+- **Écrans** (`mobile/app/(auth)/`, textes repris du Web) : accueil, connexion (complétée), choix du compte, inscriptions Société et Revendeur avec « Vérifiez votre boîte mail », mot de passe oublié, onboarding Société et Revendeur. Sans session, l'application s'ouvre désormais sur l'accueil.
+- **Sans connexion** :
+  - chaque envoi affiche un avis « indisponible » explicite ; aucune confirmation n'apparaît sans réponse positive du service ;
+  - l'onboarding n'est pas atteignable sans session réelle (aucune session simulée) ;
+  - pays, provinces et villes ne sont jamais écrits dans l'application : avis « Territoire indisponible » tant qu'ils ne sont pas lus en base.
+- **Services** : `AuthService` complété (`signUp`, `requestPasswordReset`) ; nouveaux `OnboardingService` et `GeographyService` ; l'implémentation `unconnected` répond `NOT_CONNECTED`, sans donnée ni réseau.
+- **Fichiers mobiles** :
+  - créés : `app/(auth)/welcome.tsx`, `register/company.tsx`, `register/reseller.tsx` ; `src/components/access/` (8 fichiers) ; `src/components/ui/BackLink.tsx`, `ChoiceList.tsx`, `SelectField.tsx` ; `src/domain/access.ts`, `geography.ts`, `validation/access.ts` ; `src/services/contracts/onboarding.ts`, `geography.ts` ; `tests/access-validation.test.mjs`, `routes.test.mjs` ;
+  - modifiés : `app/index.tsx`, `app/(auth)/_layout.tsx`, `login.tsx`, `register.tsx`, `forgot-password.tsx`, `onboarding.tsx` ; `src/components/ui/Button.tsx`, `TextField.tsx`, `Screen.tsx`, `index.ts` ; `src/theme/colors.ts`, `index.ts` ; `src/services/contracts/auth.ts`, `index.ts`, `src/services/unconnected/index.ts`, `src/services/index.ts` ; `package.json` (script `test` seulement, aucune dépendance).
+- **Tests** :
+  - `tsc --noEmit` sans erreur (projet et copie de vérification sur D:) ;
+  - 14 tests Node réussis sur 14 : contrôles de saisie (messages et ordre du Web) et arborescence des routes d'Expo Router ;
+  - contrôle statique : aucun accès réseau, aucune clé, aucune donnée fictive ;
+  - export Android arrêté par la surveillance : espace libre sur C: tombé à 628 Mo (seuil 1 000 Mo) en fin de traitement ; à relancer avec accord ;
+  - non vérifié : téléphone avec Expo Go, lecteur d'écran.
+- **Écarts avec le Web** (ADR-073) : pas de bouton Google ; titre « Bienvenue » fixe ; type d'activité de distribution en liste de choix visible ; erreurs au-dessus du bouton d'envoi.
+- **Documents** : guide mobile (§5.2, §5.3, §7, §7.5, journal), ADR-072 (statut), ADR-073, `development-status.md`.
+- **Inchangé** : code du Web, Supabase, Vercel, déploiements. Aucune commande Git.
+
+## [MOBILE-SOCLE-VALIDATION] - 2026-11-23
+### Radiza Mobile — Socle Vérifié et Validé, Ordre de Développement M1 à M6 Validé (ADR-072)
+
+- **Vérification** (guide mobile §7.3), dans une copie isolée sur D:, sans modifier `mobile/` :
+  - copie identique à l'original (48 797 entrées, SHA-256) ;
+  - dépendances conformes à `package.json` et à la liste officielle du SDK 58 ; `npm ls --all` sans erreur (seules manquent des dépendances facultatives) ;
+  - `tsc --noEmit` sans erreur sur 53 fichiers ; configuration Expo conforme (SDK 58.0.0, schéma `radiza`) ; `expo install --check` à jour (hors ligne) ;
+  - export Android réussi : 3 406 modules, bytecode Hermes de 5,2 Mo, 28 ressources ;
+  - aucun accès réseau, aucune donnée fictive, aucun import du Web ; logos et couleurs identiques au Web ;
+  - projet original inchangé.
+- **Validation** : socle validé par le porteur du projet le 2026-11-23 ; Expo Go 58.0.5 confirmé sur le téléphone Android de test.
+- **Ordre validé** : M1 accès et onboarding, M2 composants métier communs, M3 Revendeur priorité 1, M4 Société priorité 1, M5 Revendeur priorité 2, M6 Société priorité 2.
+- **Conditions** : aucune donnée fictive, aucun compte simulé ni session artificielle ; interfaces construites avant le branchement à Supabase sans présenter une fonction non connectée comme opérationnelle ; Supabase reporté jusqu'à une validation distincte de la sécurité ; identité visuelle du Web conservée ; chaque lot développé et testé avant le suivant ; Web, Supabase, Vercel et déploiements inchangés.
+- **Documents** : guide mobile (§6.3, §7, §7.3, §7.4, journal), ADR-067 (statut), ADR-072, `development-status.md`. L'étape 1 du guide mentionne désormais le build du Web réussi le 2026-11-20.
+- **Inchangé** : code du Web, Supabase, Vercel, déploiements. Aucune commande Git.
+
+## [UXUI-SCANNER-BANDE-ACCESSIBILITE] - 2026-11-20
+### Accessibilité de la Bande « Scanner » : un Seul Bouton Exposé, Bande avant la Barre Basse au Clavier (ADR-071) — Complète l'ADR-070 — Terminé Techniquement, Vérifié Localement, en Attente de Validation (Local, Non Commité)
+
+- **Problème** (ADR-070) : bande affichée, les lecteurs d'écran trouvaient deux boutons « Scanner un QR code » (celui du titre, hors de l'écran, et celui de la bande) ; au clavier, le bouton de la bande arrivait après la barre de navigation basse.
+- **Appliqué** :
+  - un seul bouton exposé à la fois : celui de la bande quand elle est affichée, celui du titre sinon ; l'autre reçoit `aria-hidden="true"` et `tabindex="-1"` (il reste cliquable) ;
+  - le bouton qui a le focus n'est jamais masqué. Il reste exposé tant qu'il a le focus, ou que le focus est dans le scanner ou la confirmation qu'il a ouverts. Si l'on remonte en haut de page avec le focus sur la bande, elle reste affichée jusqu'à ce que le focus la quitte ;
+  - aucun trou ni doublon d'une image à l'autre : masquage du titre appliqué avant l'affichage, bande visible dès la première image de son apparition ;
+  - bande rendue dans un emplacement placé après la liste et les messages de confirmation, donc juste avant la barre basse : ordre au clavier « liste, messages, bande, barre » ; ordre interne de la barre inchangé ; position, plan et dimensions de la bande inchangés.
+- **Fichiers** : modifiés `BandeScannerMobile.tsx`, `CompanyOrderLookupWidget.tsx`, `CompanyOrdersView.tsx`.
+- **Tests exécutés** (copie de banc reconstruite, base simulée, vrai serveur Next, vrai Chrome sans fenêtre ; aucun lecteur d'écran réel) :
+  - typecheck sans erreur ;
+  - sonde d'accessibilité 70/70 à 320, 360 et 390 px, plus 640 et 1 280 px. Elle lit l'arbre d'accessibilité calculé par Chrome et frappe de vraies touches. Elle couvre :
+    - bande masquée et bande affichée : un seul bouton exposé ;
+    - Tab et Maj+Tab dans les deux sens, le bouton masqué du titre étant sauté ;
+    - Entrée ouvre le scanner, Échap le referme, le focus revient au bouton d'origine ;
+    - focus protégé : bande maintenue en haut de page, bouton du titre focalisé puis page défilée au clavier ;
+    - toucher ;
+    - transitions relevées dans l'arbre, et image par image (exactement un bouton exposé à chacune des 330 images) ;
+    - aucun élément focalisé masqué, aucune perte de focus ;
+  - défaut trouvé et corrigé pendant la vérification : à l'apparition de la bande, un relevé de l'arbre ne trouvait aucun bouton exposé (bande encore invisible au premier instant de sa transition) ;
+  - non-régression :
+    - sonde de la bande 102/102 en copie adaptée (99/102 d'origine : son contrôle clavier focalisait « Détail » en bas de page avant de défiler vers le bas, ce qui est devenu impossible avec le nouvel ordre) ;
+    - sonde du bouton du titre 52/52 ;
+    - NAV-06 27/27, positions identiques ;
+    - banc 6B v5 959/959.
+- **Limites** : sous Chrome, un bouton touché reçoit le focus. Après un scan lancé depuis la bande, celle-ci reste donc affichée en haut de page jusqu'au toucher suivant ailleurs. Non vérifiés : lecteur d'écran réel, téléphone réel, Safari.
+- **Inchangé** : fonctionnement du scanner, comportement visuel de la bande (ADR-070), compteurs, règles métier, autres lots. Aucune opération Git, Supabase ou Vercel ; aucun build officiel ; aucun déploiement.
+
+## [UXUI-SCANNER-BANDE-BASSE] - 2026-11-20
+### Bande « Scanner » Fixe au-dessus de la Barre de Navigation Basse, Page Commandes Société sous 640 px (ADR-070, Option D1) — Complète l'ADR-069 — Terminé Techniquement, Vérifié Localement, en Attente de Validation (Local, Non Commité)
+
+- **Problème** : sur téléphone, le bouton « Scanner » de la ligne du titre (ADR-069) disparaît dès que cette ligne sort de l'écran pendant le défilement.
+- **Étude préalable** (simulation, sans modification du code) : aucun bouton fixe flottant n'évite le chevauchement. Selon la position, de 23 à 40 % seulement des positions de défilement restent libres, le statut d'une commande est recouvert jusqu'à 14 % du temps et « Détail » passe sous la zone tactile jusqu'à 22 % du temps. Option D1 (bande ancrée) choisie par le porteur du projet.
+- **Appliqué** :
+  - bande blanche opaque de 56 px, pleine largeur, collée à la barre basse (même calcul, zones de sécurité comprises), qui apparaît dès que le bouton du titre n'est plus entièrement visible et se retire en haut de page ; absente au premier écran et à partir de 640 px ;
+  - bouton « Scanner un QR » (émeraude, icône caméra, cible de 44 px, nom accessible « Scanner un QR code ») : légèrement atténué pendant un défilement vers le bas, retour progressif à l'arrêt, visible immédiatement vers le haut, toujours pleinement visible au focus clavier ; la bande ne bouge plus une fois affichée ;
+  - réserve de 56 px en bas de la liste : la dernière commande garde la même marge qu'au-dessus de la barre ;
+  - messages de confirmation relevés au-dessus de la bande tant qu'elle est affichée, puis redescendus à leur place ;
+  - message d'erreur d'un scan lancé depuis la bande ramené à l'écran (il s'affiche dans le bloc QR, en haut de page) ; page immobile s'il est déjà visible.
+- **Fichiers** : créé `BandeScannerMobile.tsx` ; modifiés `CompanyOrderLookupWidget.tsx`, `CompanyOrdersView.tsx`, `ui/Toast.tsx`.
+- **Tests exécutés** (copie de banc reconstruite, base simulée, vrai serveur Next, vrai Chrome) :
+  - typecheck sans erreur ; 128/128 tests unitaires ;
+  - sonde de la bande 102/102 à 320, 360 et 390 px : défilement image par image et vrai glisser tactile (atténuation pendant le défilement, retour progressif à l'arrêt, visibilité immédiate vers le haut, bande immobile) ; aucun texte ni contrôle recouvert à l'arrêt, du haut à la fin de la page ; fin de liste avec la même marge qu'avant ; messages de confirmation au-dessus de la bande puis à leur place ; clavier, toucher, scanner ; animations réduites ; zones de sécurité simulées ; aucune bande dès 640 px ; aucune tâche longue à processeur ralenti ×4 ;
+  - défaut trouvé et corrigé pendant la vérification : après un saut en haut de page suivi d'une redescente rapide, la bande pouvait rester masquée ;
+  - sonde du bouton du titre 52/52 en copie adaptée à la bande (46/52 d'origine, écarts attendus : la bande y est comptée comme élément fixe) ; NAV-06 27/27, positions identiques ; banc 6B v5 959/959 ; sonde « suite » 69/69 en copie adaptée (67/69 d'origine, mêmes écarts qu'à l'ADR-069).
+- **Limites** :
+  - bande affichée, la hauteur de lecture de la liste diminue de 56 px ;
+  - non vérifiés : téléphone réel (élan, arrêt, barre de Safari, clavier à l'écran), zones de sécurité réelles, lecteur d'écran.
+- **Inchangé** : fonctionnement du scanner, compteurs, règles métier, authentification, autres lots. Aucune opération Git, Supabase ou Vercel ; aucun build officiel ; aucun déploiement.
+
+## [UXUI-SCANNER-TROISIEME-EMPLACEMENT] - 2026-11-20
+### Bouton Scanner sous 640 px Placé dans la Ligne du Titre de la Page Commandes Société (ADR-069) — Remplace le Bouton Flottant — Terminé Techniquement, Vérifié Localement, en Attente de Validation (Local, Non Commité)
+
+- **Problème** : le bouton flottant de 48 px (ADR-068) couvrait encore la moitié droite du statut « En attente » de la première commande, à 320, 360 et 390 px.
+- **Emplacements étudiés par simulation** :
+  - en-tête, à côté de la cloche : nom de la société plus tronqué ;
+  - ligne de saisie du bloc QR : indication du champ plus tronquée, tronquée même à 390 px ;
+  - barre recherche + Filtres : indication de la recherche presque entièrement masquée ;
+  - ligne du titre de la page : rien de masqué, marges inchangées. **Retenu**.
+- **Appliqué** :
+  - pastille émeraude « Scanner » à droite de « Commandes reçues », sous 640 px, de 26 px de haut avec une zone tactile de 44 px (même technique que le fil d'Ariane) ;
+  - même nom accessible (« Scanner un QR code »), même fenêtre de scanner ;
+  - focus rendu au bouton à la fermeture du scanner ;
+  - bouton flottant et marge basse associée supprimés ; rien ne change dès 640 px.
+- **Fichiers** : `CompanyOrderLookupWidget.tsx`, `CompanyOrdersView.tsx`.
+- **Tests exécutés** (copie de banc reconstruite, base simulée, vrai serveur Next, vrai Chrome) :
+  - typecheck sans erreur ; 128/128 tests unitaires ;
+  - sonde de l'emplacement 52/52 : aucun texte ni contrôle recouvert en haut, au milieu et en bas de la page, statut de la première commande entièrement visible, « Détail » utilisable, scanner au toucher et au clavier, focus rendu, 640 et 1 280 px inchangés ;
+  - NAV-06 27/27, positions identiques au pixel près ; banc 6B v5 959/959 ;
+  - sonde « suite » 69/69 en copie adaptée. L'originale donne 67/69 : elle exige un bouton fixe sous 640 px, ce qui ne correspond plus à la décision.
+- **Limites** :
+  - le bouton défile avec la page ;
+  - à 320 px, il reste 20 px de réserve dans la ligne du titre, à vérifier avec les polices d'appareils réels ;
+  - non vérifiés : téléphone réel, Safari et iPhone, lecteur d'écran.
+- **Inchangé** : compteurs, règles métier, authentification, autres lots. Aucune opération Git, Supabase ou Vercel ; aucun build officiel ; aucun déploiement.
+
+## [UXUI-FINITIONS-COMPTEURS-SCANNER] - 2026-11-20
+### Finitions UX — Pastilles de Navigation sans Faux Zéro et Bouton Scanner QR de 48 px (ADR-068) — Terminé Techniquement, Vérifié Localement, en Attente de Validation (Local, Non Commité)
+
+- **Faux zéros des pastilles** (espace Société : commandes en attente et notifications ; espace Revendeur : notifications) :
+  - une lecture de compteur en échec n'est plus traduite en 0 : `getUnreadNotificationCount` et `getCompanyPendingOrdersCount` renvoient « inconnu », requêtes inchangées ;
+  - état neutre gris : « Indisponible » dans les menus latéraux et les tiroirs « Plus », « ? » sur la cloche, l'onglet Commandes et le bouton « Plus » ; sens complet lu par les lecteurs d'écran et affiché au survol (nouveau composant `ui/CompteurIndisponible.tsx`) ;
+  - noms accessibles de la cloche et du bouton « Plus » complétés en cas de panne seulement ;
+  - vrai zéro inchangé : aucune pastille quand la lecture réussie donne 0 ;
+  - « Réessayer » des écrans d'erreur et des avis d'indisponibilité : inchangé, il relit aussi les pastilles.
+- **Bouton scanner QR sous 640 px** :
+  - option A (bouton « Scanner » à côté de « Aide ») simulée puis écartée : à 320 px, la première commande perdait sa marge de 16 px au-dessus de la barre basse (−40 à −10 px), même avec une icône seule ;
+  - option B appliquée : bouton flottant rond de 48 px, icône seule, nom accessible « Scanner un QR code » inchangé, à 16 px de la barre basse (3 px avant), focus clavier visible ; bouton intégré inchangé dès 640 px ;
+  - Commandes Société : 24 px de marge basse sous 640 px, pour que la dernière commande reste dégagée du bouton.
+- **Point restant** : au premier écran, le bouton couvre encore la moitié droite de la pastille de statut de la première commande (l'ancien couvrait toute la partie droite de la carte). Le numéro reste visible.
+- **Inchangé** : requêtes, règles métier, RLS, droits, middleware, libellé « engagements fermes », Lots 4B et 8, copie du build officiel. Aucune opération Git, Supabase ou Vercel ; aucun déploiement.
+- **Fichiers** : 12 modifiés, 1 créé (détail dans l'ADR-068).
+- **Tests exécutés** (copie de banc reconstruite, base simulée, vrai serveur Next, vrai Chrome) :
+  - typecheck sans erreur ; 128/128 tests unitaires ;
+  - sonde de la mission 282/282 : compteurs 227/227 (lecture réussie, pannes, vrai zéro ; Société et Revendeur ; 320, 360, 390 et 1 280 px), relance 12/12, scanner 43/43 ;
+  - NAV-06 27/27, positions identiques au pixel près à la référence ; banc 6B v5 959/959 ; sonde « suite » 69/69 ; banc 7 v4 393/393.
+- **Non vérifié** : vraie base et compte réel, téléphone réel, Safari et iPhone, lecteur d'écran réel ; build officiel non relancé (consigne).
+
+## [UXUI-BUILD-OFFICIEL] - 2026-11-20
+### Vérification — Build Officiel Réussi dans une Copie Vérifiée sur D: (Sous-Lot P, Lots 6B et 7, Suite ADR-066) — Projet Original Non Modifié, Aucun Déploiement
+
+- **Copie** : `D:\radiza-build-officiel\Marché agricole`, créée par robocopy en excluant seulement `.git`, `.next` et `mobile`, désignés par leur chemin complet ; 17 202 fichiers, 1 413 dossiers, 411 Mo, dont `node_modules` et `.env.local`.
+- **Intégrité** : empreintes SHA-256 de la copie identiques à celles de l'original (18 615 entrées) ; original identique avant et après la copie ; `node_modules` conforme à `package-lock.json`.
+- **Build** : `npm run build` avec le script officiel inchangé, Node v25.2.1, Next.js 15.5.28, sous surveillance des ressources (arrêt si C: passe sous 1 000 Mo, la marge mémoire sous 1 000 Mo ou D: sous 2 000 Mo). Variables limitées au processus : TEMP/TMP et cache npm sur D:, télémétrie Next.js et vérification de mise à jour npm désactivées ; `NODE_COMPILE_CACHE` non défini.
+  - Premier essai arrêté par la surveillance au bout de 16 s (marge mémoire 940 Mo), avant toute compilation.
+  - Second essai, après fermeture d'applications : **réussi** en 147 s. Compilation en 55 s, types valides, **15/15 pages statiques**, **53 routes** (10 statiques, 43 dynamiques), **BUILD_ID présent**, **aucune erreur ni avertissement**.
+- **Projet original** : non modifié par le build ; le `.next` de la copie n'a pas été recopié. Aucune opération Git, Supabase ou Vercel, aucun déploiement.
+- **Limites** : ESLint n'est pas configuré, seuls les types sont contrôlés ; le build de Vercel n'est pas reproduit ; un build ne vérifie pas le comportement à l'exécution.
+- **Constat hors périmètre, non corrigé** : aucun middleware n'est compilé (`middleware-manifest.json` vide). `middleware.ts` est à la racine, alors que Next.js le cherche dans `src/`. Diagnostic remis le 2026-11-20.
+- **Statut des lots** : inchangé. Le sous-lot P et les Lots 6B et 7 restent en attente de validation finale, locaux et non commités.
+
+## [MOBILE-SOCLE] - 2026-11-20
+### Radiza Mobile — Décisions D-M1 à D-M8 (ADR-067) et Socle Expo SDK 58 — En Attente de Validation (Socle en Partie Commité dans `c0b4889`, Poussé par le Porteur du Projet ; Ajouts Postérieurs Non Commités)
+
+- **Décisions** (ADR-067) :
+  - Expo, React Native et TypeScript remplacent l'orientation Flutter de FUT-10, qui reste dans le journal ;
+  - D-M3 refusée : aucune donnée fictive dans le mobile (Règle 2) ;
+  - aucune connexion aux données réelles avant la validation de la sécurité Supabase.
+- **Environnement** : Node.js 24.22.3 portable sur D: pour le mobile seulement ; cache npm et dossier temporaire sur D: ; Node.js du Web inchangé.
+- **Web** : une seule modification, `"mobile"` ajouté à `exclude` dans `tsconfig.json`.
+- **Socle `mobile/`** :
+  - aiguillage (session, rôle, onboarding ; administration renvoyée au Web) ;
+  - écran de connexion repris du Web, qui répond « non connecté » ;
+  - onglets Société et Revendeur aux libellés du Web, menu « Plus », déconnexion confirmée ;
+  - rubriques « Écran en préparation », sans aucune donnée ;
+  - thème, composants de base, contrats de services, implémentation « non connectée ».
+- **Inchangé** : code du Web, Supabase, migrations, Vercel, variables d'environnement, données de production. Aucune commande Git.
+- **Tests exécutés** :
+  - Web : liste des fichiers vérifiés par TypeScript identique hors `.next/types/` ; typecheck sans erreur ; 128/128 tests unitaires ;
+  - mobile : `tsc` sans erreur ; `expo install --check` à jour ; export Android réussi (3 406 modules).
+- **Non vérifié** :
+  - build du Web, non exécuté : C: n'a que 2,1 Go libres ;
+  - téléphone réel avec Expo Go, rendu des logos SVG, lecteur d'écran.
+- **Incident Git** (corrigé après l'enquête en lecture seule du 2026-11-20 ; guide §7.2) :
+  - faits vérifiés : commit `c0b4889` (00:58:04) et push (00:59:22) ; checkout vers `main` (01:22:24) et pull (01:22:30) ; indexation de `mobile/node_modules` entre 01:22 et 01:35 ; reset à 01:35:54 ; retour sur la branche à 02:04:12–13, fichiers réécrits en CRLF ;
+  - le reset a vidé `mobile/node_modules` (déduit par recoupement) ; dépendances réinstallées par l'agent ; fichiers Web laissés en l'état ;
+  - aucun stash ni rebase, aucune perte de contenu des fichiers suivis identifiée ; origine de l'indexation et du reset inconnue ;
+  - l'hypothèse « stash » notée d'abord était fausse.
+
 ## [UXUI-SUITE-NAV06-LOT7] - 2026-11-19
 ### Corrections UX/UI — Suite des Lots 6B et 7 : Premier Élément des Listes dans le Premier Écran (NAV-06), Faux Zéros des Profils, Hooks Conditionnels (ADR-066) — Terminé Techniquement, Vérifié Localement, en Attente de Validation Finale (Local, Non Commité)
 

@@ -6,6 +6,7 @@ import Select from "@/components/ui/Select";
 import { TrendingUp, AlertCircle, MapPin, Scale, Calendar, Building2, FileText, Info, CheckCircle2 } from "lucide-react";
 import Image from "next/image";
 import { formatQuantityWithUnit } from "@/lib/utils/numberFormat";
+import { PROVINCE_PLACEHOLDER, PROFILE_TERRITORY_HINT, savedSelection } from "@/lib/utils/territorySelection";
 
 interface ProductionDemandModalProps {
   isOpen: boolean;
@@ -39,7 +40,12 @@ export default function ProductionDemandModal({
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const [quantity, setQuantity] = useState("");
-  const [provinceId, setProvinceId] = useState(defaultProvinceId || provinces[0]?.id || "");
+  // Mission A5 (BR-GEO-04) : seule la province enregistrée dans le profil du revendeur peut être
+  // proposée (provenance affichée) ; sinon état neutre, plus de première province de la liste.
+  const [provinceId, setProvinceId] = useState(() =>
+    savedSelection(defaultProvinceId, provinces.map((p) => p.id))
+  );
+  const [provinceFromProfile, setProvinceFromProfile] = useState(() => provinceId !== "");
   const [city, setCity] = useState("");
   const [targetPeriodStart, setTargetPeriodStart] = useState("");
   const [notes, setNotes] = useState("");
@@ -221,12 +227,19 @@ export default function ProductionDemandModal({
                 name="province_id"
                 required
                 value={provinceId}
-                onChange={(e) => setProvinceId(e.target.value)}
+                onChange={(e) => {
+                  setProvinceId(e.target.value);
+                  setProvinceFromProfile(false);
+                }}
                 options={provinceOptions}
                 searchable={provinces.length > 5}
                 searchPlaceholder="Rechercher une province..."
+                placeholder={PROVINCE_PLACEHOLDER}
                 leftIcon={<MapPin className="w-4 h-4 text-gray-400" />}
               />
+              {provinceFromProfile && (
+                <p className="text-[11px] text-gray-600 leading-relaxed">{PROFILE_TERRITORY_HINT}</p>
+              )}
             </div>
 
             <div className="space-y-1.5">

@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
 import { getPublicFeedProductions } from "@/lib/queries/feed";
 import { getActiveFeedCategories } from "@/lib/queries/feedCategories";
 import { getActiveFeedBanners } from "@/lib/queries/feedBanners";
@@ -18,11 +19,17 @@ export default async function ResellerDashboardPage() {
     data: { user },
   } = await supabase.auth.getUser();
 
+  // A-2 (essai local du 2026-12-11) : le layout et la page sont rendus en parallèle ; sans ce
+  // contrôle, un visiteur sans session provoquait une erreur serveur (lecture de `id` sur null).
+  if (!user) {
+    redirect("/login?redirect=/dashboard/reseller");
+  }
+
   // 1. Récupération du profil et du revendeur
   const { data: reseller } = await supabase
     .from("resellers")
     .select("id, business_name, country_id, province_id, reseller_type, city, delivery_address, provinces(id, name, code), countries(id, name, code)")
-    .eq("id", user!.id)
+    .eq("id", user.id)
     .maybeSingle();
 
   // 2. Chargement conjoint : feed des productions, catégories visuelles et bannières dynamiques

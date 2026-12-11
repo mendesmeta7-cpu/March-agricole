@@ -297,7 +297,12 @@ BEGIN
        OR NOT has_table_privilege('authenticated', 'public.demand_responses', 'UPDATE') THEN
         RAISE EXCEPTION 'T9 ÉCHEC : les entreprises ne peuvent plus proposer';
     END IF;
-    IF NOT has_table_privilege('authenticated', 'public.demands', 'INSERT') THEN
+    -- Avant MP-3b : insertion directe sous la politique demands_insert. Après MP-3b (2026-12-06,
+    -- en attente d'application) : l'expression passe par create_general_demand (MP-3a), seul chemin.
+    IF NOT has_table_privilege('authenticated', 'public.demands', 'INSERT')
+       AND NOT (to_regprocedure('public.create_general_demand(uuid, numeric, text, uuid, uuid, text, date, date, text)') IS NOT NULL
+                AND has_function_privilege('authenticated',
+                        'public.create_general_demand(uuid, numeric, text, uuid, uuid, text, date, date, text)', 'EXECUTE')) THEN
         RAISE EXCEPTION 'T9 ÉCHEC : les revendeurs ne peuvent plus exprimer de demande';
     END IF;
     RAISE NOTICE 'T9 OK — parcours normaux préservés';

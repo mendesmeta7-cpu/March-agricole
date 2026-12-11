@@ -4,6 +4,7 @@ import { getCurrentCompanyId, getCurrentProfile, getCurrentUser } from "@/lib/au
 import CompanyDashboardLayout from "@/components/company/CompanyDashboardLayout";
 import { getUnreadNotificationCount } from "@/lib/queries/notifications";
 import { getCompanyPendingOrdersCount } from "@/lib/queries/orders";
+import { joinLocation } from "@/lib/utils/accountDisplay";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -45,8 +46,9 @@ export default async function CompanyLayout({
   ]);
 
   const company = companyRes.data;
+  // Mission corrective A5 : seules les parties renseignées sont affichées (aucun pays supposé).
   const locationInfo = company
-    ? `${(company as any).provinces?.name || "Province"}, ${(company as any).countries?.name || "RDC"}`
+    ? joinLocation((company as any).provinces?.name, (company as any).countries?.name) ?? undefined
     : undefined;
 
   return (

@@ -39,14 +39,19 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { formatQuantity, formatQuantityWithUnit } from "@/lib/utils/numberFormat";
+import type { UnitTotal } from "@/lib/utils/unitSeries";
+
+/** Quantités par unité, chacune avec son unité : « 30 tonne · 10 sac_50kg » (aucune addition). */
+const formatQuantitiesByUnit = (quantities: readonly UnitTotal[]) =>
+  quantities.map((q) => formatQuantityWithUnit(q.total, q.unitLabel)).join(" · ");
 
 interface ProductionDetailViewProps {
   production: ProductionItem;
   companyName: string;
   demandsAnalysis?: {
     totalDemandsCount: number;
-    totalQuantityDemanded: number;
-    unit: string;
+    /** Volume demandé par unité (BR-FIN-04 : jamais additionné entre unités différentes). */
+    quantitiesByUnit: UnitTotal[];
     regions: ProductionDemandRegionAnalysis[];
     demandsList: DemandItem[];
   };
@@ -86,7 +91,7 @@ export default function ProductionDetailView({
   const visibilityLockId = `production-${production.id}-visibility-lock`;
   const regions = demandsAnalysis?.regions || [];
   const totalDemandsCount = demandsAnalysis?.totalDemandsCount || 0;
-  const totalQuantityDemanded = demandsAnalysis?.totalQuantityDemanded || 0;
+  const quantitiesByUnit = demandsAnalysis?.quantitiesByUnit ?? [];
 
   // Mise à jour de statut du cycle cultural
   const handleStatusChange = (newStatus: ProductionStatus) => {
@@ -459,8 +464,9 @@ export default function ProductionDetailView({
               <div className="space-y-3">
                 <div className="p-3 bg-earth-50/70 rounded-xl border border-earth-100 text-xs text-earth-900 flex items-center justify-between">
                   <span>Volume total recherché sur le marché :</span>
-                  <strong className="text-sm font-extrabold text-earth-950">
-                    {formatQuantityWithUnit(totalQuantityDemanded, production.unit)}
+                  {/* B1 : un total par unité, jamais une somme d'unités différentes (BR-FIN-04) */}
+                  <strong className="text-sm font-extrabold text-earth-950 text-right">
+                    {formatQuantitiesByUnit(quantitiesByUnit)}
                   </strong>
                 </div>
 
@@ -475,22 +481,27 @@ export default function ProductionDetailView({
                           <MapPin className="w-3.5 h-3.5 text-earth-600" />
                           <span>{reg.province_name}</span>
                         </span>
-                        <span className="text-[11px] font-extrabold text-earth-800 bg-earth-100/80 px-2 py-0.5 rounded-full">
-                          {reg.percentage}%
-                        </span>
+                        {/* Part calculée seulement quand une seule unité est en jeu (B1) */}
+                        {reg.percentage !== null && (
+                          <span className="text-[11px] font-extrabold text-earth-800 bg-earth-100/80 px-2 py-0.5 rounded-full">
+                            {reg.percentage}%
+                          </span>
+                        )}
                       </div>
 
-                      <div className="w-full bg-gray-100 rounded-full h-1.5 overflow-hidden">
-                        <div
-                          className="bg-earth-600 h-1.5 rounded-full"
-                          style={{ width: `${Math.min(reg.percentage, 100)}%` }}
-                        />
-                      </div>
+                      {reg.percentage !== null && (
+                        <div className="w-full bg-gray-100 rounded-full h-1.5 overflow-hidden">
+                          <div
+                            className="bg-earth-600 h-1.5 rounded-full"
+                            style={{ width: `${Math.min(reg.percentage, 100)}%` }}
+                          />
+                        </div>
+                      )}
 
-                      <div className="flex items-center justify-between text-xs text-gray-500 pt-1">
-                        <span>{reg.demands_count} demande(s)</span>
-                        <strong className="text-gray-900">
-                          {formatQuantityWithUnit(reg.total_quantity, reg.unit)}
+                      <div className="flex items-center justify-between gap-2 text-xs text-gray-500 pt-1">
+                        <span className="shrink-0">{reg.demands_count} demande(s)</span>
+                        <strong className="text-gray-900 text-right">
+                          {formatQuantitiesByUnit(reg.quantities)}
                         </strong>
                       </div>
                     </div>

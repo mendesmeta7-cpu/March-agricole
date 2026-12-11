@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { formatUnitTotals } from "@/lib/utils/unitSeries";
+import { DEFAULT_UNIT, unitOptionsWithCurrent } from "@/lib/utils/units";
 import { CompanyProductItem } from "@/lib/queries/products";
 import {
   updateCompanyProductAction,
@@ -44,15 +45,7 @@ interface EditProductDrawerProps {
   onSuccess?: () => void;
 }
 
-const UNITS = [
-  { value: "tonne", label: "Tonne (t)" },
-  { value: "sac_100kg", label: "Sac de 100 kg" },
-  { value: "sac_50kg", label: "Sac de 50 kg" },
-  { value: "sac_25kg", label: "Sac de 25 kg" },
-  { value: "kg", label: "Kilogramme (kg)" },
-  { value: "carton", label: "Carton" },
-  { value: "panier", label: "Panier" },
-];
+// Mission corrective B3 : liste d'unités unique, partagée avec les productions et les demandes.
 
 export default function EditProductDrawer({
   isOpen,
@@ -221,8 +214,8 @@ export default function EditProductDrawer({
         >
           <Select
             name="unit"
-            defaultValue={productItem.unit || productItem.product.default_unit || "tonne"}
-            options={UNITS}
+            defaultValue={productItem.unit || productItem.product.default_unit || DEFAULT_UNIT}
+            options={unitOptionsWithCurrent(productItem.unit || productItem.product.default_unit)}
           />
         </FormField>
 

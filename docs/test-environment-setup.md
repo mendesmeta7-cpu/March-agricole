@@ -5,6 +5,8 @@ Objectif : valider `20261101000030_security_hardening.sql` et l'application corr
 
 ---
 
+> **Mise à jour 2026-11-24 (ADR-076)** : décision du porteur du projet : un seul projet Supabase (`gonerlgkdnbdewjbebvq`), qui ne contient que des données d'essai, sans second projet pour le moment. L'environnement PostgreSQL local de `M:\radiza-pg` (§10) n'existe plus sur ce poste. Les migrations 029 à 033 sont appliquées en production. Les corrections préparées le 2026-11-24 (034 à 037, rapprochement de l'historique) ont été vérifiées sur un banc PGlite (PostgreSQL 17.5 en mémoire) hors dépôt : `D:\radiza-securite-p0\outils\banc-035.mjs` et `banc-c1.mjs`. Ce banc ne prouve ni PostgREST, ni Auth, ni Storage, ni les droits réels de la plateforme.
+
 ## 1. Choix de l'environnement
 
 > **Mise à jour 2026-11-06** : l'option « projet cloud » n'est plus possible (les deux projets de l'offre gratuite sont pris et doivent être conservés). Procédure à suivre : pile Supabase locale (CLI + Docker) sur une machine distante isolée, par exemple GitHub Actions ou Codespaces dans un dépôt **privé**, sans aucun secret de production. Les étapes du §3 restent valables, avec `psql -v ON_ERROR_STOP=1` (`-1` pour toutes les migrations sauf 026 et 027).
@@ -89,7 +91,7 @@ Vérifier en haut de l'éditeur que le projet sélectionné est bien **radiza-te
 ## 6. Mise en production (après validation complète — hors périmètre actuel)
 
 1. Fenêtre coordonnée : appliquer `20261101000029`, `20261101000030` puis `20261102000031` dans le SQL Editor de production → exécuter `security_hardening_030_test.sql` (contrôles du catalogue uniquement ; **ne jamais lancer `business_rules_031_test.sql` en production** : il crée des comptes et des données de test, même s'ils sont annulés) → **ensuite seulement** déployer l'application (le code appelle des fonctions créées par la migration 30 : ne jamais déployer le code seul).
-2. Enregistrer les versions dans le registre des migrations (`supabase migration repair --status applied <version>`), relancer les advisors Supabase, contrôler les parcours principaux.
+2. Inscrire la ligne d'historique selon la procédure du projet (ADR-040) ; `supabase migration repair` est interdit (ADR-076) (correction D-28, ADR-087). Relancer les advisors Supabase, contrôler les parcours principaux.
 3. Retour arrière applicatif : redéployer la version précédente de Vercel ; la migration ne supprime aucune donnée.
 
 ---
@@ -128,7 +130,7 @@ Chaque étape en production demande une autorisation explicite.
    Attendu : `false`, `false`, `false`, `true`. Un `REVOKE` lancé par un autre rôle que le propriétaire n'affiche qu'un avertissement : en cas d'écart, arrêt.
 2. Validation complète sur l'environnement isolé (§3, §4).
 3. Migrations 029, 030, 031, 032, dans cet ordre, puis déploiement de l'application. La 032 n'écrit sur aucune ligne existante, mais une campagne expirée n'engage plus que ses réservations dès son application.
-4. Migration 033 : la tâche est créée **inactive**.
+4. Migration 033 : la tâche est créée **inactive**. En production, elle est active depuis le 2026-11-07 (activation autorisée par le propriétaire du projet, ADR-076).
 5. Contrôle : `SELECT jobid, schedule, active, username, database FROM cron.job WHERE jobname = 'radiza_close_expired_campaigns';`
 6. Première clôture, sur **autorisation distincte** : `SELECT cron.alter_job(jobid, active := true) FROM cron.job WHERE jobname = 'radiza_close_expired_campaigns';`
 

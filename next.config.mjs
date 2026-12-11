@@ -57,7 +57,13 @@ const nextConfig = {
     ],
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // A-1 (essai local du 2026-12-11) : l'adresse de /auth/confirm porte un jeton d'e-mail.
+      // La règle générale ci-dessus remplaçait le `no-referrer` posé par la route. Next.js
+      // retient la dernière règle qui définit une même clé : celle-ci doit rester après.
+      { source: "/auth/confirm", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+    ];
   },
 };
 

@@ -410,3 +410,86 @@ export function buildProvinceBreakdownByUnit(
     })),
   };
 }
+
+// ─── Analyse des demandes d'une production (par province, par unité) ─────────
+
+/** Libellé d'une province absente dans l'analyse des demandes d'une production. */
+export const DEMAND_ANALYSIS_PROVINCE_FALLBACK = "Province non définie";
+
+export interface DemandAnalysisRow {
+  provinceId: string | null | undefined;
+  provinceName: string | null | undefined;
+  quantity: QuantityInput;
+  unit: UnitInput;
+}
+
+export interface DemandAnalysisRegion {
+  provinceId: string;
+  provinceName: string;
+  demandsCount: number;
+  /** Quantités de la province, une entrée par unité (jamais additionnées entre elles). */
+  quantities: UnitTotal[];
+  /**
+   * Part de la province dans le volume demandé (pourcentage entier), calculée seulement quand
+   * toutes les demandes sont exprimées dans une seule unité ; null sinon (aucune part entre unités).
+   */
+  percentage: number | null;
+}
+
+export interface DemandAnalysisByUnit {
+  totalDemands: number;
+  /** Volume demandé par unité, toutes provinces confondues (jamais d'addition entre unités). */
+  quantities: UnitTotal[];
+  regions: DemandAnalysisRegion[];
+}
+
+/**
+ * Analyse territoriale des demandes d'une production (mission corrective B1, 2026-11-29) : les
+ * demandes sont regroupées par province et leurs quantités ventilées par unité (BR-FIN-04,
+ * BR-FIN-14). Une seule unité en jeu : tri par quantité décroissante et part de chaque province,
+ * comme avant. Plusieurs unités : aucune part calculée, tri par nombre de demandes puis par nom.
+ * Même logique que `buildDemandAnalysis` et `regionShare` de Radiza Mobile (comparées par test).
+ */
+export function buildDemandAnalysisByUnit(
+  rows: readonly DemandAnalysisRow[] | null | undefined
+): DemandAnalysisByUnit {
+  const list = rows ?? [];
+  const byProvince = new Map<string, { name: string; items: DemandAnalysisRow[] }>();
+  for (const row of list) {
+    const key = row.provinceId ?? "";
+    const entry = byProvince.get(key) ?? {
+      name: row.provinceName || DEMAND_ANALYSIS_PROVINCE_FALLBACK,
+      items: [],
+    };
+    entry.items.push(row);
+    byProvince.set(key, entry);
+  }
+
+  const quantities = groupQuantitiesByUnit(list, (r) => r.quantity, (r) => r.unit);
+  const singleUnitTotal = quantities.length === 1 ? (quantities[0]?.total ?? 0) : null;
+
+  const regions: DemandAnalysisRegion[] = Array.from(byProvince.entries())
+    .map(([provinceId, { name, items }]) => {
+      const regionQuantities = groupQuantitiesByUnit(items, (r) => r.quantity, (r) => r.unit);
+      const percentage =
+        singleUnitTotal === null || regionQuantities.length !== 1
+          ? null
+          : singleUnitTotal > 0
+            ? Math.round(((regionQuantities[0]?.total ?? 0) / singleUnitTotal) * 100)
+            : 0;
+      return {
+        provinceId,
+        provinceName: name,
+        demandsCount: items.length,
+        quantities: regionQuantities,
+        percentage,
+      };
+    })
+    .sort((a, b) =>
+      singleUnitTotal !== null
+        ? (b.quantities[0]?.total ?? 0) - (a.quantities[0]?.total ?? 0)
+        : b.demandsCount - a.demandsCount || compareLabels(a.provinceName, b.provinceName)
+    );
+
+  return { totalDemands: list.length, quantities, regions };
+}

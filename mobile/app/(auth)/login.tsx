@@ -1,8 +1,10 @@
 import { useRef, useState } from "react";
-import { StyleSheet, View, type TextInput } from "react-native";
+import { StyleSheet, View, type TextInputInstance } from "react-native";
 import { Link, useRouter } from "expo-router";
 
 import { AppText, BrandLogo, Button, Screen, StatusNotice, TextField } from "@/components/ui";
+import { validateSignIn } from "@/domain/validation/access";
+import { haptics } from "@/haptics";
 import { services, type ServiceError } from "@/services";
 import { useSession } from "@/session/SessionProvider";
 import { colors, spacing } from "@/theme";
@@ -11,7 +13,7 @@ import { colors, spacing } from "@/theme";
 export default function LoginScreen() {
   const router = useRouter();
   const { setSession } = useSession();
-  const passwordRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -22,17 +24,21 @@ export default function LoginScreen() {
   const submit = async () => {
     setFormError(null);
     setServiceError(null);
-    if (!email.trim() || !password) {
-      setFormError("Veuillez renseigner votre email et votre mot de passe.");
+    const invalid = validateSignIn({ email, password });
+    if (invalid) {
+      haptics.warning();
+      setFormError(invalid);
       return;
     }
     setSubmitting(true);
     const result = await services.auth.signInWithPassword({ email: email.trim(), password });
     setSubmitting(false);
     if (!result.ok) {
+      haptics.error();
       setServiceError(result.error);
       return;
     }
+    haptics.success();
     setSession(result.data);
     router.replace("/");
   };
@@ -104,6 +110,10 @@ export default function LoginScreen() {
           onPress={() => void submit()}
         />
       </View>
+
+      <AppText variant="caption" tone="muted" align="center">
+        Plateforme B2B de mise en relation agricole — Vos données et vos transactions sont protégées.
+      </AppText>
     </Screen>
   );
 }

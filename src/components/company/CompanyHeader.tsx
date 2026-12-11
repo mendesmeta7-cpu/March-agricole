@@ -5,12 +5,14 @@ import { usePathname } from "next/navigation";
 import { sectionTitle } from "@/components/dashboard/sectionTitles";
 import { Bell, MapPin, Menu, Building2 } from "lucide-react";
 import BrandLogo from "@/components/ui/BrandLogo";
+import CompteurIndisponible from "@/components/ui/CompteurIndisponible";
 
 export interface CompanyHeaderProps {
   entityName?: string;
   userName?: string;
   locationInfo?: string;
-  unreadNotificationsCount?: number;
+  /** null : lecture en échec, pastille « Indisponible » (jamais 0) */
+  unreadNotificationsCount?: number | null;
   logoUrl?: string | null;
   onOpenMobileMenu?: () => void;
 }
@@ -84,10 +86,20 @@ export default function CompanyHeader({
           <Link
             href="/dashboard/company/notifications"
             className="relative p-2 sm:p-2.5 max-sm:min-h-11 max-sm:min-w-11 max-sm:flex max-sm:items-center max-sm:justify-center rounded-full text-gray-600 hover:text-gray-900 hover:bg-forest-50 active:bg-forest-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600"
-            aria-label="Voir les notifications"
+            aria-label={
+              unreadNotificationsCount === null
+                ? "Voir les notifications, nombre de non lues indisponible"
+                : "Voir les notifications"
+            }
           >
             <Bell className="w-5 h-5" />
-            {unreadNotificationsCount > 0 && (
+            {unreadNotificationsCount === null ? (
+              <CompteurIndisponible
+                forme="pastille"
+                libelle="Nombre de notifications non lues indisponible"
+                className="absolute top-1 right-1"
+              />
+            ) : unreadNotificationsCount > 0 && (
               <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-forest-700 text-white text-[11px] font-extrabold flex items-center justify-center shadow-xs">
                 {unreadNotificationsCount > 99 ? "99+" : unreadNotificationsCount}
               </span>

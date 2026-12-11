@@ -35,6 +35,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { formatAmount, formatMoney, formatQuantity, formatQuantityWithUnit, unitLabel } from "@/lib/utils/numberFormat";
+import { formatLocation } from "@/lib/utils/accountDisplay";
 
 interface CompanyOrderDetailDrawerProps {
   order: OrderDetail | null;
@@ -468,8 +469,7 @@ export default function CompanyOrderDetailDrawer({
             <div>
               <span className="text-gray-400 text-xs block">Territoire d&apos;activité</span>
               <span className="font-semibold text-gray-800">
-                {order.reseller.city ? `${order.reseller.city}, ` : ""}
-                {order.reseller.provinces?.name || "RDC"}
+                {formatLocation(order.reseller.city, order.reseller.provinces?.name)}
               </span>
             </div>
             {order.reseller.delivery_address && (

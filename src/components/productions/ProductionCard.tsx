@@ -23,6 +23,7 @@ import {
 import Link from "next/link";
 import Image from "next/image";
 import { formatQuantity } from "@/lib/utils/numberFormat";
+import { PRODUCTION_LOCK_MESSAGES } from "@/lib/utils/productionRules";
 
 interface ProductionCardProps {
   production: ProductionItem;
@@ -48,6 +49,12 @@ export default function ProductionCard({
   const hasActiveCampaign = Boolean(production.has_active_campaign);
   const campaignsCount = production.campaigns_count ?? 0;
   const demandsCount = production.demands_count ?? 0;
+  // Mission corrective B2 : « Archiver » (statut annulé + retrait du flux public) n'est proposé que
+  // pour une production non archivée ; une production engagée (campagne active ou suspendue,
+  // BR-PRD-06) le garde visible avec son verrou expliqué ; le parent et le serveur refusent.
+  const isArchived = production.status === "cancelled";
+  const isArchiveLocked = Boolean(production.has_engaging_campaign);
+  const archiveLockId = `production-${production.id}-archive-lock`;
 
   return (
     <div className="group bg-white rounded-2xl border border-gray-200/80 hover:border-forest-300 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between overflow-hidden">
@@ -228,6 +235,29 @@ export default function ProductionCard({
               <Plus className="w-3.5 h-3.5 text-emerald-700" />
               <span>Campagne</span>
             </Link>
+          )}
+
+          {onArchive && !isArchived && (
+            <button
+              type="button"
+              onClick={() => onArchive(production)}
+              disabled={isArchiving}
+              aria-describedby={isArchiveLocked ? archiveLockId : undefined}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-gray-700 hover:text-amber-800 hover:bg-white border border-transparent hover:border-gray-200 transition-all cursor-pointer disabled:opacity-50"
+              title={
+                isArchiveLocked
+                  ? PRODUCTION_LOCK_MESSAGES.status
+                  : "Archiver : statut annulé et retrait du tableau de bord des revendeurs"
+              }
+            >
+              <Archive className="w-3.5 h-3.5 text-gray-500" aria-hidden="true" />
+              <span>Archiver</span>
+              {isArchiveLocked && (
+                <span id={archiveLockId} className="sr-only">
+                  {PRODUCTION_LOCK_MESSAGES.status}
+                </span>
+              )}
+            </button>
           )}
 
           {onDelete && (

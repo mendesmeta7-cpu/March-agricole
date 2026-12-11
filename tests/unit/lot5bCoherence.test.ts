@@ -1,25 +1,38 @@
 // Lot UX/UI 5B : cohérence de la migration préparée des dépôts, du lien entre champs et erreurs,
-// et des classes de bouton réutilisées sur les liens (A11-10).
+// et des classes de bouton réutilisées sur les liens (A11-10). La migration des dépôts (034) a été
+// appliquée en production pendant la séance 2 (ADR-090, 2026-12-09) et rangée dans
+// supabase/migrations sans modification.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mergeIds } from "../../src/components/ui/formFieldContext.ts";
 
 const RACINE = new URL("../../", import.meta.url);
 const lire = (chemin: string) => readFileSync(new URL(chemin, RACINE), "utf8");
-const MIGRATION = "supabase/pending/20261118000034_revoke_anon_select_campaign_depots.sql";
+const NOM = "20261118000034_revoke_anon_select_campaign_depots.sql";
+const MIGRATION = `supabase/migrations/${NOM}`;
+const SHA_MIGRATION = "1add1a6c069fce6264e952ab3783eeed2790f84503ad263e7c5824af5de0cb0a";
 
-test("migration des dépôts : préparée hors du dossier appliqué automatiquement", () => {
-  assert.ok(existsSync(new URL(MIGRATION, RACINE)), "fichier préparé présent");
+test("migration des dépôts : appliquée et rangée sans modification dans supabase/migrations", () => {
+  assert.ok(existsSync(new URL(MIGRATION, RACINE)), "fichier rangé présent");
+  assert.equal(
+    createHash("sha256").update(readFileSync(new URL(MIGRATION, RACINE))).digest("hex"),
+    SHA_MIGRATION,
+    "fichier rangé sans modification"
+  );
+  assert.ok(!existsSync(new URL(`supabase/pending/${NOM}`, RACINE)), "fichier retiré de supabase/pending");
   const appliquees = readdirSync(new URL("supabase/migrations/", RACINE));
-  assert.ok(
-    !appliquees.some((f) => /campaign_depots|034_/.test(f)),
-    "aucune migration des dépôts dans supabase/migrations"
+  assert.deepEqual(
+    appliquees.filter((f) => /campaign_depots|034_/.test(f)),
+    [NOM],
+    "une seule migration des dépôts dans supabase/migrations"
   );
 });
 
 test("migration des dépôts : une seule instruction, limitée au rôle anon et à la lecture", () => {
   const sql = lire(MIGRATION);
+  // En-tête d'origine conservé : le fichier a été rangé sans modification (empreinte vérifiée ci-dessus).
   assert.match(sql, /NON APPLIQUÉE — AUTORISATION EXPLICITE REQUISE/);
   const instructions = sql
     .split("\n")

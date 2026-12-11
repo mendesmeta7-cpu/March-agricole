@@ -92,6 +92,37 @@ async function getCompanyIdForUser(supabase: any, userId: string): Promise<strin
 }
 
 /**
+ * C2 (ADR-076) : enregistre la note interne d'un produit dans la table privée
+ * company_product_private_notes (membres de la société uniquement, RLS), jamais dans
+ * company_products.notes, lisible par tous les visiteurs avant la migration 035.
+ * Une note vide supprime la note existante, comme le faisait la colonne héritée.
+ */
+async function saveCompanyProductPrivateNote(
+  supabase: any,
+  companyProductId: string,
+  companyId: string,
+  notes: string | null
+): Promise<boolean> {
+  if (notes) {
+    const { error } = await supabase
+      .from("company_product_private_notes")
+      .upsert(
+        { company_product_id: companyProductId, company_id: companyId, notes },
+        { onConflict: "company_product_id" }
+      );
+    if (error) console.error("Erreur enregistrement note interne:", error.message);
+    return !error;
+  }
+
+  const { error } = await supabase
+    .from("company_product_private_notes")
+    .delete()
+    .eq("company_product_id", companyProductId);
+  if (error) console.error("Erreur suppression note interne:", error.message);
+  return !error;
+}
+
+/**
  * Associe un produit existant du catalogue général à l'entreprise agricole
  * Enregistre les spécificités de l'exploitation (dénomination, unité, notes, photo propre)
  * sans JAMAIS altérer la référence du catalogue officiel.
@@ -173,7 +204,6 @@ export async function associateCatalogProductAction(
           custom_name: customName,
           description: description,
           unit: unit,
-          notes: notes,
           image_url: customImageUrl || existing.image_url,
           updated_at: new Date().toISOString(),
         })
@@ -183,32 +213,51 @@ export async function associateCatalogProductAction(
         return { error: "La réactivation du produit a échoué. Veuillez réessayer." };
       }
 
+      const noteSaved = await saveCompanyProductPrivateNote(supabase, existing.id, companyId, notes);
+
       revalidatePath("/dashboard/company/products");
       revalidatePath("/dashboard/company");
       revalidatePath("/dashboard/admin/products");
+      if (!noteSaved) {
+        return {
+          error: "Le produit a été réactivé, mais les notes internes n'ont pas pu être enregistrées. Modifiez le produit pour les saisir à nouveau.",
+        };
+      }
       return { success: true, message: "Produit réactivé avec succès dans votre exploitation." };
     }
   }
 
   // Création de la nouvelle association dans company_products
-  const { error: insertErr } = await supabase.from("company_products").insert({
-    company_id: companyId,
-    product_id: productId,
-    custom_name: customName,
-    description: description,
-    unit: unit,
-    notes: notes,
-    image_url: customImageUrl,
-    is_active: true,
-  });
+  const { data: created, error: insertErr } = await supabase
+    .from("company_products")
+    .insert({
+      company_id: companyId,
+      product_id: productId,
+      custom_name: customName,
+      description: description,
+      unit: unit,
+      image_url: customImageUrl,
+      is_active: true,
+    })
+    .select("id")
+    .single();
 
-  if (insertErr) {
+  if (insertErr || !created) {
     return { error: "L'ajout de ce produit à votre exploitation a échoué. Veuillez réessayer." };
   }
+
+  const noteSaved = notes
+    ? await saveCompanyProductPrivateNote(supabase, created.id, companyId, notes)
+    : true;
 
   revalidatePath("/dashboard/company/products");
   revalidatePath("/dashboard/company");
   revalidatePath("/dashboard/admin/products");
+  if (!noteSaved) {
+    return {
+      error: "Le produit a été ajouté, mais les notes internes n'ont pas pu être enregistrées. Modifiez le produit pour les saisir à nouveau.",
+    };
+  }
   return { success: true, message: "Produit configuré et associé avec succès à votre exploitation." };
 }
 
@@ -344,7 +393,6 @@ export async function updateCompanyProductAction(
     custom_name: customName,
     description: description,
     unit: unit,
-    notes: notes,
     updated_at: new Date().toISOString(),
   };
 
@@ -388,8 +436,15 @@ export async function updateCompanyProductAction(
     return { error: "La mise à jour du produit a échoué. Veuillez réessayer." };
   }
 
+  const noteSaved = await saveCompanyProductPrivateNote(supabase, companyProductId, companyId, notes);
+
   revalidatePath("/dashboard/company/products");
   revalidatePath("/dashboard/company");
+  if (!noteSaved) {
+    return {
+      error: "Le produit a été mis à jour, mais les notes internes n'ont pas pu être enregistrées. Veuillez réessayer.",
+    };
+  }
   return { success: true, message: "Configuration du produit mise à jour avec succès." };
 }
 

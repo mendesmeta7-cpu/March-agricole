@@ -152,11 +152,13 @@ function ToastContainer({
   // la première annonce ne soit pas perdue. Les erreurs sont annoncées de façon
   // assertive (role="alert"), les autres de façon polie (role="status").
   // UX-13 : sous `lg`, la pile est placée au-dessus de la barre de navigation basse.
+  // ADR-070 : elle monte en plus de la hauteur d'une bande posée sur cette barre (variable --radiza-bande-basse,
+  // fixée par BandeScannerMobile tant que la bande « Scanner » est affichée ; 0 sinon, position inchangée).
   const errorToasts = toasts.filter((t) => t.type === "error");
   const otherToasts = toasts.filter((t) => t.type !== "error");
 
   return (
-    <div className="fixed left-4 right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] sm:left-auto sm:right-6 sm:max-w-md lg:bottom-6 z-[100] flex flex-col gap-2.5 pointer-events-none">
+    <div className="fixed left-4 right-4 bottom-[calc(5rem+var(--radiza-bande-basse,0px)+env(safe-area-inset-bottom))] sm:left-auto sm:right-6 sm:max-w-md lg:bottom-6 z-[100] flex flex-col gap-2.5 pointer-events-none motion-safe:transition-[bottom] motion-safe:duration-200 motion-safe:ease-out">
       <div
         role="status"
         aria-live="polite"

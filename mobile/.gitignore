@@ -32,6 +32,9 @@ yarn-error.*
 
 # local env files
 .env*.local
+# Valeurs de configuration : seulement dans `.env.local` (G2) ; un `.env` rempli par erreur reste hors de Git.
+# Le modèle sans valeur `.env.example` est, lui, versionné.
+.env
 
 # typescript
 *.tsbuildinfo

@@ -48,8 +48,9 @@ export default async function CompanyProfilePage() {
     return <CompanyAccountMissing />;
   }
 
-  // 3. Chiffres d'activité réels (Données 100% authentiques Supabase)
-  const [productionsRes, campaignsRes, ordersRes] = await Promise.all([
+  // 3. Chiffres d'activité réels (Données 100% authentiques Supabase) et rôle réel du compte dans
+  //    la société (mission corrective A4 : company_members.role, jamais un rôle écrit en dur).
+  const [productionsRes, campaignsRes, ordersRes, memberRes] = await Promise.all([
     supabase
       .from("productions")
       .select("id", { count: "exact", head: true })
@@ -62,7 +63,20 @@ export default async function CompanyProfilePage() {
       .from("orders")
       .select("id", { count: "exact", head: true })
       .eq("company_id", company.id),
+    supabase
+      .from("company_members")
+      .select("role")
+      .eq("company_id", company.id)
+      .eq("user_id", user.id)
+      .maybeSingle(),
   ]);
+
+  // A4 : rôle lu ; null si aucun rattachement enregistré ; lecture en échec signalée « Indisponible ».
+  if (memberRes.error) {
+    console.error("Erreur lecture du rôle dans la société (profil):", memberRes.error);
+  }
+  const memberRole = memberRes.error ? null : ((memberRes.data?.role as string | undefined) ?? null);
+  const memberRoleUnavailable = Boolean(memberRes.error);
 
   // Lot 7 : un compteur dont la lecture échoue est transmis comme indisponible (null), jamais
   // comme 0 ; 0 n'est affiché que si une lecture réussie le confirme. Requêtes inchangées.
@@ -78,6 +92,8 @@ export default async function CompanyProfilePage() {
       productionsCount={productionsCount}
       campaignsCount={campaignsCount}
       ordersCount={ordersCount}
+      memberRole={memberRole}
+      memberRoleUnavailable={memberRoleUnavailable}
     />
   );
 }

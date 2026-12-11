@@ -1,23 +1,31 @@
 import { Stack } from "expo-router";
 
+import { useStackAnimation } from "@/navigation/transitions";
 import { colors } from "@/theme";
 
-/** Écrans d'accès : connexion, création de compte, mot de passe oublié, onboarding. */
+/**
+ * Écrans d'accès : accueil, connexion, choix du compte, inscriptions Société et Revendeur,
+ * mot de passe oublié, onboarding. Sans barre de titre : chaque écran porte son titre et ses liens
+ * de retour, comme les pages du Web.
+ */
 export default function AuthLayout() {
+  const animation = useStackAnimation("push");
+
   return (
     <Stack
       screenOptions={{
-        headerShadowVisible: false,
-        headerStyle: { backgroundColor: colors.background },
-        headerTintColor: colors.text,
+        headerShown: false,
         contentStyle: { backgroundColor: colors.background },
-        animation: "slide_from_right",
+        animation,
       }}
     >
-      <Stack.Screen name="login" options={{ headerShown: false }} />
-      <Stack.Screen name="register" options={{ title: "Créer un compte" }} />
-      <Stack.Screen name="forgot-password" options={{ title: "Mot de passe oublié" }} />
-      <Stack.Screen name="onboarding" options={{ title: "Finaliser l'inscription" }} />
+      <Stack.Screen name="welcome" />
+      <Stack.Screen name="login" />
+      <Stack.Screen name="register" />
+      <Stack.Screen name="register/company" />
+      <Stack.Screen name="register/reseller" />
+      <Stack.Screen name="forgot-password" />
+      <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
     </Stack>
   );
 }

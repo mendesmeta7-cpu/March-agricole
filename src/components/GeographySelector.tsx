@@ -3,17 +3,21 @@
 import { useEffect, useState } from "react";
 import { fetchCountries, fetchProvinces, fetchCities, Country, Province, City } from "@/lib/queries/geography";
 import { Select } from "@/components/ui/Select";
+import { COUNTRY_PLACEHOLDER, PROVINCE_PLACEHOLDER } from "@/lib/utils/territorySelection";
 
 interface GeographySelectorProps {
   required?: boolean;
-  defaultCountryCode?: string;
   defaultProvinceName?: string;
   showCityInput?: boolean;
 }
 
+/**
+ * Pays → Province → Ville de l'onboarding. Mission A5 (BR-GEO-04) : état initial neutre, aucun
+ * pays (plus de « COD ») ni aucune province (plus de la première de la liste) présélectionnés ;
+ * l'utilisateur choisit explicitement, et le formulaire comme le serveur refusent l'envoi sans choix.
+ */
 export default function GeographySelector({
   required = true,
-  defaultCountryCode = "COD",
   showCityInput = true,
 }: GeographySelectorProps) {
   const [countries, setCountries] = useState<Country[]>([]);
@@ -33,15 +37,10 @@ export default function GeographySelector({
       setLoadingCountries(true);
       const data = await fetchCountries();
       setCountries(data);
-      if (data.length > 0) {
-        // Présélectionner RDC si disponible
-        const defaultCountry = data.find((c) => c.code === defaultCountryCode) || data[0];
-        setSelectedCountryId(defaultCountry.id);
-      }
       setLoadingCountries(false);
     }
     loadCountries();
-  }, [defaultCountryCode]);
+  }, []);
 
   // Charger les provinces réelles lors de la sélection du pays
   useEffect(() => {
@@ -54,11 +53,7 @@ export default function GeographySelector({
       setLoadingProvinces(true);
       const data = await fetchProvinces(selectedCountryId);
       setProvinces(data);
-      if (data.length > 0) {
-        setSelectedProvinceId(data[0].id);
-      } else {
-        setSelectedProvinceId("");
-      }
+      setSelectedProvinceId("");
       setLoadingProvinces(false);
     }
     loadProvinces();
@@ -92,6 +87,7 @@ export default function GeographySelector({
             value={selectedCountryId}
             onChange={(e) => setSelectedCountryId(e.target.value)}
             required={required}
+            placeholder={COUNTRY_PLACEHOLDER}
             options={countries.map((country) => ({
               value: country.id,
               label: `${country.name} (${country.code})`,
@@ -116,7 +112,11 @@ export default function GeographySelector({
             onChange={(e) => setSelectedProvinceId(e.target.value)}
             required={required}
             disabled={provinces.length === 0}
-            placeholder={provinces.length === 0 ? "Aucune province disponible" : "Sélectionner..."}
+            placeholder={
+              selectedCountryId && provinces.length === 0
+                ? "Aucune province disponible"
+                : PROVINCE_PLACEHOLDER
+            }
             options={provinces.map((prov) => ({
               value: prov.id,
               label: `${prov.name} (${prov.code})`,

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { formatMoney, formatQuantity, formatQuantityWithUnit } from "@/lib/utils/numberFormat";
+import { DEMAND_PROVINCE_HINT, PROVINCE_PLACEHOLDER, savedSelection } from "@/lib/utils/territorySelection";
 
 interface DemandResponsesModalProps {
   isOpen: boolean;
@@ -47,9 +48,12 @@ export default function DemandResponsesModal({
   } | null>(null);
 
   // Form states for ordering
-  const [deliveryProvinceId, setDeliveryProvinceId] = useState(
-    demand?.province_id || provinces[0]?.id || ""
+  // Mission A5 (BR-GEO-04) : seule la province de la demande peut être proposée (provenance affichée) ;
+  // sinon état neutre, plus de première province de la liste.
+  const [deliveryProvinceId, setDeliveryProvinceId] = useState(() =>
+    savedSelection(demand?.province_id, provinces.map((p) => p.id))
   );
+  const [provinceFromDemand, setProvinceFromDemand] = useState(() => deliveryProvinceId !== "");
   const [deliveryCity, setDeliveryCity] = useState(demand?.city || "");
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [orderNotes, setOrderNotes] = useState("");
@@ -67,7 +71,9 @@ export default function DemandResponsesModal({
     setSelectedResponse(resp);
     setIsOrdering(true);
     setErrorMessage(null);
-    setDeliveryProvinceId(demand.province_id || provinces[0]?.id || "");
+    const demandProvinceId = savedSelection(demand.province_id, provinces.map((p) => p.id));
+    setDeliveryProvinceId(demandProvinceId);
+    setProvinceFromDemand(demandProvinceId !== "");
     setDeliveryCity(demand.city || "");
   };
 
@@ -210,11 +216,17 @@ export default function DemandResponsesModal({
                   required
                   searchable
                   leftIcon={<MapPin className="w-4 h-4 text-earth-700" />}
-                  placeholder="Sélectionner une province..."
+                  placeholder={PROVINCE_PLACEHOLDER}
                   value={deliveryProvinceId}
-                  onChange={(e) => setDeliveryProvinceId(e.target.value)}
+                  onChange={(e) => {
+                    setDeliveryProvinceId(e.target.value);
+                    setProvinceFromDemand(false);
+                  }}
                   options={provinceOptions}
                 />
+                {provinceFromDemand && (
+                  <p className="text-[11px] text-gray-600 leading-relaxed">{DEMAND_PROVINCE_HINT}</p>
+                )}
               </div>
 
               {/* Ville & Adresse */}

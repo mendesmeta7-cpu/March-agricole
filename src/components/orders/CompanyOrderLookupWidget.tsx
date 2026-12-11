@@ -1,14 +1,22 @@
 "use client";
 
-import { useState, useEffect, useTransition } from "react";
+import { useState, useEffect, useRef, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { lookupOrderForDeliveryAction, LookupDeliveryOrderResult } from "@/lib/actions/orders";
 import dynamic from "next/dynamic";
 import DeliveryConfirmationModal from "./DeliveryConfirmationModal";
+import BandeScannerMobile from "./BandeScannerMobile";
 import { Camera, Search, AlertCircle, QrCode, Sparkles, HelpCircle, ChevronDown } from "lucide-react";
 
 // PERF-03 : html5-qrcode n'est chargé qu'à l'ouverture du scanner (jamais côté serveur).
 const QRScannerModal = dynamic(() => import("./QRScannerModal"), { ssr: false });
+
+/**
+ * Emplacement du bouton « Scanner » sous 640 px : élément vide placé par la page dans la ligne de son titre
+ * (`PageHeader`, à côté de « Commandes reçues »). Le widget y rend son bouton par un portail : état et
+ * comportement du scanner restent ici, inchangés (troisième emplacement, 2026-11-20).
+ */
+export const EMPLACEMENT_SCANNER_MOBILE_ID = "emplacement-scanner-mobile";
 
 interface CompanyOrderLookupWidgetProps {
   /** Appelé avec le numéro de la commande dont la livraison vient d'être confirmée. */
@@ -24,12 +32,32 @@ export default function CompanyOrderLookupWidget({
   const [isConfirmationOpen, setIsConfirmationOpen] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const [mounted, setMounted] = useState(false);
+  const [emplacementMobile, setEmplacementMobile] = useState<HTMLElement | null>(null);
   const [aideOuverte, setAideOuverte] = useState(false);
+  // Bouton « Scanner » de la ligne du titre : la bande basse (ADR-070) apparaît quand il sort de l'écran.
+  const [boutonTitre, setBoutonTitre] = useState<HTMLButtonElement | null>(null);
+  // ADR-071 : bande affichée, le bouton du titre (hors de l'écran) sort de l'arbre d'accessibilité et de la
+  // tabulation ; un seul bouton « Scanner » exposé à la fois. Décidé par BandeScannerMobile, jamais sous le focus.
+  const [titreMasque, setTitreMasque] = useState(false);
+  const erreurRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setMounted(true);
+    setEmplacementMobile(document.getElementById(EMPLACEMENT_SCANNER_MOBILE_ID));
   }, []);
+
+  // ADR-070 : un scan lancé depuis la bande basse (page défilée) affiche son éventuel message d'erreur dans ce bloc,
+  // en haut de page. Le message est ramené à l'écran s'il n'y est pas déjà (marges de défilement : en-tête collant en
+  // haut, barre basse et bande en bas) ; s'il est déjà visible, la page ne bouge pas.
+  useEffect(() => {
+    if (!lookupError || !erreurRef.current) return;
+    const animer = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    erreurRef.current.scrollIntoView({ block: "nearest", behavior: animer ? "smooth" : "auto" });
+  }, [lookupError]);
+
+  const ouvrirScanner = () => {
+    setLookupError(null);
+    setIsScannerOpen(true);
+  };
 
   const handlePerformLookup = (identifier: string) => {
     let clean = identifier.trim();
@@ -184,7 +212,10 @@ export default function CompanyOrderLookupWidget({
 
         {/* Message d'erreur neutre si introuvable */}
         {lookupError && (
-          <div className="mt-3.5 p-3 rounded-2xl bg-rose-500/20 border border-rose-400/40 text-rose-200 text-xs flex items-center gap-2 animate-in fade-in duration-150">
+          <div
+            ref={erreurRef}
+            className="mt-3.5 p-3 rounded-2xl bg-rose-500/20 border border-rose-400/40 text-rose-200 text-xs flex items-center gap-2 animate-in fade-in duration-150 scroll-mt-20 scroll-mb-[calc(8.5rem+env(safe-area-inset-bottom))]"
+          >
             <AlertCircle className="w-4 h-4 shrink-0 text-rose-300" />
             <span>{lookupError}</span>
           </div>
@@ -221,24 +252,39 @@ export default function CompanyOrderLookupWidget({
         }}
       />
 
-      {/* Bouton Caméra Mobile Fixe Flottant — Rendu directement dans document.body via Portal pour garantir une fixation 100% stable au viewport sur iOS et Android, sans interférence de conteneur overflow-hidden */}
-      {mounted &&
-        !isScannerOpen &&
+      {/* Bouton « Scanner » sous 640 px — troisième emplacement (2026-11-20) : dans la ligne du titre de la page, à côté
+          de « Commandes reçues », et non plus flottant (le bouton flottant recouvrait le statut de la 1re commande).
+          Pastille de 26 px de haut, zone tactile de 44 px par marges négatives (même technique que le fil d'Ariane) :
+          la ligne garde la hauteur du titre, donc la marge NAV-06 est inchangée. Nom accessible inchangé, il commence
+          par le texte visible. Dès 640 px, le bouton intégré au bloc ci-dessus prend le relais. */}
+      {emplacementMobile &&
         createPortal(
           <button
+            ref={setBoutonTitre}
             type="button"
             onClick={() => {
               setLookupError(null);
               setIsScannerOpen(true);
             }}
             aria-label="Scanner un QR code"
-            className="sm:hidden fixed right-4 bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] z-30 px-4 py-3 text-xs font-bold text-forest-950 bg-emerald-400 hover:bg-emerald-300 active:scale-95 rounded-full transition-all shadow-2xl flex items-center justify-center gap-2 shrink-0 border border-emerald-300/80 ring-2 ring-forest-950/20 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+            aria-hidden={titreMasque ? true : undefined}
+            tabIndex={titreMasque ? -1 : undefined}
+            // Focus reçu (toucher ou clic sur sa partie encore visible, retour du scanner) : aussitôt exposé.
+            onFocus={() => setTitreMasque(false)}
+            className="sm:hidden group inline-flex items-center min-h-11 -my-[9px] shrink-0 rounded-full focus-visible:outline-none"
           >
-            <Camera className="w-4 h-4 text-forest-950 group-hover:rotate-6 transition-transform shrink-0" />
-            <span className="font-bold">Scanner un QR</span>
+            <span className="inline-flex items-center gap-1.5 h-[26px] px-3 rounded-full bg-emerald-400 group-hover:bg-emerald-300 text-forest-950 text-xs font-bold border border-emerald-300/80 shadow-2xs transition-all group-active:scale-95 motion-reduce:transform-none group-focus-visible:ring-2 group-focus-visible:ring-forest-700 group-focus-visible:ring-offset-2">
+              <Camera className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Scanner</span>
+            </span>
           </button>,
-          document.body
+          emplacementMobile
         )}
+
+      {/* Bande « Scanner » ancrée au-dessus de la barre basse (ADR-070, option D1) : prend le relais du bouton
+          du titre dès qu'il sort de l'écran, sous 640 px ; ouvre le même scanner. Un seul des deux boutons est exposé
+          aux lecteurs d'écran et à la tabulation (ADR-071). */}
+      <BandeScannerMobile boutonTitre={boutonTitre} onScanner={ouvrirScanner} onTitreMasque={setTitreMasque} />
     </>
   );
 }
