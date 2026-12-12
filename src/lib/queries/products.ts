@@ -21,6 +21,11 @@ export interface CompanyProductItem {
   description: string | null;
   image_url: string | null;
   unit: string | null;
+  /**
+   * C2 (ADR-076) : notes internes lues dans la table privée company_product_private_notes
+   * (membres de la société uniquement), jamais dans company_products. Vaut null si la page
+   * ne les a pas demandées (includeNotes) ou si le produit n'en a pas.
+   */
   notes: string | null;
   is_active: boolean;
   created_at: string;
@@ -82,9 +87,17 @@ export async function getAdminCatalogProducts(): Promise<CatalogProduct[]> {
 
 /**
  * Récupère tous les produits associés à une entreprise agricole donnée
- * ainsi que le décompte et le volume total déclaré des productions rattachées
+ * ainsi que le décompte et le volume total déclaré des productions rattachées.
+ *
+ * C2 (ADR-076) : la colonne héritée company_products.notes n'est plus lue. Avec
+ * `includeNotes`, les notes internes sont lues dans la table privée ; un échec de cette
+ * lecture lève une erreur (jamais de notes vides affichées à tort : un enregistrement
+ * depuis le formulaire effacerait alors la note).
  */
-export async function getCompanyProducts(companyId: string): Promise<CompanyProductItem[]> {
+export async function getCompanyProducts(
+  companyId: string,
+  options: { includeNotes?: boolean } = {}
+): Promise<CompanyProductItem[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("company_products")
@@ -96,7 +109,6 @@ export async function getCompanyProducts(companyId: string): Promise<CompanyProd
       description,
       image_url,
       unit,
-      notes,
       is_active,
       created_at,
       updated_at,
@@ -126,6 +138,23 @@ export async function getCompanyProducts(companyId: string): Promise<CompanyProd
     throw new Error("Lecture des produits de la société impossible");
   }
 
+  const notesByProduct = new Map<string, string>();
+  const productIds = (data || []).map((item: any) => item.id as string);
+  if (options.includeNotes && productIds.length > 0) {
+    const { data: notesRows, error: notesError } = await supabase
+      .from("company_product_private_notes")
+      .select("company_product_id, notes")
+      .in("company_product_id", productIds);
+
+    if (notesError) {
+      console.error("Erreur récupération notes internes:", notesError);
+      throw new Error("Lecture des notes internes des produits impossible");
+    }
+    for (const row of notesRows || []) {
+      notesByProduct.set(row.company_product_id, row.notes);
+    }
+  }
+
   // Normalisation du type retourné par Supabase
   return (data || []).map((item: any) => {
     const rawProd = Array.isArray(item.product) ? item.product[0] : item.product;
@@ -140,6 +169,7 @@ export async function getCompanyProducts(companyId: string): Promise<CompanyProd
 
     return {
       ...item,
+      notes: notesByProduct.get(item.id) ?? null,
       product: {
         ...rawProd,
         is_global: rawProd?.is_global ?? true,

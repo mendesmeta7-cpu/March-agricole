@@ -38,6 +38,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { formatAmount, formatMoney, formatQuantity, formatQuantityWithUnit, unitLabel } from "@/lib/utils/numberFormat";
+import { formatLocation } from "@/lib/utils/accountDisplay";
 
 interface CompanyOrderDetailViewProps {
   order: OrderDetail;
@@ -585,8 +586,7 @@ function OrderDetailContent({ order: initialOrder }: CompanyOrderDetailViewProps
               <div>
                 <span className="text-gray-500 text-xs block">Territoire d&apos;activité :</span>
                 <span className="text-gray-800 font-medium">
-                  {order.reseller.city ? `${order.reseller.city}, ` : ""}
-                  {order.reseller.provinces?.name || "RDC"}
+                  {formatLocation(order.reseller.city, order.reseller.provinces?.name)}
                 </span>
               </div>
 

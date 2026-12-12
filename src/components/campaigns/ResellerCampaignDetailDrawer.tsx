@@ -26,6 +26,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { formatAmount, formatQuantity } from "@/lib/utils/numberFormat";
+import { formatLocation } from "@/lib/utils/accountDisplay";
 
 interface ResellerCampaignDetailDrawerProps {
   isOpen: boolean;
@@ -215,8 +216,7 @@ export default function ResellerCampaignDetailDrawer({
               <p className="text-xs text-gray-500 flex items-center gap-1 truncate">
                 <MapPin className="w-3 h-3 text-forest-600 shrink-0" />
                 <span>
-                  {campaign.company.city ? `${campaign.company.city}, ` : ""}
-                  {(campaign.company.provinces as any)?.name || "RDC"}
+                  {formatLocation(campaign.company.city, (campaign.company.provinces as any)?.name)}
                 </span>
               </p>
             </div>

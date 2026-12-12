@@ -16,6 +16,8 @@ import {
   resolveSelectedUnit,
   niceAxisScale,
   UNKNOWN_UNIT_LABEL,
+  buildDemandAnalysisByUnit,
+  DEMAND_ANALYSIS_PROVINCE_FALLBACK,
 } from "../../src/lib/utils/unitSeries.ts";
 
 // Les espaces insécables du format fr-FR sont normalisés pour les comparaisons.
@@ -293,4 +295,65 @@ test("buildProvinceBreakdownByUnit : total nul dans une unité → 0 %, pas de d
     provinces.map((p) => p.units[0].percentage),
     [0, 0]
   );
+});
+
+// ─── Mission corrective B1 (2026-11-29) : analyse des demandes d'une production ───
+
+test("B1 : une seule unité → total, parts et tri par quantité inchangés", () => {
+  const analysis = buildDemandAnalysisByUnit([
+    { provinceId: "kin", provinceName: "Kinshasa", quantity: 10, unit: "tonne" },
+    { provinceId: "kwi", provinceName: "Kwilu", quantity: 30, unit: "tonne" },
+    { provinceId: "kin", provinceName: "Kinshasa", quantity: 5, unit: "tonne" },
+  ]);
+  assert.equal(analysis.totalDemands, 3);
+  assert.deepEqual(
+    analysis.quantities.map((q) => [q.unitLabel, q.total]),
+    [["tonne", 45]]
+  );
+  assert.deepEqual(
+    analysis.regions.map((r) => [r.provinceName, r.demandsCount, r.quantities[0].total, r.percentage]),
+    [
+      ["Kwilu", 1, 30, 67],
+      ["Kinshasa", 2, 15, 33],
+    ]
+  );
+});
+
+test("B1 : unités différentes → jamais additionnées, aucune part entre unités", () => {
+  const analysis = buildDemandAnalysisByUnit([
+    { provinceId: "kin", provinceName: "Kinshasa", quantity: 10, unit: "tonne" },
+    { provinceId: "kin", provinceName: "Kinshasa", quantity: 200, unit: "sac_50kg" },
+    { provinceId: "kwi", provinceName: "Kwilu", quantity: 30, unit: "tonne" },
+  ]);
+  // Avant la correction : 240 « tonnes ». Désormais deux totaux distincts, chacun avec son unité.
+  assert.deepEqual(
+    analysis.quantities.map((q) => [q.unitLabel, q.total]),
+    [["tonne", 40], ["sac_50kg", 200]]
+  );
+  assert.ok(!analysis.quantities.some((q) => q.total === 240), "aucune somme entre unités");
+  // Tri par nombre de demandes, puis par nom ; aucune part calculée.
+  assert.deepEqual(
+    analysis.regions.map((r) => [r.provinceName, r.demandsCount, r.percentage]),
+    [["Kinshasa", 2, null], ["Kwilu", 1, null]]
+  );
+  assert.deepEqual(
+    analysis.regions[0].quantities.map((q) => [q.unitLabel, q.total]),
+    [["sac_50kg", 200], ["tonne", 10]]
+  );
+});
+
+test("B1 : province absente, aucune demande, total nul", () => {
+  const sansProvince = buildDemandAnalysisByUnit([
+    { provinceId: null, provinceName: null, quantity: 4, unit: "kg" },
+  ]);
+  assert.equal(sansProvince.regions[0].provinceName, DEMAND_ANALYSIS_PROVINCE_FALLBACK);
+  assert.equal(sansProvince.regions[0].percentage, 100);
+
+  const vide = buildDemandAnalysisByUnit([]);
+  assert.deepEqual(vide, { totalDemands: 0, quantities: [], regions: [] });
+
+  const nul = buildDemandAnalysisByUnit([
+    { provinceId: "a", provinceName: "A", quantity: 0, unit: "tonne" },
+  ]);
+  assert.equal(nul.regions[0].percentage, 0);
 });

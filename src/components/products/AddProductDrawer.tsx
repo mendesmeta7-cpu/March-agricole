@@ -18,6 +18,7 @@ import Button from "@/components/ui/Button";
 import Alert from "@/components/ui/Alert";
 import { useToast } from "@/components/ui/Toast";
 import SubmitButton from "@/components/SubmitButton";
+import { DEFAULT_UNIT, unitOptionsWithCurrent } from "@/lib/utils/units";
 import {
   Search,
   Package,
@@ -40,15 +41,7 @@ interface AddProductDrawerProps {
   onSuccess?: () => void;
 }
 
-const UNITS = [
-  { value: "tonne", label: "Tonne (t)" },
-  { value: "sac_100kg", label: "Sac de 100 kg" },
-  { value: "sac_50kg", label: "Sac de 50 kg" },
-  { value: "sac_25kg", label: "Sac de 25 kg" },
-  { value: "kg", label: "Kilogramme (kg)" },
-  { value: "carton", label: "Carton" },
-  { value: "panier", label: "Panier" },
-];
+// Mission corrective B3 : liste d'unités unique, partagée avec les productions et les demandes.
 
 export default function AddProductDrawer({
   isOpen,
@@ -444,8 +437,8 @@ export default function AddProductDrawer({
             >
               <Select
                 name="unit"
-                defaultValue={selectedCatalogProduct.default_unit || "tonne"}
-                options={UNITS}
+                defaultValue={selectedCatalogProduct.default_unit || DEFAULT_UNIT}
+                options={unitOptionsWithCurrent(selectedCatalogProduct.default_unit)}
               />
             </FormField>
 
@@ -595,8 +588,8 @@ export default function AddProductDrawer({
               <FormField label="Unité de mesure par défaut" required>
                 <Select
                   name="defaultUnit"
-                  defaultValue="tonne"
-                  options={UNITS}
+                  defaultValue={DEFAULT_UNIT}
+                  options={unitOptionsWithCurrent(null)}
                 />
               </FormField>
             </div>

@@ -1,5 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { isMalformedIdError } from "@/lib/utils/readErrors";
+import { buildDemandAnalysisByUnit, type UnitTotal } from "@/lib/utils/unitSeries";
+import { excludeDemandsRefusedByCompany } from "@/lib/utils/marketDemands";
 
 export type DemandStatus = "active" | "converted" | "cancelled" | "expired";
 export type DemandType = "general" | "production";
@@ -102,9 +104,10 @@ export interface ProductionDemandRegionAnalysis {
   province_id: string;
   province_name: string;
   demands_count: number;
-  total_quantity: number;
-  unit: string;
-  percentage: number;
+  /** Quantités de la province, une entrée par unité (BR-FIN-04 : jamais additionnées entre unités). */
+  quantities: UnitTotal[];
+  /** Part de la province (%), seulement quand une seule unité est en jeu ; null sinon. */
+  percentage: number | null;
 }
 
 export interface AggregatedDemandItem {
@@ -309,7 +312,10 @@ export async function getCompanyGeneralDemands(companyId: string): Promise<Deman
     throw new Error("Lecture des demandes générales impossible");
   }
 
-  return (data || []).map((item: any) => {
+  // Mission corrective A2 (2026-11-29) : une demande refusée par la société (réponse « refused »
+  // enregistrée dans demand_responses) est retirée de ses demandes du marché, comme l'annonce la
+  // confirmation du refus ; elle ne réapparaît plus au rechargement. La fiche reste consultable.
+  const demands = (data || []).map((item: any) => {
     const responses = item.responses || [];
     const myResponseRaw = responses.find((r: any) => r.company_id === companyId) || null;
     const myResponse = myResponseRaw
@@ -333,6 +339,8 @@ export async function getCompanyGeneralDemands(companyId: string): Promise<Deman
       my_response: myResponse,
     };
   }) as DemandItem[];
+
+  return excludeDemandsRefusedByCompany(demands);
 }
 
 /**
@@ -342,8 +350,8 @@ export async function getProductionDemandsAnalysis(
   productionId: string
 ): Promise<{
   totalDemandsCount: number;
-  totalQuantityDemanded: number;
-  unit: string;
+  /** Volume demandé par unité (BR-FIN-04 : jamais un total unique entre unités différentes). */
+  quantitiesByUnit: UnitTotal[];
   regions: ProductionDemandRegionAnalysis[];
   demandsList: DemandItem[];
 }> {
@@ -389,44 +397,28 @@ export async function getProductionDemandsAnalysis(
     province: Array.isArray(d.province) ? d.province[0] : d.province,
   })) as unknown as DemandItem[];
 
-  const totalDemandsCount = demandsList.length;
-  const totalQuantityDemanded = demandsList.reduce((acc, curr) => acc + curr.quantity, 0);
-  const unit = demandsList[0]?.unit || "tonne";
-
-  // Agrégation par province
-  const provinceMap = new Map<
-    string,
-    { province_name: string; demands_count: number; total_quantity: number }
-  >();
-
-  demandsList.forEach((d) => {
-    const provId = d.province_id;
-    const provName = d.province?.name || "Province non définie";
-    const existing = provinceMap.get(provId) || {
-      province_name: provName,
-      demands_count: 0,
-      total_quantity: 0,
-    };
-    existing.demands_count += 1;
-    existing.total_quantity += d.quantity;
-    provinceMap.set(provId, existing);
-  });
-
-  const regions: ProductionDemandRegionAnalysis[] = Array.from(provinceMap.entries())
-    .map(([province_id, val]) => ({
-      province_id,
-      province_name: val.province_name,
-      demands_count: val.demands_count,
-      total_quantity: val.total_quantity,
-      unit,
-      percentage: totalQuantityDemanded > 0 ? Math.round((val.total_quantity / totalQuantityDemanded) * 100) : 0,
+  // Mission corrective B1 (2026-11-29) : les quantités de demandes exprimées dans des unités
+  // différentes ne sont plus additionnées (BR-FIN-04) ; total et provinces sont ventilés par unité.
+  const analysis = buildDemandAnalysisByUnit(
+    demandsList.map((d) => ({
+      provinceId: d.province_id,
+      provinceName: d.province?.name,
+      quantity: d.quantity,
+      unit: d.unit,
     }))
-    .sort((a, b) => b.total_quantity - a.total_quantity);
+  );
+
+  const regions: ProductionDemandRegionAnalysis[] = analysis.regions.map((region) => ({
+    province_id: region.provinceId,
+    province_name: region.provinceName,
+    demands_count: region.demandsCount,
+    quantities: region.quantities,
+    percentage: region.percentage,
+  }));
 
   return {
-    totalDemandsCount,
-    totalQuantityDemanded,
-    unit,
+    totalDemandsCount: analysis.totalDemands,
+    quantitiesByUnit: analysis.quantities,
     regions,
     demandsList,
   };

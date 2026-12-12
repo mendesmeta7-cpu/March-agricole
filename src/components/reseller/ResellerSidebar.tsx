@@ -20,6 +20,7 @@ import {
 import { logoutAction } from "@/lib/actions/auth";
 import { createClient } from "@/lib/supabase/client";
 import BrandLogo from "@/components/ui/BrandLogo";
+import CompteurIndisponible from "@/components/ui/CompteurIndisponible";
 
 interface ResellerSidebarProps {
   businessName?: string;
@@ -27,7 +28,8 @@ interface ResellerSidebarProps {
   userEmail?: string;
   locationInfo?: string;
   logoUrl?: string | null;
-  unreadNotificationsCount?: number;
+  /** null : lecture en échec, pastille « Indisponible » (jamais 0) */
+  unreadNotificationsCount?: number | null;
   onClose?: () => void;
 }
 
@@ -37,6 +39,8 @@ interface NavDestination {
   href: string;
   icon: typeof Compass;
   badge?: number;
+  /** Compteur non lu (panne) : sens complet de la pastille « Indisponible » */
+  indisponible?: string;
 }
 
 export default function ResellerSidebar({
@@ -82,7 +86,14 @@ export default function ResellerSidebar({
       label: "Notifications",
       href: "/dashboard/reseller/notifications",
       icon: Bell,
-      badge: unreadNotificationsCount > 0 ? unreadNotificationsCount : undefined,
+      badge:
+        unreadNotificationsCount !== null && unreadNotificationsCount > 0
+          ? unreadNotificationsCount
+          : undefined,
+      indisponible:
+        unreadNotificationsCount === null
+          ? "Nombre de notifications non lues indisponible"
+          : undefined,
     },
     {
       id: "profile",
@@ -210,7 +221,8 @@ export default function ResellerSidebar({
                 <span className="truncate">{item.label}</span>
               </div>
 
-              {/* Badge de notifications réel uniquement si > 0 */}
+              {/* Badge de notifications réel uniquement si > 0 ; « Indisponible » si la lecture a échoué */}
+              {item.indisponible && <CompteurIndisponible libelle={item.indisponible} />}
               {typeof item.badge === "number" && item.badge > 0 && (
                 <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-700 text-white shadow-2xs">
                   {item.badge > 99 ? "99+" : item.badge}

@@ -59,8 +59,10 @@ export default function CompanyCampaignDetailDrawer({
   const { toast } = useToast();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  // Mission corrective B4 : « open » (ouvrir un brouillon) et « activate » (réactiver une campagne
+  // suspendue) ont chacun leur confirmation ; les deux passent la campagne au statut « active ».
   const [confirmAction, setConfirmAction] = useState<{
-    type: "pause" | "activate" | "complete" | "cancel";
+    type: "pause" | "open" | "activate" | "complete" | "cancel";
     label: string;
   } | null>(null);
 
@@ -178,6 +180,12 @@ export default function CompanyCampaignDetailDrawer({
       description: "Les revendeurs ne pourront plus passer de nouvelles commandes jusqu'à la réactivation. Les commandes existantes restent intactes.",
       confirmText: "Suspendre",
       variant: "warning" as const,
+    },
+    open: {
+      title: "Ouvrir la campagne ?",
+      description: "Le brouillon sera publié : la campagne deviendra visible et commandable par les revendeurs éligibles.",
+      confirmText: "Ouvrir la campagne",
+      variant: "success" as const,
     },
     activate: {
       title: "Réactiver la campagne ?",
@@ -528,7 +536,13 @@ export default function CompanyCampaignDetailDrawer({
             {(campaign.status === "draft" || campaign.status === "paused") && (
               <button
                 type="button"
-                onClick={() => setConfirmAction({ type: "activate", label: "Ouvrir" })}
+                onClick={() =>
+                  setConfirmAction(
+                    campaign.status === "draft"
+                      ? { type: "open", label: "Ouvrir" }
+                      : { type: "activate", label: "Réactiver" }
+                  )
+                }
                 disabled={isPending}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-forest-700 text-white hover:bg-forest-800 transition-colors disabled:opacity-50"
               >
@@ -594,7 +608,7 @@ export default function CompanyCampaignDetailDrawer({
             handleStatusChange(
               confirmAction.type === "pause"
                 ? "paused"
-                : confirmAction.type === "activate"
+                : confirmAction.type === "activate" || confirmAction.type === "open"
                 ? "active"
                 : confirmAction.type === "complete"
                 ? "completed"

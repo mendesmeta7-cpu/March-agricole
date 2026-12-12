@@ -13,7 +13,8 @@ interface ResellerDashboardLayoutProps {
   userEmail?: string;
   businessName?: string;
   locationInfo?: string;
-  unreadNotificationsCount?: number;
+  /** null : lecture en échec, pastilles « Indisponible » (jamais 0) */
+  unreadNotificationsCount?: number | null;
   avatarUrl?: string | null;
 }
 

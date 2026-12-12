@@ -29,6 +29,7 @@ import {
   CheckCheck,
 } from "lucide-react";
 import { formatAmount, formatMoney, formatQuantityWithUnit } from "@/lib/utils/numberFormat";
+import { formatLocation } from "@/lib/utils/accountDisplay";
 
 interface ResellerOrderCardProps {
   order: OrderDetail;
@@ -219,7 +220,7 @@ export default function ResellerOrderCard({
 
           <span className="text-xs text-gray-500 flex items-center gap-1 shrink-0">
             <MapPin className="w-3 h-3 text-gray-400" />
-            {order.delivery_province?.name || "RDC"}
+            {formatLocation(order.delivery_province?.name)}
           </span>
         </div>
 

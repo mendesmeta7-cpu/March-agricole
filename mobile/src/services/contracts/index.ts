@@ -1,10 +1,52 @@
 import type { AuthService } from "./auth";
+import type { CompanyDashboardService, CompanyOrderService } from "./company";
+import type { CompanyCampaignService } from "./companyCampaigns";
+import type { CompanyProductionService, CompanyProductService } from "./companyProductions";
+import type { DemandService } from "./demands";
+import type { GeographyService } from "./geography";
+import type { MarketDemandService } from "./marketDemands";
+import type { NotificationService } from "./notifications";
+import type { OnboardingService } from "./onboarding";
+import type { ProfileService } from "./profile";
+import type { CampaignService, CompanyService, FeedService, OrderService } from "./reseller";
 
-export type { AuthService, SignInInput } from "./auth";
+export type { AuthService, SignInInput, SignUpInput, SignUpOutcome } from "./auth";
+export type { CompanyDashboardService, CompanyOrderService } from "./company";
+export type { CompanyCampaignService } from "./companyCampaigns";
+export type { CompanyProductionService, CompanyProductService, ServerMessage } from "./companyProductions";
+export type { DemandService } from "./demands";
+export type { GeographyService } from "./geography";
+export type { MarketDemandService } from "./marketDemands";
+export type { NotificationService } from "./notifications";
+export type { OnboardingService } from "./onboarding";
+export type { ProfileService } from "./profile";
+export type { CampaignService, CompanyService, FeedService, OrderService } from "./reseller";
 export type { Result, ServiceError, ServiceErrorCode } from "./result";
 export { ok, fail } from "./result";
 
-/** Ensemble des services de l'application. Les suivants seront ajoutés écran par écran (guide §5.3). */
 export interface Services {
   auth: AuthService;
+  onboarding: OnboardingService;
+  geography: GeographyService;
+  feed: FeedService;
+  companies: CompanyService;
+  campaigns: CampaignService;
+  orders: OrderService;
+  profile: ProfileService;
+  /** Espace Revendeur, priorité 2 (lot M5) : demandes, propositions (commande : `orders`) et notifications. */
+  demands: DemandService;
+  notifications: NotificationService;
+  /** Espace Société, priorité 1 (lot M4). */
+  companyOrders: CompanyOrderService;
+  companyDashboard: CompanyDashboardService;
+  /**
+   * Espace Société, lot M6.1 : demandes du marché (refus, propositions). Les notifications de la
+   * Société passent par `notifications` et son profil par `profile`.
+   */
+  marketDemands: MarketDemandService;
+  /** Espace Société, lot M6.2 : catalogue produits et productions. */
+  companyProducts: CompanyProductService;
+  companyProductions: CompanyProductionService;
+  /** Espace Société, lot M6.3 : campagnes. */
+  companyCampaigns: CompanyCampaignService;
 }

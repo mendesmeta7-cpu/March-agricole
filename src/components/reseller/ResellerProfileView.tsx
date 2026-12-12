@@ -128,9 +128,13 @@ export default function ResellerProfileView({
   const displayName =
     reseller?.business_name || profile?.full_name || "Revendeur";
   const fullName = profile?.full_name || "Non renseigné";
-  const resellerType = reseller?.reseller_type || "wholesaler";
-  const typeLabel = RESELLER_TYPE_LABELS[resellerType] || "Revendeur";
-  const typeDesc = RESELLER_TYPE_DESCRIPTIONS[resellerType] || "";
+  // Mission corrective A3 : typologie absente → « Non renseignée » (aucun « Grossiste » supposé) ;
+  // valeur inconnue → « Revendeur ». Même règle que Radiza Mobile (resellerTypeLabel).
+  const resellerType = reseller?.reseller_type ?? "";
+  const typeLabel = resellerType
+    ? RESELLER_TYPE_LABELS[resellerType] ?? "Revendeur"
+    : "Non renseignée";
+  const typeDesc = RESELLER_TYPE_DESCRIPTIONS[resellerType] ?? "";
 
   // Extraction tolérante objet ou tableau retourné par Supabase Join
   const rawProvince = Array.isArray(reseller?.provinces)
@@ -141,8 +145,11 @@ export default function ResellerProfileView({
   const rawCountry = Array.isArray(reseller?.countries)
     ? reseller.countries[0]
     : reseller?.countries;
-  const countryName = rawCountry?.name || "RDC";
-  const countryCode = rawCountry?.code || "COD";
+  // Mission corrective A5 : aucun pays supposé quand il n'est pas renseigné.
+  const countryName: string | null = rawCountry?.name || null;
+  const countryCode: string | null = rawCountry?.code || null;
+  const territoryChip =
+    [rawProvince?.name, countryCode].filter(Boolean).join(", ") || "Territoire non renseigné";
 
   // Formatage des dates
   const memberSince = (profile?.created_at || reseller?.created_at)
@@ -359,7 +366,7 @@ export default function ResellerProfileView({
 
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-gray-100 text-gray-700 text-xs font-medium">
                   <MapPin className="w-3 h-3 text-earth-700" />
-                  {provinceName}, {countryCode}
+                  {territoryChip}
                 </span>
 
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-gray-50 text-gray-500 text-xs">
@@ -590,7 +597,9 @@ export default function ResellerProfileView({
                     Pays
                   </span>
                   <span className="font-bold text-gray-900 block">
-                    {countryName} ({countryCode})
+                    {countryName
+                      ? `${countryName}${countryCode ? ` (${countryCode})` : ""}`
+                      : "Non renseigné"}
                   </span>
                 </div>
 

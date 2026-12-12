@@ -14,10 +14,14 @@ import {
   ChevronRight,
 } from "lucide-react";
 import Drawer from "@/components/ui/Drawer";
+import CompteurIndisponible from "@/components/ui/CompteurIndisponible";
 
 interface ResellerBottomNavProps {
-  unreadNotificationsCount?: number;
+  /** null : lecture en échec, pastilles « Indisponible » (jamais 0) */
+  unreadNotificationsCount?: number | null;
 }
+
+const NOTIFICATIONS_INDISPONIBLES = "Nombre de notifications non lues indisponible";
 
 interface NavDestination {
   id: string;
@@ -29,6 +33,8 @@ interface NavDestination {
 interface SecondaryDestination extends NavDestination {
   description: string;
   badge?: number;
+  /** Compteur non lu (panne) : pastille « Indisponible » */
+  indisponible?: boolean;
 }
 
 function formatBadge(count: number): string {
@@ -63,7 +69,8 @@ function TabContent({
   icon: typeof Compass;
   label: string;
   isActive: boolean;
-  badge?: number;
+  /** null : lecture en échec, pastille neutre « ? » (jamais 0) */
+  badge?: number | null;
 }) {
   return (
     <>
@@ -81,8 +88,14 @@ function TabContent({
           }`}
         />
 
-        {/* Badge pour notifications non lues (données réelles) */}
-        {badge > 0 && (
+        {/* Badge pour notifications non lues (données réelles) ; « ? » neutre si la lecture a échoué */}
+        {badge === null ? (
+          <CompteurIndisponible
+            forme="pastille"
+            libelle={NOTIFICATIONS_INDISPONIBLES}
+            className="absolute -top-1 -right-1"
+          />
+        ) : badge > 0 && (
           <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-700 text-white text-[11px] font-extrabold flex items-center justify-center shadow-xs animate-in zoom-in-75">
             {formatBadge(badge)}
           </span>
@@ -151,7 +164,11 @@ export default function ResellerBottomNav({
       description: "Alertes commandes et demandes",
       href: "/dashboard/reseller/notifications",
       icon: Bell,
-      badge: unreadNotificationsCount > 0 ? unreadNotificationsCount : undefined,
+      badge:
+        unreadNotificationsCount !== null && unreadNotificationsCount > 0
+          ? unreadNotificationsCount
+          : undefined,
+      indisponible: unreadNotificationsCount === null,
     },
     {
       id: "profile",
@@ -167,7 +184,9 @@ export default function ResellerBottomNav({
   );
 
   const moreLabel =
-    unreadNotificationsCount > 0
+    unreadNotificationsCount === null
+      ? "Plus d'options de navigation, nombre de notifications non lues indisponible"
+      : unreadNotificationsCount > 0
       ? `Plus d'options de navigation, ${unreadNotificationsCount} notification${
           unreadNotificationsCount > 1 ? "s" : ""
         } non lue${unreadNotificationsCount > 1 ? "s" : ""}`
@@ -254,6 +273,9 @@ export default function ResellerBottomNav({
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-bold truncate">{item.label}</span>
+                      {item.indisponible && (
+                        <CompteurIndisponible libelle={NOTIFICATIONS_INDISPONIBLES} />
+                      )}
                       {typeof item.badge === "number" && item.badge > 0 && (
                         <span className="text-[11px] font-extrabold px-1.5 py-0.5 rounded-full bg-emerald-700 text-white">
                           {formatBadge(item.badge)}

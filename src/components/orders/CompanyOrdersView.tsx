@@ -5,7 +5,8 @@ import { OrderDetail, OrderStatus } from "@/lib/queries/orders";
 import OrderStatusBadge from "./OrderStatusBadge";
 import CompanyOrderCard from "./CompanyOrderCard";
 import CompanyOrderDetailDrawer from "./CompanyOrderDetailDrawer";
-import CompanyOrderLookupWidget from "./CompanyOrderLookupWidget";
+import CompanyOrderLookupWidget, { EMPLACEMENT_SCANNER_MOBILE_ID } from "./CompanyOrderLookupWidget";
+import { EMPLACEMENT_BANDE_SCANNER_ID } from "./BandeScannerMobile";
 import DeliveryConfirmationModal from "./DeliveryConfirmationModal";
 import { updateOrderStatusAction, cancelOrderAction } from "@/lib/actions/orders";
 import Card from "@/components/ui/Card";
@@ -42,6 +43,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { formatAmount, formatQuantityWithUnit } from "@/lib/utils/numberFormat";
+import { formatLocation } from "@/lib/utils/accountDisplay";
 
 interface CompanyOrdersViewProps {
   initialOrders: OrderDetail[];
@@ -330,12 +332,18 @@ function OrdersContent({ initialOrders }: CompanyOrdersViewProps) {
   ];
 
   return (
-    <div className="space-y-6">
+    // ADR-070 : sous 640 px, réserve en bas de page de la hauteur de la bande « Scanner » ancrée au-dessus de la barre
+    // basse (h-14, BandeScannerMobile) : en fin de liste, la dernière commande garde au-dessus de la bande la même
+    // marge qu'au-dessus de la barre aujourd'hui. Sans effet sur le premier écran (marges NAV-06 inchangées).
+    <div className="space-y-6 max-sm:pb-14">
       {/* 1. En-tête commun (Lot 6B, NAV-02). Les compteurs du bandeau sombre (Total, En attente,
-          Livrées) faisaient double emploi avec les cartes ci-dessous (NAV-06) : seules les cartes restent. */}
+          Livrées) faisaient double emploi avec les cartes ci-dessous (NAV-06) : seules les cartes restent.
+          Sous 640 px, la ligne du titre accueille le bouton « Scanner » du bloc QR (emplacement vide, rempli
+          par CompanyOrderLookupWidget ; troisième emplacement du 2026-11-20). */}
       <PageHeader
         breadcrumb={[{ href: "/dashboard/company", label: "Tableau de bord" }]}
         title="Commandes reçues"
+        badge={<span id={EMPLACEMENT_SCANNER_MOBILE_ID} className="contents" />}
         description="Suivez les engagements fermes de vos revendeurs, gérez la préparation de vos lots récoltés et validez les remises de stock physiques au dépôt."
       />
 
@@ -609,8 +617,7 @@ function OrdersContent({ initialOrders }: CompanyOrdersViewProps) {
                               {order.reseller.business_name}
                             </span>
                             <span className="text-xs text-gray-500">
-                              {order.reseller.city ? `${order.reseller.city}, ` : ""}
-                              {order.reseller.provinces?.name || "RDC"}
+                              {formatLocation(order.reseller.city, order.reseller.provinces?.name)}
                             </span>
                           </div>
                         </div>
@@ -855,8 +862,14 @@ function OrdersContent({ initialOrders }: CompanyOrdersViewProps) {
 
 export default function CompanyOrdersView(props: CompanyOrdersViewProps) {
   return (
-    <ToastProvider>
-      <OrdersContent {...props} />
-    </ToastProvider>
+    <>
+      <ToastProvider>
+        <OrdersContent {...props} />
+      </ToastProvider>
+      {/* ADR-071 : emplacement de la bande « Scanner » (BandeScannerMobile), après la liste et les messages de
+          confirmation, donc juste avant la barre de navigation basse : au clavier, le bouton de la bande vient après
+          la liste et avant la barre, comme à l'écran. Élément vide, sans boîte (display: contents). */}
+      <div id={EMPLACEMENT_BANDE_SCANNER_ID} className="contents" />
+    </>
   );
 }

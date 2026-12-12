@@ -1,12 +1,17 @@
 import type { ReactNode } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View, type PressableProps } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 
-import { colors, gray, radius, spacing, touchTarget } from "@/theme";
+import { colors, forest, gray, radius, spaceColors, spacing, touchTarget } from "@/theme";
 import { AppText } from "./AppText";
+import { PressableScale, type PressableScaleProps } from "./PressableScale";
 
-type Variant = "primary" | "secondary" | "outline" | "ghost" | "danger";
+/**
+ * `accent` : bouton plein du Revendeur (earth-700 sur le Web), `primary` celui de la Société (forest-700).
+ * `brandOutline` : bouton blanc bordé de forest-600 (« Créer un compte » de la page d'accueil du Web).
+ */
+type Variant = "primary" | "accent" | "secondary" | "outline" | "brandOutline" | "ghost" | "danger";
 
-export interface ButtonProps extends Omit<PressableProps, "children" | "style"> {
+export interface ButtonProps extends Omit<PressableScaleProps, "children" | "style" | "feedback" | "dimWhenDisabled"> {
   label: string;
   variant?: Variant;
   size?: "md" | "lg";
@@ -17,15 +22,24 @@ export interface ButtonProps extends Omit<PressableProps, "children" | "style"> 
   fullWidth?: boolean;
 }
 
-const palette: Record<Variant, { bg: string; pressed: string; text: "onPrimary" | "default" | "secondary"; border?: string }> = {
+const palette: Record<
+  Variant,
+  { bg: string; pressed: string; text: "onPrimary" | "default" | "secondary"; border?: string; borderWidth?: number }
+> = {
   primary: { bg: colors.primary, pressed: colors.primaryPressed, text: "onPrimary" },
+  accent: { bg: spaceColors.reseller.solid, pressed: spaceColors.reseller.solidPressed, text: "onPrimary" },
   secondary: { bg: gray[100], pressed: gray[200], text: "default", border: gray[200] },
   outline: { bg: colors.surface, pressed: gray[50], text: "secondary", border: gray[300] },
+  brandOutline: { bg: colors.surface, pressed: forest[50], text: "default", border: forest[600], borderWidth: 2 },
   ghost: { bg: "transparent", pressed: gray[100], text: "secondary" },
   danger: { bg: colors.danger, pressed: colors.dangerPressed, text: "onPrimary" },
 };
 
-/** Bouton : variantes du Web (Button.tsx), cible tactile de 48 dp, état occupé annoncé. */
+/**
+ * Bouton : variantes du Web (Button.tsx), cible tactile de 48 dp, état occupé annoncé.
+ * Retour d'appui : couleur « appuyée » et léger enfoncement (PressableScale) ; désactivé ou occupé,
+ * il s'atténue à 50 % en fondu, comme `disabled:opacity-50` du Web.
+ */
 export function Button({
   label,
   variant = "primary",
@@ -42,19 +56,19 @@ export function Button({
   const shownLabel = loading && loadingLabel ? loadingLabel : label;
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={shownLabel}
       accessibilityState={{ disabled: !!isDisabled, busy: loading }}
       disabled={isDisabled}
+      dimWhenDisabled
       android_ripple={variant === "ghost" ? { color: gray[200] } : undefined}
       style={({ pressed }) => [
         styles.base,
         size === "lg" ? styles.lg : styles.md,
         { backgroundColor: pressed ? p.pressed : p.bg },
-        p.border ? { borderWidth: 1, borderColor: p.border } : null,
+        p.border ? { borderWidth: p.borderWidth ?? 1, borderColor: p.border } : null,
         fullWidth ? styles.fullWidth : null,
-        isDisabled ? styles.disabled : null,
       ]}
       {...rest}
     >
@@ -68,7 +82,7 @@ export function Button({
           {shownLabel}
         </AppText>
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -82,6 +96,5 @@ const styles = StyleSheet.create({
   md: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm + 2 },
   lg: { paddingHorizontal: spacing.xl, paddingVertical: spacing.md, borderRadius: radius.lg },
   fullWidth: { alignSelf: "stretch" },
-  disabled: { opacity: 0.55 },
   content: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
 });

@@ -3,6 +3,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { CampaignStatus } from "@/lib/queries/campaigns";
+import { parseMinOrderQuantity } from "@/lib/utils/campaignMinOrder";
+import { isMissingRpcFunction } from "@/lib/utils/demandRpc";
 import {
   canOfferReopen,
   destinationsOpenAfterReopen,
@@ -351,10 +353,12 @@ export async function createCampaignAction(
     return { success: false, error: "Le prix unitaire doit être un montant strictement positif." };
   }
 
-  const minOrderQuantity = parseFloat(minOrderQuantityStr) || 1;
-  if (minOrderQuantity <= 0) {
-    return { success: false, error: "La quantité minimale de commande doit être strictement positive." };
+  // B5 : vide → 1 ; strictement positive et au plus égale à la quantité mise en vente.
+  const minOrderCheck = parseMinOrderQuantity(minOrderQuantityStr, marketableQuantity);
+  if (!minOrderCheck.ok) {
+    return { success: false, error: minOrderCheck.error };
   }
+  const minOrderQuantity = minOrderCheck.value;
 
   const todayStr = new Date().toISOString().split("T")[0];
 
@@ -431,7 +435,58 @@ export async function createCampaignAction(
     return { success: false, error: insufficientVolumeMessage(availabilityResult.availability) };
   }
 
-  // 6. Récupération du country_id depuis l'entreprise
+  const revalidateCampaignPaths = () => {
+    revalidatePath("/dashboard/company");
+    revalidatePath("/dashboard/company/campaigns");
+    revalidatePath("/dashboard/reseller/campaigns");
+  };
+  const createdMessage =
+    status === "active" ? "Campagne commerciale ouverte avec succès !" : "Campagne enregistrée comme brouillon.";
+
+  // W2 (MP-4, 2026-12-07) : campagne, zones, destinations, dépôts et notification d'ouverture écrits en
+  // une seule transaction par public.create_campaign_with_destinations (SECURITY INVOKER : RLS et
+  // déclencheurs A3, D2, B5 s'appliquent ; en cas d'erreur, rien n'est enregistré). À la création toutes
+  // les destinations sont ouvertes (dates passées refusées ci-dessus) : l'ordre C-6 est sans effet.
+  // Le chemin direct ci-dessous (W1) n'est suivi que si la fonction est absente (MP-4 non appliquée).
+  const viaRpc = await supabase.rpc("create_campaign_with_destinations", {
+    p_production_id: production.id,
+    p_fields: {
+      title,
+      description,
+      marketable_quantity: marketableQuantity,
+      unit_price: unitPrice,
+      currency,
+      min_order_quantity: minOrderQuantity,
+      start_date: startDate,
+      end_date: endDate,
+      availability_period: availabilityPeriod,
+      status,
+    },
+    p_province_ids: provinceIds,
+    p_destinations: parsedDestinations.map((dest) => ({
+      province_id: clean(dest.province_id),
+      city_name: clean(dest.city_name),
+      expected_arrival_date: dest.expected_arrival_date,
+      order_deadline_date: dest.order_deadline_date || null,
+      depots: (dest.depots || []).map(buildDepotRow),
+    })),
+  });
+  if (!isMissingRpcFunction(viaRpc.error)) {
+    if (viaRpc.error || typeof viaRpc.data !== "string") {
+      console.error("Erreur RPC create_campaign_with_destinations:", viaRpc.error);
+      return {
+        success: false,
+        error: toUserFacingDbError(
+          viaRpc.error,
+          "L'enregistrement de la campagne a échoué. Aucune modification n'a été enregistrée. Veuillez réessayer."
+        ),
+      };
+    }
+    revalidateCampaignPaths();
+    return { success: true, message: createdMessage, campaignId: viaRpc.data };
+  }
+
+  // Chemin W1 (MP-4 absente) — 6. Récupération du country_id depuis l'entreprise
   const { data: company } = await supabase
     .from("companies")
     .select("country_id")
@@ -475,11 +530,6 @@ export async function createCampaignAction(
 
   // À partir d'ici la campagne existe : toute erreur est signalée explicitement
   // (la campagne n'est pas supprimée, l'utilisateur doit la compléter).
-  const revalidateCampaignPaths = () => {
-    revalidatePath("/dashboard/company");
-    revalidatePath("/dashboard/company/campaigns");
-    revalidatePath("/dashboard/reseller/campaigns");
-  };
   const failIncomplete = (detail: string, err: unknown): CampaignActionResult => {
     console.error("Campagne créée mais incomplète:", detail, err);
     revalidateCampaignPaths();
@@ -578,7 +628,7 @@ export async function createCampaignAction(
 
   return {
     success: true,
-    message: status === "active" ? "Campagne commerciale ouverte avec succès !" : "Campagne enregistrée comme brouillon.",
+    message: createdMessage,
     campaignId: campaign.id,
   };
 }
@@ -665,7 +715,12 @@ export async function updateCampaignAction(
     return { success: false, error: "Le prix unitaire doit être positif." };
   }
 
-  const minOrderQuantity = parseFloat(minOrderQuantityStr) || 1;
+  // B5 : même contrôle qu'à la création (la modification n'en avait aucun).
+  const minOrderCheck = parseMinOrderQuantity(minOrderQuantityStr, marketableQuantity);
+  if (!minOrderCheck.ok) {
+    return { success: false, error: minOrderCheck.error };
+  }
+  const minOrderQuantity = minOrderCheck.value;
 
   const todayStr = new Date().toISOString().split("T")[0];
 

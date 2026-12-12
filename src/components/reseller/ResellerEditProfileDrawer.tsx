@@ -12,6 +12,12 @@ import {
   updateResellerGeneralProfileAction,
   UpdateResellerGeneralProfileInput,
 } from "@/lib/actions/resellerProfile";
+import {
+  RESELLER_TYPE_PLACEHOLDER,
+  isResellerType,
+  parseResellerType,
+  type ResellerTypeValue,
+} from "@/lib/utils/resellerType";
 import { Store, User, Phone, CheckCircle2, AlertCircle, Info } from "lucide-react";
 import { useRouter } from "next/navigation";
 
@@ -37,7 +43,7 @@ export default function ResellerEditProfileDrawer({
   onClose,
   currentFullName,
   currentBusinessName = "",
-  currentResellerType = "wholesaler",
+  currentResellerType,
   currentPhone = "",
   userEmail,
 }: ResellerEditProfileDrawerProps) {
@@ -46,10 +52,10 @@ export default function ResellerEditProfileDrawer({
 
   const [fullName, setFullName] = useState(currentFullName);
   const [businessName, setBusinessName] = useState(currentBusinessName || "");
-  const [resellerType, setResellerType] = useState<
-    "wholesaler" | "semi_wholesaler" | "retailer" | "processor"
-  >(
-    (currentResellerType as any) || "wholesaler"
+  // Mission A5 (BR-RES-04) : le type enregistré est repris tel quel ; à défaut de type valide,
+  // état neutre et choix explicite exigé (plus de « wholesaler » attribué en silence).
+  const [resellerType, setResellerType] = useState<ResellerTypeValue | "">(
+    isResellerType(currentResellerType) ? currentResellerType : ""
   );
   const [phone, setPhone] = useState(currentPhone || "");
 
@@ -65,13 +71,19 @@ export default function ResellerEditProfileDrawer({
       return;
     }
 
+    const typeCheck = parseResellerType(resellerType);
+    if (!typeCheck.ok) {
+      setErrorMessage(typeCheck.error);
+      return;
+    }
+
     setIsLoading(true);
 
     try {
       const res = await updateResellerGeneralProfileAction({
         full_name: fullName.trim(),
         business_name: businessName.trim() || undefined,
-        reseller_type: resellerType,
+        reseller_type: typeCheck.value,
         phone: phone.trim() || undefined,
       });
 
@@ -182,12 +194,10 @@ export default function ResellerEditProfileDrawer({
           <Select
             id="edit-reseller-type"
             value={resellerType}
-            onChange={(e) =>
-              setResellerType(
-                e.target.value as "wholesaler" | "semi_wholesaler" | "retailer" | "processor"
-              )
-            }
+            onChange={(e) => setResellerType(isResellerType(e.target.value) ? e.target.value : "")}
             options={RESELLER_TYPE_OPTIONS}
+            placeholder={RESELLER_TYPE_PLACEHOLDER}
+            required
             disabled={isLoading}
           />
         </FormField>

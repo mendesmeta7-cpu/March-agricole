@@ -3,7 +3,7 @@ import { Drawer } from "@/components/ui/Drawer";
 import { DemandItem } from "@/lib/queries/demands";
 import { createDemandProposalAction } from "@/lib/actions/demands";
 import { Select } from "@/components/ui/Select";
-import { Send, AlertCircle, Calendar, DollarSign, Scale, FileText, Info, CheckCircle2, Sprout } from "lucide-react";
+import { Send, AlertCircle, DollarSign, Scale, FileText, Info, CheckCircle2, Sprout } from "lucide-react";
 import { formatMoney, formatQuantityWithUnit } from "@/lib/utils/numberFormat";
 
 interface CompanyProductionOption {
@@ -46,7 +46,9 @@ export default function CompanyDemandProposalModal({
   const [quantity, setQuantity] = useState(demand ? String(demand.quantity) : "");
   const [unitPrice, setUnitPrice] = useState("");
   const [currency, setCurrency] = useState("USD");
-  const [estimatedDeliveryDate, setEstimatedDeliveryDate] = useState("");
+  // Mission corrective A1 (2026-11-29) : le champ « Date / Délai estimé de disponibilité » est
+  // retiré : demand_responses n'a aucune colonne pour cette date, qui n'était jamais enregistrée.
+  // Son retour attend une migration (colonne dédiée), proposée dans docs/decisions-log.md.
   const [message, setMessage] = useState("");
 
   const productionOptions = useMemo(() => {
@@ -274,23 +276,6 @@ export default function CompanyDemandProposalModal({
               Renseignez une quantité et un prix unitaire valides pour calculer le montant total.
             </div>
           )}
-
-          {/* Date de livraison estimée */}
-          <div className="space-y-1.5">
-            <label htmlFor="proposal-delivery-date" className="block text-xs font-semibold text-gray-800">
-              Date / Délai estimé de disponibilité (optionnel)
-            </label>
-            <div className="relative">
-              <input id="proposal-delivery-date"
-                type="date"
-                name="estimated_delivery_date"
-                value={estimatedDeliveryDate}
-                onChange={(e) => setEstimatedDeliveryDate(e.target.value)}
-                className="w-full pl-9 pr-3.5 py-2.5 text-sm rounded-xl border border-gray-300 focus:ring-2 focus:ring-earth-600 focus:border-earth-600"
-              />
-              <Calendar className="w-4 h-4 text-gray-400 absolute left-3 top-3 pointer-events-none" />
-            </div>
-          </div>
 
           {/* Message ou conditions */}
           <div className="space-y-1.5">

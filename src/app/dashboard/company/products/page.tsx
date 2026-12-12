@@ -43,7 +43,8 @@ export default async function CompanyProductsPage() {
   // 2. Récupération simultanée des données réelles
   const [catalogRead, companyProducts] = await Promise.all([
     settleRead(getCatalogProducts(), []),
-    getCompanyProducts(company.id),
+    // C2 (ADR-076) : seule page qui affiche et modifie les notes internes (table privée).
+    getCompanyProducts(company.id, { includeNotes: true }),
   ]);
 
   return (

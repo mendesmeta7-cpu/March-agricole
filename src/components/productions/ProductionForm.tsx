@@ -18,6 +18,7 @@ import Button from "@/components/ui/Button";
 import Alert from "@/components/ui/Alert";
 import { useToast } from "@/components/ui/Toast";
 import { PRODUCTION_LOCK_MESSAGES } from "@/lib/utils/productionRules";
+import { unitOptionsWithCurrent } from "@/lib/utils/units";
 import {
   compressPhotoForUpload,
   PHOTO_COMPRESSION_ERROR_MESSAGE,
@@ -41,14 +42,8 @@ interface ProductionFormProps {
   editingProduction?: ProductionItem | null;
 }
 
-const UNITS = [
-  { value: "tonne", label: "Tonne(s)" },
-  { value: "sac 50kg", label: "Sac(s) de 50 kg" },
-  { value: "sac 100kg", label: "Sac(s) de 100 kg" },
-  { value: "kg", label: "Kilogramme(s)" },
-  { value: "cageot", label: "Cageot(s)" },
-  { value: "carton", label: "Carton(s)" },
-];
+// Mission corrective B3 : liste d'unités unique, partagée avec le catalogue (dont l'unité est
+// reprise au choix du produit) et les demandes ; une unité enregistrée hors liste reste proposée.
 
 /**
  * Formulaire de production en page dédiée (Lot UX/UI 5B, ADR-058), issu de ProductionDrawer : mêmes champs,
@@ -125,7 +120,7 @@ export default function ProductionForm({
     [activeCompanyProducts]
   );
 
-  const unitOptions = useMemo(() => UNITS, []);
+  const unitOptions = useMemo(() => unitOptionsWithCurrent(unit), [unit]);
 
   const statusOptions = useMemo(
     () => [

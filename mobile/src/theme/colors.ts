@@ -46,8 +46,14 @@ export const gray = {
   950: "#030712",
 } as const;
 
-export const rose = { 50: "#fff1f2", 200: "#fecdd3", 600: "#e11d48", 700: "#be123c", 900: "#881337" } as const;
-export const amber = { 50: "#fffbeb", 200: "#fde68a", 700: "#b45309", 900: "#78350f" } as const;
+export const rose = { 50: "#fff1f2", 200: "#fecdd3", 600: "#e11d48", 700: "#be123c", 800: "#9f1239", 900: "#881337" } as const;
+export const amber = { 50: "#fffbeb", 200: "#fde68a", 500: "#f59e0b", 700: "#b45309", 800: "#92400e", 900: "#78350f" } as const;
+export const emerald = { 50: "#ecfdf5", 200: "#a7f3d0", 600: "#059669", 700: "#047857", 800: "#065f46" } as const;
+/** Teintes Tailwind des icônes de repli des catégories du flux (CategoryScroller du Web). */
+export const orange = { 500: "#f97316" } as const;
+export const yellow = { 600: "#ca8a04" } as const;
+export const blue = { 50: "#eff6ff", 200: "#bfdbfe", 700: "#1d4ed8", 800: "#1e40af" } as const;
+export const indigo = { 50: "#eef2ff", 200: "#c7d2fe", 800: "#3730a3" } as const;
 
 export const colors = {
   background: gray[50],
@@ -78,7 +84,49 @@ export const colors = {
   warningText: amber[900],
   warningIcon: amber[700],
 
+  success: emerald[600],
+
+  /** Fond assombri des fenêtres et feuilles basses : gray-950 à 45 % (Dialog et Drawer du Web). */
+  backdrop: "rgba(3, 7, 18, 0.45)",
+
   focus: forest[600],
+  /** Anneau de focus des champs : `focus:ring-2 focus:ring-forest-600/20` du Web. */
+  focusRing: "rgba(59, 109, 75, 0.2)",
+  /** Anneau de focus d'un champ en erreur : `focus:ring-rose-500/20` du Web. */
+  dangerRing: "rgba(244, 63, 94, 0.2)",
   skeleton: gray[200],
   tabInactive: gray[500],
+} as const;
+
+/**
+ * Teintes propres à chaque type de compte, comme sur le Web : Société en `forest`,
+ * Revendeur en `earth` (src/app/register/*, src/components/onboarding/OnboardingForm.tsx).
+ */
+export const spaceColors = {
+  company: {
+    solid: forest[700],
+    solidPressed: forest[800],
+    soft: forest[50],
+    border: forest[100],
+    borderStrong: forest[600],
+    iconBg: forest[100],
+    icon: forest[700],
+    badgeText: forest[800],
+    title: forest[950],
+    text: forest[900],
+    bullet: forest[600],
+  },
+  reseller: {
+    solid: earth[700],
+    solidPressed: earth[800],
+    soft: earth[50],
+    border: earth[100],
+    borderStrong: earth[700],
+    iconBg: earth[100],
+    icon: earth[700],
+    badgeText: earth[800],
+    title: earth[950],
+    text: earth[900],
+    bullet: earth[700],
+  },
 } as const;

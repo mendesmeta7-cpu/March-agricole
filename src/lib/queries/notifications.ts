@@ -84,9 +84,11 @@ export async function getUserNotifications(
 }
 
 /**
- * Récupère le nombre de notifications non lues d'un utilisateur
+ * Récupère le nombre de notifications non lues d'un utilisateur.
+ * Renvoie null si la lecture échoue : les pastilles affichent alors « Indisponible », jamais un faux 0.
+ * 0 n'est renvoyé que si une lecture réussie le confirme (finitions UX du 2026-11-20, règle de l'ADR-066).
  */
-export async function getUnreadNotificationCount(userId: string): Promise<number> {
+export async function getUnreadNotificationCount(userId: string): Promise<number | null> {
   const supabase = await createClient();
   const { count, error } = await supabase
     .from("notifications")
@@ -94,6 +96,6 @@ export async function getUnreadNotificationCount(userId: string): Promise<number
     .eq("user_id", userId)
     .is("read_at", null);
 
-  if (error) return 0;
-  return count || 0;
+  if (error) return null;
+  return count ?? 0;
 }

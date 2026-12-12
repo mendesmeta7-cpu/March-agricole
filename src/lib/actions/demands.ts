@@ -2,6 +2,15 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
+import { productionDemandCountry } from "@/lib/utils/territorySelection";
+import { demandRpcMessage, isMissingRpcFunction } from "@/lib/utils/demandRpc";
+
+// W2 (MP-3, S-04 ; 2026-12-06, non déployé) : les quatre écritures des demandes du revendeur appellent
+// d'abord les fonctions de MP-3a (create_general_demand, create_production_demand, update_demand,
+// cancel_demand), qui refont tous les contrôles en base et notifient les sociétés dans la même
+// transaction. Tant que MP-3a n'est pas appliquée, la fonction est absente (isMissingRpcFunction) et
+// l'action suit le chemin direct d'avant (W1), inchangé. Ce chemin est retiré après MP-3b, qui ferme
+// l'écriture directe (feuille de route § 9.3, n° 11, 13 et 14).
 
 export interface ActionResponse {
   success?: boolean;
@@ -86,7 +95,36 @@ export async function createGeneralDemandAction(
     return { error: "La date de fin de période souhaitée ne peut pas être antérieure à la date de début." };
   }
 
-  // 3. Vérification de l'existence du produit
+  // W2 : fonction de MP-3a (produit visible et actif, insertion et notification en une transaction).
+  const viaRpc = await supabase.rpc("create_general_demand", {
+    p_product_id: productId,
+    p_quantity: quantity,
+    p_unit: unit,
+    p_country_id: countryId,
+    p_province_id: provinceId,
+    p_city: city,
+    p_target_period_start: targetPeriodStart,
+    p_target_period_end: targetPeriodEnd,
+    p_notes: notes,
+  });
+  if (!isMissingRpcFunction(viaRpc.error)) {
+    if (viaRpc.error || typeof viaRpc.data !== "string") {
+      return {
+        error: demandRpcMessage(
+          viaRpc.error,
+          "La publication de votre demande a échoué. Veuillez vérifier vos informations et réessayer."
+        ),
+      };
+    }
+    revalidateGeneralDemandPaths();
+    return {
+      success: true,
+      message: GENERAL_DEMAND_CREATED_MESSAGE,
+      demandId: viaRpc.data,
+    };
+  }
+
+  // Chemin W1 (MP-3a absente) — 3. Vérification de l'existence du produit
   const { data: product } = await supabase
     .from("products")
     .select("id, name, is_active")
@@ -132,17 +170,24 @@ export async function createGeneralDemandAction(
     console.error("Erreur notification RPC demande générale:", rpcErr);
   }
 
+  revalidateGeneralDemandPaths();
+
+  return {
+    success: true,
+    message: GENERAL_DEMAND_CREATED_MESSAGE,
+    demandId: inserted.id,
+  };
+}
+
+const GENERAL_DEMAND_CREATED_MESSAGE =
+  "Votre demande générale d'approvisionnement a été enregistrée et transmise aux producteurs.";
+
+function revalidateGeneralDemandPaths() {
   revalidatePath("/dashboard/reseller/demands");
   revalidatePath("/dashboard/reseller");
   revalidatePath("/dashboard/admin/demands");
   revalidatePath("/dashboard/company/demands");
   revalidatePath("/dashboard/company/notifications");
-
-  return {
-    success: true,
-    message: "Votre demande générale d'approvisionnement a été enregistrée et transmise aux producteurs.",
-    demandId: inserted.id,
-  };
 }
 
 // Rétrocompatibilité
@@ -189,7 +234,26 @@ export async function createProductionDemandAction(
     return { error: "La quantité souhaitée doit être un nombre strictement positif." };
   }
 
-  // 2. Vérification de la production
+  // W2 : fonction de MP-3a (production visible, publique, en culture ou récoltée ; pays de la société
+  // lu en base, BR-DEM-05 ; province du formulaire seulement, BR-GEO-04 ; notification incluse).
+  const viaRpc = await supabase.rpc("create_production_demand", {
+    p_production_id: productionId,
+    p_quantity: quantity,
+    p_province_id: provinceId || null,
+    p_city: city,
+    p_notes: notes,
+  });
+  if (!isMissingRpcFunction(viaRpc.error)) {
+    if (viaRpc.error || typeof viaRpc.data !== "string") {
+      return {
+        error: demandRpcMessage(viaRpc.error, "L'enregistrement de votre demande a échoué. Veuillez réessayer."),
+      };
+    }
+    revalidateProductionDemandPaths(productionId);
+    return { success: true, message: PRODUCTION_DEMAND_CREATED_MESSAGE, demandId: viaRpc.data };
+  }
+
+  // Chemin W1 (MP-3a absente) — 2. Vérification de la production
   const { data: production, error: prodErr } = await supabase
     .from("productions")
     .select("id, company_id, product_id, unit, status, is_public, company:companies(country_id)")
@@ -204,19 +268,17 @@ export async function createProductionDemandAction(
     return { error: "Cette production n'accepte pas de demandes actuellement." };
   }
 
-  const countryId = (production.company as any)?.country_id || "c719f958-b43c-4eff-97ec-b8aca0eae4a5";
-
-  // 3. Récupération de la province du revendeur si non spécifiée
-  let targetProvinceId = provinceId;
-  if (!targetProvinceId) {
-    const { data: reseller } = await supabase
-      .from("resellers")
-      .select("province_id")
-      .eq("id", user.id)
-      .maybeSingle();
-    targetProvinceId = reseller?.province_id;
+  // Mission A5 (BR-DEM-05) : pays réellement enregistré pour la société productrice, sinon refus ;
+  // plus d'identifiant de pays fixe attribué en silence.
+  const country = productionDemandCountry(production.company);
+  if (!country.ok) {
+    return { error: country.error };
   }
+  const countryId = country.countryId;
 
+  // 3. Province de livraison choisie dans le formulaire (BR-GEO-04) : plus de reprise silencieuse
+  // de la province du profil quand le formulaire n'en transmet aucune.
+  const targetProvinceId = provinceId;
   if (!targetProvinceId) {
     return { error: "Veuillez spécifier votre province de livraison." };
   }
@@ -254,17 +316,24 @@ export async function createProductionDemandAction(
     console.error("Erreur notification RPC demande production:", rpcErr);
   }
 
+  revalidateProductionDemandPaths(productionId);
+
+  return {
+    success: true,
+    message: PRODUCTION_DEMAND_CREATED_MESSAGE,
+    demandId: inserted.id,
+  };
+}
+
+const PRODUCTION_DEMAND_CREATED_MESSAGE =
+  "Votre demande sur cette production a été enregistrée avec succès. L'exploitant a été notifié.";
+
+function revalidateProductionDemandPaths(productionId: string) {
   revalidatePath("/dashboard/reseller/demands");
   revalidatePath("/dashboard/reseller/productions/" + productionId);
   revalidatePath("/dashboard/company/productions/" + productionId);
   revalidatePath("/dashboard/company/demands");
   revalidatePath("/dashboard/company/notifications");
-
-  return {
-    success: true,
-    message: "Votre demande sur cette production a été enregistrée avec succès. L'exploitant a été notifié.",
-    demandId: inserted.id,
-  };
 }
 
 /**
@@ -489,6 +558,27 @@ export async function updateDemandAction(
     return { error: "La date de fin ne peut pas être antérieure à la date de début." };
   }
 
+  // W2 : fonction de MP-3a (auteur seulement, demande générale active, colonnes du Web et elles seules).
+  const viaRpc = await supabase.rpc("update_demand", {
+    p_demand_id: demandId,
+    p_quantity: quantity,
+    p_unit: unit,
+    p_country_id: countryId,
+    p_province_id: provinceId,
+    p_city: city,
+    p_target_period_start: targetPeriodStart,
+    p_target_period_end: targetPeriodEnd,
+    p_notes: notes,
+  });
+  if (!isMissingRpcFunction(viaRpc.error)) {
+    if (viaRpc.error) {
+      return { error: demandRpcMessage(viaRpc.error, "La modification de la demande a échoué. Veuillez réessayer.") };
+    }
+    revalidateResellerDemandPaths();
+    return { success: true, message: "Demande mise à jour avec succès." };
+  }
+
+  // Chemin W1 (MP-3a absente).
   const { error: updateError } = await supabase
     .from("demands")
     .update({
@@ -509,12 +599,16 @@ export async function updateDemandAction(
     return { error: "La modification de la demande a échoué. Veuillez réessayer." };
   }
 
+  revalidateResellerDemandPaths();
+
+  return { success: true, message: "Demande mise à jour avec succès." };
+}
+
+function revalidateResellerDemandPaths() {
   revalidatePath("/dashboard/reseller/demands");
   revalidatePath("/dashboard/reseller");
   revalidatePath("/dashboard/admin/demands");
   revalidatePath("/dashboard/company/demands");
-
-  return { success: true, message: "Demande mise à jour avec succès." };
 }
 
 /**
@@ -528,6 +622,17 @@ export async function cancelDemandAction(demandId: string): Promise<ActionRespon
     return { error: "Non authentifié." };
   }
 
+  // W2 : fonction de MP-3a (auteur seulement ; active → cancelled ; déjà annulée : sans effet).
+  const viaRpc = await supabase.rpc("cancel_demand", { p_demand_id: demandId });
+  if (!isMissingRpcFunction(viaRpc.error)) {
+    if (viaRpc.error) {
+      return { error: demandRpcMessage(viaRpc.error, "L'annulation de la demande a échoué. Veuillez réessayer.") };
+    }
+    revalidateResellerDemandPaths();
+    return { success: true, message: DEMAND_CANCELLED_MESSAGE };
+  }
+
+  // Chemin W1 (MP-3a absente).
   const { error } = await supabase
     .from("demands")
     .update({
@@ -541,16 +646,15 @@ export async function cancelDemandAction(demandId: string): Promise<ActionRespon
     return { error: "L'annulation de la demande a échoué. Veuillez réessayer." };
   }
 
-  revalidatePath("/dashboard/reseller/demands");
-  revalidatePath("/dashboard/reseller");
-  revalidatePath("/dashboard/admin/demands");
-  revalidatePath("/dashboard/company/demands");
+  revalidateResellerDemandPaths();
 
   return {
     success: true,
-    message: "Demande annulée. Elle ne sera plus comptabilisée dans l'analyse de marché.",
+    message: DEMAND_CANCELLED_MESSAGE,
   };
 }
+
+const DEMAND_CANCELLED_MESSAGE = "Demande annulée. Elle ne sera plus comptabilisée dans l'analyse de marché.";
 
 /**
  * Messages levés par le trigger de garde des propositions (migration 30) qui

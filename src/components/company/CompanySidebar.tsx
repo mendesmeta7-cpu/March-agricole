@@ -22,6 +22,7 @@ import { logoutAction } from "@/lib/actions/auth";
 import { createClient } from "@/lib/supabase/client";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import BrandLogo from "@/components/ui/BrandLogo";
+import CompteurIndisponible from "@/components/ui/CompteurIndisponible";
 
 export interface CompanySidebarProps {
   entityName?: string;
@@ -29,8 +30,10 @@ export interface CompanySidebarProps {
   userEmail?: string;
   locationInfo?: string;
   logoUrl?: string | null;
-  unreadNotificationsCount?: number;
-  pendingOrdersCount?: number;
+  /** null : lecture en échec, pastille « Indisponible » (jamais 0) */
+  unreadNotificationsCount?: number | null;
+  /** null : lecture en échec, pastille « Indisponible » (jamais 0) */
+  pendingOrdersCount?: number | null;
   onClose?: () => void;
 }
 
@@ -40,6 +43,8 @@ interface NavDestination {
   href: string;
   icon: typeof LayoutDashboard;
   badge?: number;
+  /** Compteur non lu (panne) : sens complet de la pastille « Indisponible » */
+  indisponible?: string;
 }
 
 export default function CompanySidebar({
@@ -93,14 +98,23 @@ export default function CompanySidebar({
       label: "Commandes reçues",
       href: "/dashboard/company/orders",
       icon: ShoppingBag,
-      badge: pendingOrdersCount > 0 ? pendingOrdersCount : undefined,
+      badge: pendingOrdersCount !== null && pendingOrdersCount > 0 ? pendingOrdersCount : undefined,
+      indisponible:
+        pendingOrdersCount === null ? "Nombre de commandes en attente indisponible" : undefined,
     },
     {
       id: "notifications",
       label: "Notifications",
       href: "/dashboard/company/notifications",
       icon: Bell,
-      badge: unreadNotificationsCount > 0 ? unreadNotificationsCount : undefined,
+      badge:
+        unreadNotificationsCount !== null && unreadNotificationsCount > 0
+          ? unreadNotificationsCount
+          : undefined,
+      indisponible:
+        unreadNotificationsCount === null
+          ? "Nombre de notifications non lues indisponible"
+          : undefined,
     },
     {
       id: "profile",
@@ -227,7 +241,8 @@ export default function CompanySidebar({
                   <span className="truncate">{item.label}</span>
                 </div>
 
-                {/* Badge notifications réelles */}
+                {/* Badge notifications réelles ; « Indisponible » si la lecture a échoué */}
+                {item.indisponible && <CompteurIndisponible libelle={item.indisponible} />}
                 {typeof item.badge === "number" && item.badge > 0 && (
                   <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-forest-700 text-white shadow-2xs">
                     {item.badge > 99 ? "99+" : item.badge}

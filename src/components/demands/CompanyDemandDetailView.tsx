@@ -324,9 +324,10 @@ export default function CompanyDemandDetailView({
                     {demand.province?.name}
                     {demand.city ? ` (${demand.city})` : ""}
                   </span>
-                  <span className="text-xs text-earth-700 font-medium">
-                    {demand.country?.name || "RDC"}
-                  </span>
+                  {/* A5 : pays affiché seulement s'il est renseigné (aucun pays supposé) */}
+                  {demand.country?.name && (
+                    <span className="text-xs text-earth-700 font-medium">{demand.country.name}</span>
+                  )}
                 </div>
               </div>
             </div>
@@ -371,8 +372,9 @@ export default function CompanyDemandDetailView({
                     Localité : {resellerInfo?.city || demand.city || demand.province?.name}
                   </span>
                 </div>
+                {/* A3 : typologie absente ou inconnue → « Revendeur » (aucun « Grossiste » supposé) */}
                 <Badge variant="earth" size="sm">
-                  {resellerTypeLabels[resellerInfo?.reseller_type || "wholesaler"] || "Revendeur"}
+                  {resellerTypeLabels[resellerInfo?.reseller_type ?? ""] ?? "Revendeur"}
                 </Badge>
               </div>
             </div>

@@ -30,6 +30,7 @@ import {
   Clock,
 } from "lucide-react";
 import { formatMoney, formatQuantity, formatQuantityWithUnit } from "@/lib/utils/numberFormat";
+import { DEFAULT_MIN_ORDER_QUANTITY, parseMinOrderQuantity } from "@/lib/utils/campaignMinOrder";
 
 export interface FormDepot {
   id?: string;
@@ -496,6 +497,15 @@ export default function CampaignForm({
       if (typeof unitPrice !== "number" || unitPrice <= 0) {
         return "Le prix unitaire doit être strictement positif.";
       }
+
+      // B5 : quantité minimale de commande, optionnelle (1 par défaut), > 0 et ≤ quantité mise en vente.
+      const minOrderCheck = parseMinOrderQuantity(
+        minOrderQuantity,
+        typeof marketableQuantity === "number" ? marketableQuantity : null
+      );
+      if (!minOrderCheck.ok) {
+        return minOrderCheck.error;
+      }
     }
     if (n === 2) {
       const todayStr = new Date().toISOString().split("T")[0];
@@ -621,7 +631,8 @@ export default function CampaignForm({
         formData.append("marketable_quantity", marketableQuantity.toString());
         formData.append("unit_price", unitPrice.toString());
         formData.append("currency", currency);
-        formData.append("min_order_quantity", (minOrderQuantity || 1).toString());
+        // B5 : valeur saisie transmise telle quelle (vide → 1 côté serveur ; 0 n'est plus remplacé en silence).
+        formData.append("min_order_quantity", minOrderQuantity === "" ? "" : minOrderQuantity.toString());
         formData.append("start_date", startDate);
         if (endDate) formData.append("end_date", endDate);
         if (availabilityPeriod) formData.append("availability_period", availabilityPeriod);
@@ -891,6 +902,34 @@ export default function CampaignForm({
               </div>
               <span className="text-xs text-gray-500 block">
                 Prix par {currentUnit}
+              </span>
+            </div>
+
+            {/* B5 : quantité minimale par commande (optionnelle, 1 par défaut) */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="campaign-min-order-quantity"
+                className="block text-xs font-bold uppercase tracking-wider text-gray-700"
+              >
+                Quantité minimale par commande ({currentUnit})
+              </label>
+              <input
+                id="campaign-min-order-quantity"
+                type="number"
+                step="any"
+                min="0.01"
+                max={typeof marketableQuantity === "number" && marketableQuantity > 0 ? marketableQuantity : undefined}
+                value={minOrderQuantity}
+                onChange={(e) =>
+                  setMinOrderQuantity(e.target.value === "" ? "" : parseFloat(e.target.value))
+                }
+                placeholder={`Par défaut : ${DEFAULT_MIN_ORDER_QUANTITY}`}
+                aria-describedby="campaign-min-order-quantity-hint"
+                className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-gray-900 focus:ring-2 focus:ring-forest-500 outline-none"
+              />
+              <span id="campaign-min-order-quantity-hint" className="text-xs text-gray-500 block">
+                Optionnelle ({DEFAULT_MIN_ORDER_QUANTITY} par défaut) : un revendeur ne peut pas commander moins.
+                Elle ne peut pas dépasser la quantité mise en vente.
               </span>
             </div>
           </div>
@@ -1252,6 +1291,7 @@ export default function CampaignForm({
               <div className="p-3 rounded-xl bg-gray-50 border border-gray-100"><dt className="font-semibold text-gray-600">Titre</dt><dd className="text-gray-900">{title || "—"}</dd></div>
               <div className="p-3 rounded-xl bg-gray-50 border border-gray-100"><dt className="font-semibold text-gray-600">Quantité mise en vente</dt><dd className="text-gray-900">{marketableQuantity === "" ? "—" : formatQuantityWithUnit(marketableQuantity, currentUnit)}</dd></div>
               <div className="p-3 rounded-xl bg-gray-50 border border-gray-100"><dt className="font-semibold text-gray-600">Prix unitaire</dt><dd className="text-gray-900 whitespace-nowrap">{unitPrice === "" ? "—" : `${formatMoney(unitPrice, currency)}/${currentUnit}`}</dd></div>
+              <div className="p-3 rounded-xl bg-gray-50 border border-gray-100"><dt className="font-semibold text-gray-600">Quantité minimale par commande</dt><dd className="text-gray-900">{formatQuantityWithUnit(minOrderQuantity === "" ? DEFAULT_MIN_ORDER_QUANTITY : minOrderQuantity, currentUnit)}</dd></div>
               <div className="p-3 rounded-xl bg-gray-50 border border-gray-100"><dt className="font-semibold text-gray-600">Période de vente</dt><dd className="text-gray-900">{dateFr(startDate)}{endDate ? ` → ${dateFr(endDate)}` : ""}</dd></div>
               <div className="p-3 rounded-xl bg-gray-50 border border-gray-100"><dt className="font-semibold text-gray-600">Destinations</dt><dd className="text-gray-900">{destinations.length ? destinations.map((d) => `${d.city_name} (${d.depots.length} dépôt${d.depots.length > 1 ? "s" : ""})`).join(", ") : "—"}</dd></div>
             </dl>

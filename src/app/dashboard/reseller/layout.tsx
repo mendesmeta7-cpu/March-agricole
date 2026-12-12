@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import ResellerDashboardLayout from "@/components/reseller/ResellerDashboardLayout";
 import { getUnreadNotificationCount } from "@/lib/queries/notifications";
+import { joinLocation } from "@/lib/utils/accountDisplay";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -43,7 +44,7 @@ export default async function ResellerLayout({
 
   const reseller = resellerRes.data;
   const locationInfo = reseller
-    ? `${(reseller as any).provinces?.name || "Province"}, ${(reseller as any).countries?.name || "RDC"}`
+    ? joinLocation((reseller as any).provinces?.name, (reseller as any).countries?.name) ?? undefined
     : undefined;
 
   return (

@@ -28,6 +28,7 @@ export function SectionInPreparation({ title, layout = "tab" }: SectionInPrepara
         </View>
       )}
       <StatusNotice
+        appear={false}
         variant="info"
         title="Écran en préparation"
         description="Cette rubrique sera construite dans une prochaine étape du développement de l'application mobile."

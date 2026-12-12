@@ -5,6 +5,13 @@ import { CatalogProduct } from "@/lib/queries/products";
 import { Province, Country } from "@/lib/queries/geography";
 import { createDemandAction, updateDemandAction } from "@/lib/actions/demands";
 import { Select } from "@/components/ui/Select";
+import { unitOptionsWithCurrent } from "@/lib/utils/units";
+import {
+  COUNTRY_PLACEHOLDER,
+  PROVINCE_PLACEHOLDER,
+  PROFILE_TERRITORY_HINT,
+  savedSelection,
+} from "@/lib/utils/territorySelection";
 import {
   TrendingUp,
   AlertCircle,
@@ -56,6 +63,8 @@ export default function DemandFormModal({
   const [targetPeriodEnd, setTargetPeriodEnd] = useState("");
   const [targetCompanyId, setTargetCompanyId] = useState("");
   const [notes, setNotes] = useState("");
+  // Mission A5 (BR-GEO-04) : vrai quand le territoire est repris du profil enregistré (provenance affichée).
+  const [territoryFromProfile, setTerritoryFromProfile] = useState(false);
 
   useEffect(() => {
     if (!isOpen) {
@@ -74,15 +83,25 @@ export default function DemandFormModal({
       setTargetPeriodEnd(editingDemand.target_period_end || "");
       setTargetCompanyId(editingDemand.target_company_id || "");
       setNotes(editingDemand.notes || "");
+      setTerritoryFromProfile(false);
     } else {
       const defaultProd = catalogProducts[0];
       setProductId(defaultProd?.id || "");
       setQuantity("");
       setUnit(defaultProd?.default_unit || "tonne");
       
-      const codCountry = countries.find((c) => c.code === "COD") || countries[0];
-      setCountryId(defaultCountryId || codCountry?.id || "");
-      setProvinceId(defaultProvinceId || provinces[0]?.id || "");
+      // Mission A5 (BR-GEO-04) : seul le territoire enregistré dans le profil du revendeur peut être
+      // proposé (s'il figure dans les listes) ; sinon état neutre, plus de « COD » ni de première province.
+      const savedCountryId = savedSelection(defaultCountryId, countries.map((c) => c.id));
+      const savedProvinceId = savedCountryId
+        ? savedSelection(
+            defaultProvinceId,
+            provinces.filter((p) => p.country_id === savedCountryId).map((p) => p.id)
+          )
+        : "";
+      setCountryId(savedCountryId);
+      setProvinceId(savedProvinceId);
+      setTerritoryFromProfile(savedCountryId !== "");
       setCity("");
       setTargetPeriodStart("");
       setTargetPeriodEnd("");
@@ -100,14 +119,9 @@ export default function DemandFormModal({
     }));
   }, [catalogProducts]);
 
-  const unitOptions = useMemo(() => [
-    { value: "tonne", label: "Tonne(s)" },
-    { value: "sac 50kg", label: "Sac(s) de 50 kg" },
-    { value: "sac 100kg", label: "Sac(s) de 100 kg" },
-    { value: "kg", label: "Kilogramme(s)" },
-    { value: "cageot", label: "Cageot(s)" },
-    { value: "carton", label: "Carton(s)" },
-  ], []);
+  // Mission corrective B3 : liste d'unités unique, partagée avec le catalogue et les productions ;
+  // l'unité par défaut du produit ou d'une demande existante reste proposée si elle est hors liste.
+  const unitOptions = useMemo(() => unitOptionsWithCurrent(unit), [unit]);
 
   const countryOptions = useMemo(() => {
     return countries.map((c) => ({
@@ -116,12 +130,23 @@ export default function DemandFormModal({
     }));
   }, [countries]);
 
+  // Mission A5 : seules les provinces du pays choisi sont proposées (aucune tant qu'aucun pays n'est choisi).
   const provinceOptions = useMemo(() => {
-    return provinces.map((p) => ({
-      value: p.id,
-      label: p.name,
-    }));
-  }, [provinces]);
+    return provinces
+      .filter((p) => p.country_id === countryId)
+      .map((p) => ({
+        value: p.id,
+        label: p.name,
+      }));
+  }, [provinces, countryId]);
+
+  const handleCountryChange = (newCountryId: string) => {
+    setCountryId(newCountryId);
+    setTerritoryFromProfile(false);
+    if (!provinces.some((p) => p.id === provinceId && p.country_id === newCountryId)) {
+      setProvinceId("");
+    }
+  };
 
   const companyOptions = useMemo(() => {
     return [
@@ -309,8 +334,9 @@ export default function DemandFormModal({
                 <Select aria-labelledby="demand-country-label"
                   name="countryId"
                   value={countryId}
-                  onChange={(e) => setCountryId(e.target.value)}
+                  onChange={(e) => handleCountryChange(e.target.value)}
                   options={countryOptions}
+                  placeholder={COUNTRY_PLACEHOLDER}
                   selectSize="sm"
                   required
                 />
@@ -323,10 +349,15 @@ export default function DemandFormModal({
                 <Select aria-labelledby="demand-province-label"
                   name="provinceId"
                   value={provinceId}
-                  onChange={(e) => setProvinceId(e.target.value)}
+                  onChange={(e) => {
+                    setProvinceId(e.target.value);
+                    setTerritoryFromProfile(false);
+                  }}
                   options={provinceOptions}
                   searchable={provinceOptions.length > 5}
                   searchPlaceholder="Rechercher..."
+                  placeholder={PROVINCE_PLACEHOLDER}
+                  disabled={!countryId}
                   selectSize="sm"
                   required
                 />
@@ -346,6 +377,9 @@ export default function DemandFormModal({
                 />
               </div>
             </div>
+            {territoryFromProfile && (
+              <p className="text-[11px] text-gray-600 leading-relaxed">{PROFILE_TERRITORY_HINT}</p>
+            )}
           </div>
 
           {/* Période souhaitée */}

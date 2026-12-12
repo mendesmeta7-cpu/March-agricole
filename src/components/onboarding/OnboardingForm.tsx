@@ -10,6 +10,7 @@ import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import { Select } from "@/components/ui/Select";
+import { RESELLER_TYPE_PLACEHOLDER } from "@/lib/utils/resellerType";
 import {
   Building2,
   Store,
@@ -47,11 +48,13 @@ export default function OnboardingForm({
   // conservée lorsque le serveur renvoie une erreur.
   const [phone, setPhone] = useState(initialPhone);
   const [companyName, setCompanyName] = useState("");
-  const [companyPhone, setCompanyPhone] = useState(initialPhone);
+  // Numéro PUBLIC de la Société : jamais prérempli avec le numéro privé du compte (décision du 2026-12-03).
+  const [companyPhone, setCompanyPhone] = useState("");
   const [companyAddress, setCompanyAddress] = useState("");
   const [companyDescription, setCompanyDescription] = useState("");
   const [businessName, setBusinessName] = useState(initialFullName);
-  const [resellerType, setResellerType] = useState("wholesaler");
+  // Mission A5 (BR-RES-04) : aucun type présélectionné, le revendeur le choisit explicitement.
+  const [resellerType, setResellerType] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
 
   return (
@@ -276,10 +279,14 @@ export default function OnboardingForm({
           {/* Champs communs aux deux rôles (auth-5.14) */}
           <div className="space-y-5">
             <FormField
-              label="Numéro de téléphone professionnel"
+              label={selectedRole === "company" ? "Votre numéro de téléphone personnel" : "Numéro de téléphone professionnel"}
               htmlFor="onboarding-phone"
               optional
-              description="Votre numéro de contact pour vos échanges commerciaux sur Radiza."
+              description={
+                selectedRole === "company"
+                  ? "Numéro privé de votre compte. Il n'est pas affiché sur la fiche de votre société."
+                  : "Votre numéro de contact pour vos échanges commerciaux sur Radiza."
+              }
             >
               <Input
                 id="onboarding-phone"
@@ -317,10 +324,10 @@ export default function OnboardingForm({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField
-                  label="Téléphone professionnel"
+                  label="Téléphone public de la société"
                   htmlFor="onboarding-company-phone"
                   optional
-                  description="Numéro de contact pour vos échanges commerciaux."
+                  description="Numéro de contact de la société pour vos partenaires. Distinct de votre numéro personnel."
                 >
                   <Input
                     id="onboarding-company-phone"
@@ -402,6 +409,7 @@ export default function OnboardingForm({
                   value={resellerType}
                   onValueChange={setResellerType}
                   required
+                  placeholder={RESELLER_TYPE_PLACEHOLDER}
                   options={[
                     {
                       value: "wholesaler",

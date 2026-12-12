@@ -14,8 +14,10 @@ export interface CompanyDashboardLayoutProps {
   userEmail?: string;
   locationInfo?: string;
   logoUrl?: string | null;
-  unreadNotificationsCount?: number;
-  pendingOrdersCount?: number;
+  /** null : lecture en échec, pastilles « Indisponible » (jamais 0) */
+  unreadNotificationsCount?: number | null;
+  /** null : lecture en échec, pastilles « Indisponible » (jamais 0) */
+  pendingOrdersCount?: number | null;
 }
 
 export default function CompanyDashboardLayout({

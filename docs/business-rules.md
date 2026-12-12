@@ -1,6 +1,6 @@
 # RÈGLES MÉTIER OFFICIELLES V1 (docs/business-rules.md)
 *Memory Bank — Plateforme Agricole V1 Expérimentale*
-*Dernière mise à jour : 2026-11-06 — Décisions de réouverture et de clôture intégrées (ADR-047, migrations 32 et 33 non appliquées) ; décisions C1, C2, C3, D1–D7 et stock revendeur (ADR-046) ; corrections de la revue ciblée (C-2 à C-6, R-1)*
+*Dernière mise à jour : 2026-11-24 — BR-CMP-08 : tâche de clôture active depuis le 2026-11-07, migrations 32 et 33 appliquées (constat, ADR-076). Mise à jour précédente : 2026-11-06 — Décisions de réouverture et de clôture intégrées (ADR-047, migrations 32 et 33 non appliquées) ; décisions C1, C2, C3, D1–D7 et stock revendeur (ADR-046) ; corrections de la revue ciblée (C-2 à C-6, R-1)*
 
 ---
 
@@ -42,6 +42,7 @@
   - **Ville** (obligatoire si disponible pour la province, sinon champ textuel).
 * **BR-RES-02** : La localisation du revendeur constitue la clé pivot permettant au système d'évaluer son éligibilité aux commandes sur les campagnes commerciales.
 * **BR-RES-03** : Le profil revendeur comporte également sa dénomination commerciale ou nom complet, ses coordonnées téléphoniques et son adresse de livraison habituelle.
+* **BR-RES-04 (Mission A5, ADR-083 — 2026-11-29)** : Le type d'activité de distribution est **choisi explicitement** par le revendeur à l'inscription parmi les quatre valeurs autorisées : `wholesaler` (Grossiste), `semi_wholesaler` (Demi-grossiste), `retailer` (Détaillant), `processor` (Transformateur agroalimentaire). Aucun type n'est présélectionné ; un type absent ou hors de ces valeurs est **refusé** avec le message « Veuillez sélectionner votre type d'activité de distribution (Grossiste, Demi-grossiste, Détaillant ou Transformateur agroalimentaire). », jamais remplacé par `wholesaler`. Les profils existants gardent leur type enregistré : aucun type n'est réattribué. *Appliqué par l'application Web et Radiza Mobile ; la fonction `complete_user_onboarding` et la valeur par défaut de la colonne `resellers.reseller_type` conservent encore un repli `wholesaler` côté base (intervention Supabase proposée, non exécutée : ADR-083, section « Mission A5 »).*
 
 ---
 
@@ -51,6 +52,7 @@
   $$\text{Pays} \longrightarrow \text{Province / Région} \longrightarrow \text{Ville}$$
 * **BR-GEO-02** : En V1, le référentiel géographique initial cible la République Démocratique du Congo (RDC) avec ses 26 provinces officielles (Kinshasa, Kongo-Central, Kwilu, Kasaï, Haut-Katanga, etc.) tout en restant extensible à d'autres pays d'Afrique centrale.
 * **BR-GEO-03** : Tout filtrage géographique V1 s'appuie sur les identifiants relationnels standardisés (`country_id`, `province_id`) afin d'éviter les fautes de saisie textuelle.
+* **BR-GEO-04 (Mission A5, ADR-083 — 2026-11-29)** : Aucun pays ni aucune province n'est attribué automatiquement dans un formulaire. Les champs partent d'un état neutre (« Sélectionner un pays », « Sélectionner une province ») et un choix explicite est exigé lorsque le champ est obligatoire : plus de présélection de la RDC (`COD`), du premier pays ni de la première province d'une liste. Seule une valeur **déjà enregistrée** (territoire du profil, province de la demande d'origine) peut être proposée, si elle figure dans la liste affichée, et sa provenance est alors indiquée sous le champ ; l'utilisateur peut la modifier. Les provinces proposées sont celles du pays choisi. Le référentiel V1 centré sur la RDC (BR-GEO-02) reste inchangé : il ne vaut pas choix par défaut.
 
 ---
 
@@ -60,7 +62,7 @@
 * **BR-PROD-02 (Produits Personnalisés d'Entreprise)** : Lorsqu'une culture spécifique n'existe pas dans le catalogue officiel, une entreprise peut créer un produit personnalisé (`is_global = FALSE`, `created_by_company_id = company_id`). Ce produit est **strictement privé** à l'entreprise créatrice et n'apparaît jamais dans le catalogue global des autres exploitations.
 * **BR-PROD-03 (Configuration d'Exploitation `company_products`)** : Une entreprise associe un produit (global ou privé) à son exploitation. Cette liaison porte ses spécificités locales :
   - Dénomination personnalisée / variété (`custom_name`) ;
-  - Unité de mesure spécifique de l'exploitation (`unit`) ;
+  - Unité de mesure spécifique de l'exploitation (`unit`), choisie dans la liste unique partagée avec les productions et les demandes (ADR-083, 2026-11-29) : `tonne`, `sac_100kg`, `sac_50kg`, `sac_25kg`, `kg`, `carton`, `panier`, `cageot` ; une valeur déjà enregistrée hors liste reste affichée et proposée telle quelle, jamais convertie (BR-FIN-04) ;
   - Notes et pratiques agronomiques (`notes`) ;
   - **Photo personnalisée de l'exploitation** (`image_url`).
 * **BR-PROD-04 (Indépendance Stricte des Visuels)** : La photo configurée par une entreprise est enregistrée dans `company_products.image_url`. Elle n'écrase **JAMAIS** la photo officielle du catalogue (`products.image_url`) et n'affecte en aucun cas les autres exploitations. Le trigger `trg_protect_global_product_images` et les politiques RLS interdisent toute modification des images officielles par les entreprises.
@@ -110,6 +112,7 @@
   - La période ou date limite d'approvisionnement souhaitée ;
   - Des notes complémentaires (spécifications techniques, tolérances).
 * **BR-DEM-03** : **Une demande n'est pas une commande**. Elle ne réserve aucun stock, n'engage aucun paiement et ne contraint juridiquement aucune partie.
+* **BR-DEM-05 (Mission A5, ADR-083 — 2026-11-29)** : Pour une demande faite sur une production, le pays enregistré sur la demande est **le pays réellement enregistré pour la société productrice** (`companies.country_id`), lu par le serveur. Si ce pays n'est pas disponible, la demande est **refusée** avec un message invitant la société à compléter son profil (pays et province) ; aucun pays n'est inventé, déduit ou fixé dans le code. La province de livraison est celle choisie par le revendeur dans le formulaire (BR-GEO-04) : elle n'est plus reprise en silence du profil quand le formulaire n'en transmet aucune. Radiza Mobile n'envoie aucun pays pour ces demandes : la même règle serveur s'applique.
 
 ### 6.2 Cycle de Vie de la Demande
 * **BR-DEM-04** : Les statuts possibles d'une demande sont :
@@ -279,7 +282,7 @@
 | Sujet | Point en suspens | Statut |
 | :--- | :--- | :--- |
 | **Politique d'annulation par le revendeur** | Le revendeur peut annuler unilatéralement une commande `pending` ; non à partir de `confirmed`. | ✅ **Tranché — Décision A5 (2026-11-02), BR-ORD-05-ter** |
-| **Seuil minimum de commande** | Faut-il autoriser une quantité minimale de commande (`minimum_order_quantity`) par campagne dès la V1 ? *(Recommandé : optionnel en V1, valeur par défaut = 1 unité).* | *À préciser / validation nécessaire* |
+| **Seuil minimum de commande** | Quantité minimale de commande par campagne (`campaigns.min_order_quantity`) : optionnelle en V1, 1 par défaut, strictement positive et au plus égale à la quantité mise en vente ; saisie à l'étape 1 de l'assistant de campagne (Web et mobile), contrôlée par le formulaire et par les actions de création et de modification ; le RPC de réservation refuse une commande inférieure. | ✅ **Tranché — ADR-083 (2026-11-29)** |
 | **Date d'expiration automatique des demandes** | Quelle est la durée de validité par défaut d'une demande de revendeur si aucune date limite n'est précisée ? *(Recommandé : 30 jours par défaut).* | *À préciser / validation nécessaire* |
 
 ---
@@ -354,7 +357,7 @@
 ## 16. CAMPAGNES EXPIRÉES, PROTECTION DES PRODUCTIONS ET STOCK REVENDEUR (ADR-046 — 2026-11-03)
 
 * **BR-CMP-07 (Ouverture effective — C2)** : une campagne est **effectivement ouverte** si son statut est `draft`, `active` ou `paused`, que sa date générale de fin n'est pas dépassée (vide = sans limite) et qu'au moins une destination est ouverte (date limite vide = sans limite) ou qu'elle n'a aucune destination. Une campagne qui n'est plus effectivement ouverte **n'engage plus de volume** (BR-CMP-03-bis) : seules ses réservations et livraisons restent comptées. Aucune commande n'est acceptée sur une campagne qui n'est pas effectivement ouverte, y compris pour un revendeur desservi par une zone de livraison sans destination propre. *Base : `is_campaign_effectively_open` ; interface : `campaignReopenRules.ts`.*
-* **BR-CMP-08 (Clôture automatique — C1, ADR-047)** : les campagnes `active` **et** `paused` qui ne sont plus effectivement ouvertes passent au statut `completed`. **La date générale de fin prévaut sur les destinations** (BR-CMP-06) : une fois dépassée, la campagne est close même si des destinations restent ouvertes. Si la date générale est valide ou vide, une destination ouverte empêche la clôture. La clôture ne modifie que le statut de la campagne : elle ne supprime, n'annule et ne libère aucune commande ni réservation, et ne modifie aucune production ; les commandes restent traitables et consultables. Le statut d'origine est conservé (`status_before_completion`). Chaque clôture est journalisée (`audit_logs`, action `CAMPAIGN_AUTO_CLOSED`, acteur vide, identité système dans les détails). *Fonction `check_and_close_expired_campaigns`, réservée à une opération technique identifiée ; tâche quotidienne de 00 h 05 UTC, créée inactive par la migration 33 et activée sur autorisation.*
+* **BR-CMP-08 (Clôture automatique — C1, ADR-047)** : les campagnes `active` **et** `paused` qui ne sont plus effectivement ouvertes passent au statut `completed`. **La date générale de fin prévaut sur les destinations** (BR-CMP-06) : une fois dépassée, la campagne est close même si des destinations restent ouvertes. Si la date générale est valide ou vide, une destination ouverte empêche la clôture. La clôture ne modifie que le statut de la campagne : elle ne supprime, n'annule et ne libère aucune commande ni réservation, et ne modifie aucune production ; les commandes restent traitables et consultables. Le statut d'origine est conservé (`status_before_completion`). Chaque clôture est journalisée (`audit_logs`, action `CAMPAIGN_AUTO_CLOSED`, acteur vide, identité système dans les détails). *Fonction `check_and_close_expired_campaigns`, réservée à une opération technique identifiée ; tâche quotidienne de 00 h 05 UTC, créée inactive par la migration 33 et activée sur autorisation ; active depuis le 2026-11-07, activation autorisée par le propriétaire du projet, fonctionnement vérifié le 2026-11-24 (ADR-076).*
 * **BR-CMP-14 (Statut d'origine — ADR-047)** : une campagne terminée ne revient qu'à son statut d'origine (`draft`, `active` ou `paused` ; `active` si non renseigné). Une campagne `paused` reste donc `paused` après réouverture : seule sa reprise explicite par la société la rend `active`. Le statut d'origine est écrit uniquement par la base ; toute valeur transmise est ignorée. *Base : `trg_guard_campaign_business_rules`.*
 * **BR-CMP-15 (Qui peut rouvrir — ADR-047)** : seul un membre de la société propriétaire peut rouvrir une campagne. **Un administrateur ne le peut pas, quel que soit le canal.** Une opération sans utilisateur n'est admise que pour une session directe à la base avec un motif explicite ; une requête API, y compris avec la clé `service_role`, n'en est jamais une. Chaque réouverture est journalisée une fois (`audit_logs`, action `CAMPAIGN_REOPENED`), quel que soit le canal. Une campagne `cancelled` n'est jamais rouverte. *Base : `authorize_campaign_reopening`, `technical_operation_identity`.*
 * **BR-CMP-09 (Réouverture — A12, A12-bis, C3, D5, D6)** :
