@@ -36,7 +36,7 @@ import { fail, ok, type MarketDemandService, type Result } from "../contracts";
 import { isMalformedId } from "./campaigns";
 import type { DbClient, DbError } from "./client";
 import { requireCompanyId } from "./companyShared";
-import { failFrom, fromThrown, toServiceError } from "./errors";
+import { UNMASKED_CODES, failFrom, fromThrown, toServiceError } from "./errors";
 import { num, one, text, type Row } from "./resellerShared";
 
 export const MARKET_DEMANDS_LOAD_FAILED_MESSAGE = "Lecture des demandes générales impossible.";
@@ -66,7 +66,7 @@ export function proposalErrorMessage(message: string | undefined | null, fallbac
 /** Refus d'une écriture : réseau et session gardés, message de la garde montré, technique masqué. */
 function writeFailure<T>(error: DbError, fallback: string): Result<T> {
   const mapped = toServiceError(error, fallback);
-  if (mapped.code === "NETWORK" || mapped.code === "UNAUTHENTICATED") return fail(mapped.code, mapped.message);
+  if (UNMASKED_CODES.has(mapped.code)) return fail(mapped.code, mapped.message);
   return fail("VALIDATION", proposalErrorMessage(error.message, fallback));
 }
 

@@ -2,7 +2,7 @@
 *Memory Bank — Plateforme Agricole V1 Expérimentale*
 *Établie le 2026-11-29 (ADR-084) ; **révisée et consolidée le 2026-11-30** par une mission exclusivement documentaire (aucune opération sur le code, Git, Supabase ni les déploiements). Plan de travail : rien n'y est réalisé, rien n'y est décidé à la place du propriétaire du projet. Chaque phase, chaque opération sur la base et chaque déploiement demandent son accord explicite (AGENTS.md, Règle 4).*
 
-Document compagnon : `docs/supabase-integration-audit.md`, constat daté du 2026-11-29, **non modifié**. Pour les constats (S-01 à S-15, niveaux de preuve, état des migrations), l'audit fait foi et la feuille de route s'y adapte. Les écarts relevés entre l'audit, la version initiale de ce document, la Memory Bank et le code sont listés au §20.
+Document compagnon : `docs/supabase-integration-audit.md`, constat daté du 2026-11-29, **non modifié** dans son corps ; un état des constats au 2026-12-14 y est ajouté en tête (lot E, ADR-101). Pour les constats (S-01 à S-15, niveaux de preuve, état des migrations), l'audit fait foi et la feuille de route s'y adapte. Les écarts relevés entre l'audit, la version initiale de ce document, la Memory Bank et le code sont listés au §20.
 
 ---
 
@@ -752,7 +752,12 @@ mobile/src/
 ### 10.5 Aperçu de démonstration (ADR-077, ADR-081, ADR-082)
 * Conservé : réservé à `__DEV__`, données marquées « démonstration » ou `DEMO-`, toutes écritures refusées, sans session ni réseau.
 * Séparation stricte : l'implémentation `supabase` n'importe jamais `src/preview/` ; l'aperçu n'appelle jamais Supabase (tests).
-* Proposition (D-21) : aperçu inaccessible lorsqu'une session réelle est ouverte, pour qu'aucun écran ne mélange démonstration et données réelles.
+* **D-21, validée le 2026-12-12 (ADR-094)** : aucun écran ne mélange démonstration et données réelles.
+  * L'aperçu se ferme automatiquement dès qu'une session réelle existe, et ne peut plus s'ouvrir tant qu'elle existe.
+  * Il reste accessible sans session.
+  * Le bouton retour d'Android ne ramène pas un utilisateur connecté à l'aperçu.
+
+  Mis en œuvre au lot G2 (`preview/store.ts`, `SessionProvider.tsx`, `SpaceGuard.tsx`, `app/(auth)/welcome.tsx`), avec les tests `apercu-session-reelle.test.mjs` ; guide mobile § 7.17. Le comportement réel sur le téléphone sera vérifié pendant la séance d'essai de G2 (essai C) : G2 est autorisée et préparée, mais pas encore validée (état 2 sur 3).
 * Absence de l'aperçu dans un build hors développement : vérifiée au lot 8.4.
 
 ### 10.6 Dépendances à faire accepter (D-M6)
@@ -1045,7 +1050,7 @@ G3 ; 036 ; MP-6 ; S-06 ; revue `SECURITY DEFINER` close ; réglages Auth de prod
 | D-18 | Dépendances natives groupées : photos, caméra, QR, calendrier, presse-papiers, luminosité | Décision unique avant le build | Lot 7.3 |
 | D-19 | Agrégats du tableau de bord Société | Lectures directes comme le Web ; RPC si lenteur constatée | Lot 6.1 |
 | D-20 | Validation formelle de M4, M6.2, M6.3 et de la mission A5 | — | Lots 6.x |
-| D-21 | Aperçu de démonstration inaccessible avec une session réelle | Oui | Lot 4.2 |
+| D-21 | Aperçu de démonstration inaccessible avec une session réelle. **Rendue le 2026-12-12 (ADR-094)** : validée telle que mise en œuvre au lot G2. L'aperçu se ferme dès qu'une session réelle existe, reste accessible sans session, et le retour d'Android n'y ramène pas (§10.5) | Oui (retenue) | Lot 4.2 : préparé ; G2 à l'état 2 sur 3, en attente de la séance d'essai et de l'analyse des journaux |
 | D-22 | Journal, inventaire et sort des données d'essai avant publication | Journal tenu dès la phase 4 | G5 |
 | D-23 | Suppression de compte : parcours, conservation de l'historique, traitement sans `service_role` côté mobile | — | G5 |
 | D-24 | Identifiant Android, nom public, plateformes (Android seul ou aussi iOS), fiche du store, politique de confidentialité | — | G5 |
@@ -1314,3 +1319,4 @@ Les n° 20 à 25 proviennent de la mission complémentaire du 2026-11-30.
 * **2026-11-30 (mission complémentaire)** — Quatre corrections, sans autre réécriture : D-12 et MP-1 (nouveau §8.9 : constats, options Z1 à Z4, règle de la garde, tests de changement de jour pour les deux fuseaux de la RDC) ; périmètre, protection, conservation et destruction de la restauration R1 (§5.4, §5.7, §5.8, D-02) ; scénarios W2 et MP-1 (nouveau §9.5 ; §0.2, §4.2, §8.1, §9.2 à §9.4, §19.1, §19.5, §19.9, §19.11) ; limite de l'environnement unique (§4.1, §12.3, §12.4, §16.1, §16.4, D-06). Constats 20 à 25 ajoutés au §20. Aucune décision prise ; aucune opération sur le code, Git, Supabase ni les déploiements ; audit ADR-084 non modifié.
 * **2026-12-03** — Suivi d'avancement, sans autre réécriture : état de la phase 0 ajouté au §19.2 (lot 0.1b fait ; lot 0.1c validé par le propriétaire ; critères 2 et 3 de R1 en attente du lot 0.2b et de B3 ; destruction de la copie reportée par sa décision) ; note de suivi en tête du §19.13. Aucune opération sur Supabase.
 * **2026-12-03 (suite)** — Suivi d'avancement, sans autre réécriture : état de la phase 0 au §19.2 (lot 0.2b fait, relevé en lecture seule ; B3 fait et validé ; critères 2 et 3 de R1 validés, soit quatre critères sur cinq ; destruction de la copie toujours reportée ; 0.2c en préparation) ; seconde note de suivi en tête du §19.13. Aucune écriture sur Supabase.
+* **2026-12-12** — D-21 rendue (ADR-094) : §10.5 et ligne D-21 du §17 mis à jour sur autorisation du propriétaire, sans autre réécriture. G2 est autorisée et préparée côté code, à l'état 2 sur 3 : sa validation attend la séance d'essai du propriétaire et l'analyse des journaux Supabase. Aucune opération sur Supabase.

@@ -1,6 +1,6 @@
 # RÈGLES DE SÉCURITÉ ET POLITIQUES RLS IMPLÉMENTÉES (docs/security-rules.md)
 *Memory Bank — Plateforme Agricole V1 Expérimentale*
-*Dernière mise à jour : 2026-12-10 — § 9 et § 10 : corrections de la séance 2 appliquées en production (ADR-090) ; mise à jour antérieure de l'en-tête : 2026-09-09 — Phase 2 Validée et Déployée*
+*Dernière mise à jour : 2026-12-14 — lot E (ADR-101) : § 3, § 7 et § 10 mis à l'état de la production après la phase 3 (038, MP-6, MP-2, MP-5, MP-3a, MP-4, MP-3b ; ADR-096 à ADR-100), § 11 ajouté (fonctions appelables et signatures) ; mises à jour antérieures : 2026-12-10 (§ 9 et § 10, séance 2, ADR-090) ; 2026-09-09 (Phase 2 Validée et Déployée)*
 
 ---
 
@@ -59,9 +59,9 @@ $$ LANGUAGE sql STABLE SECURITY DEFINER;
 | **`products`** | `is_global = TRUE AND is_active = TRUE` (Public) OU Membres de l'entreprise créatrice (`is_company_member(created_by_company_id)`) OU Admin | Entreprise membre (produits privés `is_global = FALSE`) OU Admin (produits globaux) | Admin (produits globaux) OU Entreprise créatrice (produits privés `is_global = FALSE`) | Admin uniquement |
 | **`company_products`** | `is_active = TRUE` (Public) OU Membres de l'exploitation liée | Membres de l'entreprise (`is_company_member(company_id)`) | Membres de l'entreprise (dénomination, photo, unité, notes) | Membres de l'entreprise |
 | **`productions`** | Fiches publiques actives (`is_public = TRUE` et statut actif) OU Membres de l'entreprise | Membres de l'entreprise | Membres de l'entreprise | Membres de l'entreprise |
-| **`demands`** | Revendeur auteur (`reseller_id = auth.uid()`) OU Toutes les demandes `active` (vue macro pour entreprises) OU Admin | Revendeur authentifié (`current_user_role() = 'reseller'`) | Revendeur auteur (`reseller_id = auth.uid()`) | Aucune politique : aucun client ne supprime une demande (annulation par statut) — correction D-28, ADR-087 |
-| **`campaigns`** | Offres ouvertes (`status = 'active'`) OU Membres de l'entreprise émettrice OU Admin | Membres de l'entreprise émettrice | Membres de l'entreprise émettrice | Membres de l'entreprise émettrice |
-| **`campaign_delivery_zones`** | `TRUE` (Public pour évaluation d'éligibilité) | Membres de l'entreprise émettrice | Membres de l'entreprise émettrice | Membres de l'entreprise émettrice |
+| **`demands`** | Revendeur auteur (`reseller_id = auth.uid()`) OU Toutes les demandes `active` (vue macro pour entreprises) OU Admin | **Aucune écriture directe depuis MP-3b** (2026-12-14, ADR-100 : INSERT retiré à `anon` et `authenticated`) ; création par `create_general_demand` et `create_production_demand` (MP-3a, `SECURITY DEFINER`, ADR-099). La politique `demands_insert` reste en place, sans droit de table | **Aucune écriture directe depuis MP-3b** (UPDATE retiré) ; modification et annulation par `update_demand` et `cancel_demand` (MP-3a) ; passage à `converted` par `create_order_from_demand_response`. L'administration perd la modification directe par l'API (aucun écran ne l'employait) | Aucune politique : aucun client ne supprime une demande (annulation par statut) — correction D-28, ADR-087 |
+| **`campaigns`** | Offres ouvertes (`status = 'active'`) OU Membres de l'entreprise émettrice OU Admin | Membres de l'entreprise émettrice ; création complète en une transaction par `create_campaign_with_destinations` (MP-4, `SECURITY INVOKER` : mêmes politiques et déclencheurs, ADR-099) ; l'insertion directe reste ouverte (D-26 non tranchée) | Membres de l'entreprise émettrice ; quantité minimale au plus égale à la quantité mise en vente, contrôlée en base (MP-5, garde et contrainte `chk_campaign_min_order_le_marketable`, ADR-098) | Membres de l'entreprise émettrice |
+| **`campaign_delivery_zones`** | Depuis MP-6 (2026-12-13, ADR-097) : campagne active OU Membres de l'entreprise OU Admin OU Revendeur ayant commandé (règle de `campaign_destinations_select`) ; auparavant `TRUE` (S-12) | Membres de l'entreprise émettrice | Membres de l'entreprise émettrice | Membres de l'entreprise émettrice |
 | **`orders`** | Revendeur acheteur (`reseller_id = auth.uid()`) OU Entreprise vendeuse (`is_company_member(company_id)`) OU Admin | Revendeur acheteur (`reseller_id = auth.uid()`) ou RPC sécurisée | Membres de l'entreprise (statuts) OU Revendeur (annulation pending) | Bloqué (Conservation d'audit) |
 | **`order_items`** | Revendeur acheteur de la commande liée OU Membres de l'entreprise liée OU Admin | Lié à la commande de l'acheteur ou RPC | Bloqué | Bloqué |
 | **`stock_reservations`** | Membres de l'entreprise liée à la campagne OU Revendeur acheteur lié OU Admin | Géré exclusivement par la fonction RPC `create_order_with_reservation` | Géré par la fonction RPC `cancel_order_and_release_reservation` et `confirm_order_delivery` | Bloqué |
@@ -132,7 +132,11 @@ Deux buckets ont été créés et configurés dans `storage.buckets` avec politi
 | `notifications` | ❌ création ; ✅ `read_at` seulement | `notify_*`, fonctions métier |
 | `demand_responses` | ✅ entreprise propriétaire (`proposed`/`refused`), ❌ revendeur | trigger `guard_demand_response_write` |
 | `companies` | ✅ champs de profil seulement ; ❌ création | `complete_user_onboarding`, `admin_set_company_verification` |
+| `demands` (depuis MP-3b, 2026-12-14) | ❌ aucune (INSERT et UPDATE retirés à `anon` et `authenticated`) | `create_general_demand`, `create_production_demand`, `update_demand`, `cancel_demand` (MP-3a, notification de la société incluse) ; `create_order_from_demand_response` |
+| `campaigns`, zones, destinations, dépôts | ✅ membres de la société (D-26 non tranchée) | création en une transaction par `create_campaign_with_destinations` (MP-4) ; modification par `update_campaign_with_destinations` (032) ; réouverture par `reopen_campaign` ; reports par `update_destination_arrival_date` et `update_destination_order_deadline` |
 | Toutes tables | ❌ aucune écriture ni TRUNCATE pour `anon` | — |
+
+Après MP-2 (2026-12-14, ADR-098), `complete_user_onboarding` refuse un revendeur sans type valide (plus de repli `'wholesaler'`) et ne recopie plus l'adresse de connexion ni le numéro privé du compte dans les coordonnées publiques de la société ; les copies existantes ont été retirées par la correction V2 (5 adresses, 5 numéros, 6 sociétés ; 0 copie restante ; ADR-098). Le `DEFAULT 'wholesaler'` de la colonne `resellers.reseller_type` reste en place (hors MP-2, facultatif).
 
 ## 8. RÉOUVERTURE, CLÔTURE ET OPÉRATIONS TECHNIQUES (ADR-047 — MIGRATIONS 32 ET 33 APPLIQUÉES EN PRODUCTION, CONSTAT DU 2026-11-24, ADR-076)
 
@@ -156,12 +160,38 @@ Deux buckets ont été créés et configurés dans `storage.buckets` avec politi
 
 ---
 
-## 10. AUDIT D'INTÉGRATION SUPABASE (ADR-084 — CONSTATS DU 2026-11-29, NON CORRIGÉS)
+## 10. AUDIT D'INTÉGRATION SUPABASE (ADR-084 — CONSTATS DU 2026-11-29 ; ÉTAT AU 2026-12-14, ADR-101)
 
-Détail, preuves et corrections proposées : `docs/supabase-integration-audit.md` §2. Aucune correction de cette section n'est appliquée (S-04 à S-13 et S-15 ouverts au 2026-12-10) ; les sections 3 et 7 décrivent toujours l'état en vigueur. Les corrections de la section 9 (S-01 pour l'accès, S-02, S-03, S-14) sont appliquées depuis la séance 2 (ADR-090).
+Détail, preuves et corrections : `docs/supabase-integration-audit.md` (état des constats en tête du document, puis le constat d'origine du 2026-11-29, inchangé). Les sections 3 et 7 décrivent l'état en vigueur après la phase 3.
 
-* **Gravité élevée — écritures directes sur `demands` (S-04)** : `demands_insert` et `demands_update` ne contrôlent que la propriété et le rôle ; aucun déclencheur de garde. Un revendeur connecté peut modifier par l'API le statut, le type, la production, la société ciblée, le pays et la province de ses demandes (BR-DEM-05 contournable). Correction proposée : RPC des demandes, puis retrait de INSERT et UPDATE à `authenticated` (MP-3).
-* **Règles portées seulement par le Web** : repli `'wholesaler'` de `complete_user_onboarding` (S-05, MP-2) ; borne haute de la quantité minimale (S-08, MP-5) ; création de campagne non transactionnelle (S-07, MP-4). Un nouveau client (mobile) ne doit pas écrire ces données sans que la règle soit portée par la base.
-* **Durcissements faibles** : fonctions d'aide `reseller_has_order_*` interrogeables avec un identifiant arbitraire (S-09, droits réels à vérifier) ; `get_campaign_stock_summary` sans contrôle d'appartenance (S-10) ; envois Storage `public-assets` non rattachés à la société (S-11) ; `campaign_delivery_zones` lisibles par `anon` (S-12).
+* **Fermés en production** :
+  * **S-01** pour l'accès (035, 2026-12-10) ; la colonne héritée sera supprimée par la 036 ;
+  * **S-02** (034) et **S-03** (037), 2026-12-09 ; **S-14** (C1-A, C1-B, 2026-12-09 ; historique 44 lignes pour 44 fichiers au 2026-12-14) ;
+  * **S-09** et **S-10** (038, 2026-12-13, ADR-096) : les aides `reseller_has_order_*` ne répondent que pour l'appelant, qu'elles restent exécutables par `anon` ou non ; `get_campaign_stock_summary` est réservée aux membres de la société et à l'administration ;
+  * **S-12** (MP-6, 2026-12-13, ADR-097) ;
+  * **S-05** (MP-2, 2026-12-14, ADR-098) et **S-08** (MP-5, même jour) ;
+  * **S-04** (MP-3a, ADR-099, puis MP-3b, ADR-100, 2026-12-14) : une demande ne s'écrit plus que par les fonctions ; droits de table relevés : `anon` SELECT et MAINTAIN, `authenticated` SELECT, DELETE et MAINTAIN (aucune politique DELETE : aucune ligne supprimable).
+* **Fermé en partie** : **S-07** (MP-4, 2026-12-14) : la création transactionnelle existe et le Web l'emploie ; l'insertion directe dans `campaigns` reste permise aux membres de la société (D-26 non tranchée) ; le Web garde son chemin direct seulement si la fonction manque.
+* **Fermé pour le processus, avec risque résiduel accepté** : **S-13** : sauvegardes complètes scellées sur R: (dernière : `2026-12-14_022501Z`), restauration prouvée (R1, B3) ; aucun support indépendant (E-01, ADR-088).
+* **Ouverts** :
+  * **S-06** (middleware non compilé ; option A décidée, lot dédié avant G5, ADR-092) ;
+  * **S-11** (envois Storage `public-assets` non rattachés à la société ; MP-7, attend D-14) ;
+  * **S-15** (réglages Auth « À relever », SMTP de production, protection contre les mots de passe divulgués désactivée) ;
+  * revue `SECURITY DEFINER` à clore (G5), dont les 7 fonctions exécutables par `anon` (§ 11) ;
+  * vue `v_market_demands_aggregated`, seule erreur du Security Advisor (décision § 5.3 n° 4 et n° 10 du pilotage) ;
+  * droits d'écriture de l'administrateur sur les campagnes (§ 8, risque non corrigé).
+* **Security Advisor** (2026-12-14, après MP-3b) : 1 erreur, 41 avertissements, 1 information. Les 4 avertissements ajoutés par MP-3a sont voulus (fonctions `SECURITY DEFINER` exécutables par `authenticated` seulement).
 * **Session Web** : middleware non compilé (S-06) ; protection assurée par les layouts et par RLS.
-* **Règle pour le mobile** : clé publique seulement ; aucune route serveur appelée par le mobile n'utilise `service_role` ; toute route `/api/mobile/v1` crée son client Supabase avec le jeton de l'utilisateur, pour que RLS s'applique.
+* **Règle pour le mobile** : clé publique seulement ; aucune route serveur appelée par le mobile n'utilise `service_role` ; toute route `/api/mobile/v1` crée son client Supabase avec le jeton de l'utilisateur, pour que RLS s'applique. Les écritures du mobile restent refusées sur le téléphone par le verrou `mobile/src/services/supabase/writeGate.ts` (G2 : consultation seulement) ; ce verrou s'ajoute aux droits de la base sans les remplacer, et un risque n'est jamais considéré comme résolu parce que le mobile est verrouillé.
+
+---
+
+## 11. FONCTIONS APPELABLES ET SIGNATURES (LOT E, 2026-12-14, ADR-101)
+
+* **Référence** : `tests/fixtures/rpc-signatures-production.json`, relevé en lecture seule de `pg_proc` en production le 2026-12-14 après MP-3b : 41 fonctions appelables du schéma `public`, une seule version par nom (aucune surcharge). Pour chacune : paramètres dans l'ordre, nombre de paramètres avec défaut, mode (`SECURITY DEFINER` ou `INVOKER`), droit EXECUTE de `anon` et de `authenticated`, volatilité.
+* **Contrôle permanent** : `tests/unit/rpcSignatures.test.ts` lit le code du Web et du mobile (50 appels nommés, 25 fonctions distinctes au 2026-12-14) et vérifie que chaque fonction appelée existe, est exécutable par `authenticated`, ne reçoit aucun paramètre inconnu et reçoit tous ses paramètres sans défaut ; que les migrations du dépôt définissent les 41 fonctions avec les mêmes paramètres ; que les lectures ouvertes par le verrou mobile (`READ_ONLY_RPCS`) n'écrivent rien. Seules deux enveloppes génériques du mobile (`db.rpc(fn, args)` de `demands.ts` et de `writeGate.ts`) n'ont pas de nom écrit ; leurs appelants sont vérifiés.
+* **Exécutables par `anon`** (7, aides des politiques RLS, jamais appelées par les clients) : `can_company_view_demand`, `current_user_role`, `is_company_admin_or_owner`, `is_company_member`, `is_company_member_or_creator`, `reseller_has_order_on_company_product`, `reseller_has_order_or_demand_on_production`. Le Security Advisor compte aussi `rls_auto_enable` (fonction de déclencheur d'événement, verdict « justifié », revue § 4.7). Leur maintien ou leur fermeture relève de la revue `SECURITY DEFINER` (G5).
+* **Fermées aux deux rôles** : `authorize_campaign_reopening`, `check_and_close_expired_campaigns` (tâche planifiée), `get_campaign_consumed_quantity`, `get_production_committed_quantity`, `get_production_reserved_quantity`, `technical_operation_identity` ; aucune n'est appelée par le Web ou le mobile (vérifié par le test).
+* **Fermée au visiteur** : `get_campaigns_available_quantity` (038) : une page visiteur affiche la disponibilité comme inconnue, jamais 0.
+* **`lookup_order_for_delivery`** : marquée VOLATILE (valeur par défaut, jamais déclarée) mais ne fait que lire ; le verrou mobile la traite comme une lecture.
+* **`notify_company_on_demand_received`** : plus appelée par le Web depuis le lot E (la notification est faite dans les fonctions de MP-3a) ; reste exécutable par `authenticated`. Elle est encore appelée en interne par les fonctions de MP-3a (propriétaire `postgres`) : retirer le droit de `authenticated` ne les gênerait pas. Candidate de la revue `SECURITY DEFINER` (G5), par une migration à autoriser.

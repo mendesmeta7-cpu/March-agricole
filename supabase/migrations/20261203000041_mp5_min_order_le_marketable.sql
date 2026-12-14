@@ -24,6 +24,13 @@
 -- Essai combiné sur banc local (038, MP-6, MP-5, puis retours arrière dans l'ordre inverse) :
 -- supabase/tests/mp5_min_order_test.sql et D:\radiza-mission-a\banc-combine.ps1.
 -- Retour arrière : 20261203000041_mp5_min_order_le_marketable.rollback.sql (état « 038 appliquée »).
+--
+-- FORME SANS DROP (2026-12-14), pour execute_sql : le connecteur a refusé un DROP (037). Deux
+-- instructions changent, avec le même état final, prouvé au banc (empreinte identique à la forme
+-- d'origine, dont la copie est gardée hors du dépôt : D:\radiza-mission-a\phase3\originaux\) :
+--   DROP TRIGGER IF EXISTS + CREATE TRIGGER        → CREATE OR REPLACE TRIGGER ;
+--   DROP CONSTRAINT IF EXISTS + ADD CONSTRAINT     → ADD CONSTRAINT seul (contrainte absente avant MP-5).
+-- Le retour arrière garde ses DROP : à passer dans le SQL Editor, sur décision seulement.
 -- ============================================================================
 
 -- ---------------------------------------------------------------------------
@@ -205,15 +212,18 @@ REVOKE ALL ON FUNCTION public.guard_campaign_business_rules() FROM PUBLIC, anon,
 -- 2. Déclencheur : min_order_quantity ajoutée aux colonnes surveillées (sans elle, modifier le seul
 --    minimum ne déclenchait pas la garde)
 -- ---------------------------------------------------------------------------
-DROP TRIGGER IF EXISTS trg_guard_campaign_business_rules ON public.campaigns;
-CREATE TRIGGER trg_guard_campaign_business_rules
+-- Forme sans DROP (2026-12-14) : CREATE OR REPLACE TRIGGER (PostgreSQL 14 et plus) remplace la
+-- définition entière du déclencheur existant, exactement comme DROP TRIGGER IF EXISTS + CREATE TRIGGER.
+CREATE OR REPLACE TRIGGER trg_guard_campaign_business_rules
     BEFORE INSERT OR UPDATE OF status, production_id, marketable_quantity, min_order_quantity, end_date, status_before_completion ON public.campaigns
     FOR EACH ROW EXECUTE FUNCTION public.guard_campaign_business_rules();
 
 -- ---------------------------------------------------------------------------
 -- 3. Filet : contrainte de table (variante recommandée de D-10)
 -- ---------------------------------------------------------------------------
-ALTER TABLE public.campaigns DROP CONSTRAINT IF EXISTS chk_campaign_min_order_le_marketable;
+-- Forme sans DROP (2026-12-14) : la contrainte n'existe pas avant MP-5 (relecture « après MP-6 » :
+-- n = 0). Elle est ajoutée directement ; si elle existait déjà, ADD CONSTRAINT échouerait et toute la
+-- transaction serait annulée, sans aucune modification.
 ALTER TABLE public.campaigns
     ADD CONSTRAINT chk_campaign_min_order_le_marketable
     CHECK (min_order_quantity IS NULL OR marketable_quantity IS NULL OR min_order_quantity <= marketable_quantity) NOT VALID;

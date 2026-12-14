@@ -11,9 +11,10 @@ export interface RpcErrorLike {
 }
 
 /**
- * Vrai quand la fonction appelée n'existe pas encore en base : PGRST202 (PostgREST ne la trouve pas
- * dans son cache de schéma) ou 42883 (fonction inconnue de PostgreSQL). C'est l'état de la production
- * tant que MP-3a n'est pas appliquée ; un refus de droit (42501) ou une règle métier (P0001) n'en est pas un.
+ * Vrai quand la fonction appelée n'existe pas en base : PGRST202 (PostgREST ne la trouve pas dans son
+ * cache de schéma) ou 42883 (fonction inconnue de PostgreSQL), c'est-à-dire une base où la migration
+ * n'est pas appliquée. Ce n'est plus le cas de la production depuis le 2026-12-14 (MP-3a, MP-4) ; un
+ * refus de droit (42501) ou une règle métier (P0001) n'en est pas un.
  */
 export function isMissingRpcFunction(error: RpcErrorLike | null | undefined): boolean {
   if (!error) return false;

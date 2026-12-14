@@ -14,6 +14,24 @@ export const UNAUTHENTICATED_MESSAGE = "Votre session a expiré ou est invalide.
 export const FORBIDDEN_MESSAGE = "Vous n'avez pas accès à cette information.";
 export const NOT_FOUND_MESSAGE = "Élément introuvable.";
 
+/**
+ * Écriture refusée sur le téléphone par le verrou de la porte en cours (writeGate.ts) : aucune requête
+ * n'est partie. Code propre au mobile, jamais renvoyé par Supabase ; il devient `NOT_CONNECTED`.
+ */
+export const READ_ONLY_CODE = "RADIZA_READ_ONLY";
+export const READ_ONLY_MESSAGE =
+  "Action pas encore disponible dans l'application : la première connexion est ouverte en consultation seulement. Utilisez le site Web Radiza.";
+
+/**
+ * Codes qu'un traducteur d'écriture rend tels quels, sans les remplacer par son message de refus
+ * métier : panne réseau, session perdue, écriture refusée sur le téléphone par le verrou.
+ */
+export const UNMASKED_CODES: ReadonlySet<ServiceErrorCode> = new Set<ServiceErrorCode>([
+  "NETWORK",
+  "UNAUTHENTICATED",
+  "NOT_CONNECTED",
+]);
+
 /** Codes PostgREST et SQLSTATE reconnus (documentation PostgREST ; à confirmer par essai au lot 4.2). */
 const UNAUTHENTICATED_CODES = new Set([
   "PGRST301", // jeton expiré ou invalide
@@ -33,6 +51,7 @@ function classify(error: DbError): ServiceErrorCode {
   const name = error.name ?? "";
   const message = (error.message ?? "").toLowerCase();
 
+  if (code === READ_ONLY_CODE) return "NOT_CONNECTED";
   if (NETWORK_NAMES.has(name) || error.status === 0) return "NETWORK";
   if (name === "TypeError" && NETWORK_MESSAGES.some((m) => message.includes(m))) return "NETWORK";
   if (!code && NETWORK_MESSAGES.some((m) => message.includes(m))) return "NETWORK";
@@ -57,6 +76,8 @@ export function toServiceError(error: DbError | null | undefined, fallback: stri
   if (!error) return { code: "UNKNOWN", message: fallback };
   const code = classify(error);
   switch (code) {
+    case "NOT_CONNECTED":
+      return { code, message: READ_ONLY_MESSAGE };
     case "NETWORK":
       return { code, message: NETWORK_MESSAGE };
     case "UNAUTHENTICATED":

@@ -11,7 +11,9 @@
  *   de sorte qu'une colonne lue en trop ne puisse pas atteindre la page.
  *
  * Masquer une donnée dans l'interface ne la protège pas : la protection des dépôts au niveau de
- * la base relève de la migration préparée `supabase/pending/` (non appliquée, voir ADR-061).
+ * la base est assurée par la migration 034 (`supabase/migrations/20261118000034_revoke_anon_select_campaign_depots.sql`,
+ * voir ADR-061), appliquée en production le 2026-12-09 (ADR-090) : un visiteur non connecté ne lit
+ * plus `campaign_depots`.
  */
 
 /** Statuts de production lisibles publiquement (politique RLS `productions_select`). */

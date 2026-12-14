@@ -11,8 +11,8 @@
  *   getCompanyEligibleProductions) : productions récoltées et leur disponibilité (RPC
  *   get_productions_campaign_availability, par lots ; erreur → disponibilité inconnue, jamais de
  *   valeur de repli), provinces du pays de la société, demande agrégée (vue anonymisée ; illisible → null).
- * - Création (W2, 2026-12-07) : SEULEMENT par public.create_campaign_with_destinations (MP-4, préparée,
- *   NON APPLIQUÉE en production) : campagne, zones, destinations, dépôts et notification d'ouverture en
+ * - Création (W2, 2026-12-07) : SEULEMENT par public.create_campaign_with_destinations (MP-4, appliquée
+ *   en production le 2026-12-14, ADR-099) : campagne, zones, destinations, dépôts et notification d'ouverture en
  *   une transaction, sous RLS et déclencheurs (A3, D2, B5 contrôlés aussi par la fonction). Fonction
  *   absente → NOT_CONNECTED, rien n'est écrit (pas de chemin direct non atomique sur le mobile).
  * - Statut, réouverture, report (2026-12-07) : mêmes écritures que le Web en production
@@ -20,7 +20,9 @@
  *   032, notification séparée ; reopenCampaignAction : reopen_campaign, dont les contrôles et messages
  *   sont ceux de l'action ; updateDestinationArrivalDateAction : update_destination_arrival_date). Aucune
  *   migration requise ; 038 ne modifie aucune de ces fonctions.
- * - Modification : non branchée tant que MP-5 n'est pas appliquée (pilotage § 3.1, décision conservée).
+ * - Modification : non branchée (pilotage § 3.1). MP-5, sa condition, est appliquée en production depuis
+ *   le 2026-12-14 (ADR-098) ; le branchement est un lot à part, prévu au plan G3 (pilotage § 24.15). Le
+ *   message affiché (« migration MP-5 non appliquée ») sera remplacé par ce branchement.
  * - Lien public : adresse du site.
  */
 import type {

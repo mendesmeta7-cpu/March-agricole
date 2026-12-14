@@ -8,7 +8,7 @@
  * src/lib/actions/products.ts. Textes repris du Web, sauf mention contraire.
  *
  * Non repris : les notes internes (table privée company_product_private_notes, migration 035 de
- * l'ADR-076, non appliquée : le mobile ne les lit ni ne les écrit) et la photo propre (aucune
+ * l'ADR-076, appliquée le 2026-12-10 : le mobile ne les lit ni ne les écrit) et la photo propre (aucune
  * dépendance de sélection d'image installée). Le serveur reste l'autorité : un produit déjà actif,
  * un produit rattaché à des productions ou une session absente sont refusés par lui.
  *

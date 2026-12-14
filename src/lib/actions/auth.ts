@@ -470,8 +470,8 @@ export async function completeOnboardingAction(
 
   // AUTH-5.14 : Mise à jour préalable de profiles.phone (numéro privé du compte) si un téléphone
   // commun a été saisi ; seul vecteur de sauvegarde du téléphone pour le Revendeur. Depuis la
-  // décision du 2026-12-03, ce numéro n'alimente plus le téléphone public de la Société : tant que
-  // MP-2 n'est pas appliquée, la RPC en production le recopie encore quand companyPhone est vide.
+  // décision du 2026-12-03, ce numéro n'alimente plus le téléphone public de la Société : MP-2,
+  // appliquée en production le 2026-12-14 (ADR-098), a retiré cette recopie de la RPC.
   if (sharedPhone) {
     const { error: phoneUpdateError } = await supabase
       .from("profiles")

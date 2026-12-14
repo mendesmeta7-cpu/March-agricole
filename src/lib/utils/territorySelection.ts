@@ -40,6 +40,11 @@ export function savedSelection(
 /**
  * Pays d'une demande sur une production : celui enregistré pour la société productrice
  * (`companies.country_id`, lu avec la production), sinon refus avec un message explicite.
+ *
+ * Depuis le lot E (2026-12-14), `createProductionDemandAction` n'appelle plus cette règle : la
+ * fonction `create_production_demand` (MP-3a, appliquée le 2026-12-14, ADR-099) lit elle-même le
+ * pays de la société et refuse avec le même message. La règle et le message restent ici comme
+ * référence écrite, comparée à la fonction par les tests (missionA5PaysTypeRevendeur, w2DemandesRpc).
  */
 export function productionDemandCountry(
   company: unknown

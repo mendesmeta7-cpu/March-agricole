@@ -4,6 +4,7 @@ import { FlaskConical, LogIn, UserPlus } from "lucide-react-native";
 
 import { AppText, BrandLogo, Button, Screen } from "@/components/ui";
 import { enterPreview, PREVIEW_AVAILABLE } from "@/preview/store";
+import { useSession } from "@/session/SessionProvider";
 import { colors, forest, gray, spacing } from "@/theme";
 
 /**
@@ -12,6 +13,9 @@ import { colors, forest, gray, spacing } from "@/theme";
  */
 export default function WelcomeScreen() {
   const router = useRouter();
+  const { state } = useSession();
+  // Session réelle ouverte ou pas encore écartée : l'aperçu reste caché (D-21), comme dans preview/store.ts.
+  const realSession = state.status !== "ready" || state.session !== null;
   return (
     <Screen scroll centered backgroundColor={forest[50]}>
       <View style={styles.hero}>
@@ -53,7 +57,8 @@ export default function WelcomeScreen() {
         Développé par Synapta • © 2026 Radiza
       </AppText>
 
-      {PREVIEW_AVAILABLE ? (
+      {/* D-21 : jamais d'aperçu de démonstration quand une session réelle est ouverte. */}
+      {PREVIEW_AVAILABLE && !realSession ? (
         <View style={styles.preview}>
           <Button
             label="Aperçu de l'espace Revendeur (démonstration)"

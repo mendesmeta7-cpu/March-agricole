@@ -447,7 +447,9 @@ export async function createCampaignAction(
   // une seule transaction par public.create_campaign_with_destinations (SECURITY INVOKER : RLS et
   // déclencheurs A3, D2, B5 s'appliquent ; en cas d'erreur, rien n'est enregistré). À la création toutes
   // les destinations sont ouvertes (dates passées refusées ci-dessus) : l'ordre C-6 est sans effet.
-  // Le chemin direct ci-dessous (W1) n'est suivi que si la fonction est absente (MP-4 non appliquée).
+  // Le chemin direct ci-dessous (W1) n'est suivi que si la fonction est absente (base sans MP-4 ; MP-4
+  // est appliquée en production depuis le 2026-12-14, ADR-099). Il reste valable : l'insertion directe
+  // dans `campaigns` n'est pas fermée en base (D-26, non tranchée), contrairement aux demandes (MP-3b).
   const viaRpc = await supabase.rpc("create_campaign_with_destinations", {
     p_production_id: production.id,
     p_fields: {
