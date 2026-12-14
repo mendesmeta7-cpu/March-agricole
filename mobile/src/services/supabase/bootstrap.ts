@@ -6,9 +6,12 @@
  *   développement ; jamais de connexion avec une clé refusée.
  * - Configuration prête → vrai client Supabase, session chiffrée en morceaux, rafraîchissement
  *   au premier plan, et seuls les contrats de `MOBILE_ENABLED_CONTRACTS` branchés.
+ * - Les services ne reçoivent que le client VERROUILLÉ de `writeGate.ts` : lectures transmises,
+ *   écritures refusées sur le téléphone selon `MOBILE_WRITE_POLICY` (porte G2 : consultation seulement).
  *
- * Aucune configuration n'est livrée avec le dépôt : la première connexion réelle du mobile reste
- * soumise à la porte G2 de la feuille de route (feuille de route § 9, pilotage § 4).
+ * Aucune configuration n'est livrée avec le dépôt : les valeurs publiques sont saisies par le
+ * propriétaire dans `mobile/.env.local` (ignoré par Git). Porte G2 validée le 2026-12-12 pour une
+ * première connexion contrôlée, avec les comptes et données de test existants (feuille de route § 4.1).
  */
 import * as SecureStore from "expo-secure-store";
 import { AppState } from "react-native";
@@ -19,6 +22,7 @@ import { createPkceGate, verifySecurePkce } from "./pkce";
 import { createRadizaSupabaseClient } from "./realClient";
 import { attachAutoRefresh } from "./sessionLifecycle";
 import { createChunkedSecureStorage } from "./sessionStorage";
+import { createWriteGatedClient, MOBILE_WRITE_POLICY } from "./writeGate";
 
 export interface AppServices {
   services: Services;
@@ -39,6 +43,9 @@ export function createAppServices(env: PublicEnv, base: Services): AppServices {
   // accepté (pkce.ts). Aucun fournisseur n'est encore installé (expo-crypto en attente d'accord) :
   // l'inscription et le mot de passe oublié restent refusés proprement.
   const securePkce = createPkceGate(() => verifySecurePkce(globalThis, { requireNativeProvider: true }));
-  const overrides = createSupabaseServices(db, { config: reading.config, contracts: MOBILE_ENABLED_CONTRACTS, securePkce });
+  // Le client d'origine garde la session (stockage, rafraîchissement) ; les services n'en voient que
+  // la version verrouillée : aucune écriture ne part du téléphone hors de la politique en cours.
+  const gated = createWriteGatedClient(db, MOBILE_WRITE_POLICY);
+  const overrides = createSupabaseServices(gated, { config: reading.config, contracts: MOBILE_ENABLED_CONTRACTS, securePkce });
   return { services: composeServices(base, overrides), config: "ready" };
 }

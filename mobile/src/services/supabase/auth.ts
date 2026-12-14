@@ -147,7 +147,8 @@ export function createSupabaseAuthService(db: DbClient, options: SupabaseAuthOpt
         });
         if (error) {
           const mapped = toServiceError(error, SIGNUP_FAILED_MESSAGE);
-          if (mapped.code === "NETWORK") return fail(mapped.code, mapped.message);
+          // NOT_CONNECTED : création de compte refusée sur le téléphone par le verrou (writeGate.ts).
+          if (mapped.code === "NETWORK" || mapped.code === "NOT_CONNECTED") return fail(mapped.code, mapped.message);
           const m = error.message ?? "";
           if (m.includes("already registered") || m.includes("already been registered")) {
             return fail("VALIDATION", ALREADY_REGISTERED_MESSAGE);
@@ -180,9 +181,13 @@ export function createSupabaseAuthService(db: DbClient, options: SupabaseAuthOpt
           cleanEmail,
           options.passwordResetRedirectUrl ? { redirectTo: options.passwordResetRedirectUrl } : undefined
         );
-        // Comme le Web : même réponse que le compte existe ou non. Seule une panne réseau est signalée
-        // (elle ne révèle rien sur l'existence d'un compte, et l'e-mail n'est pas parti).
-        if (error && toServiceError(error, "").code === "NETWORK") return failFrom(error, "");
+        // Comme le Web : même réponse que le compte existe ou non. Seuls une panne réseau et le refus
+        // du verrou des écritures (writeGate.ts) sont signalés : ils ne révèlent rien sur l'existence
+        // d'un compte, et l'e-mail n'est pas parti (jamais de faux « e-mail envoyé »).
+        if (error) {
+          const code = toServiceError(error, "").code;
+          if (code === "NETWORK" || code === "NOT_CONNECTED") return failFrom(error, "");
+        }
         return ok(undefined);
       } catch (thrown) {
         const e = fromThrown(thrown);

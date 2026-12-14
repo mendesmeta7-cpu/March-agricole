@@ -1,0 +1,532 @@
+{
+  "source": "Relevé en lecture seule de pg_proc (schéma public, fonctions appelables) sur le projet de production, 2026-12-14, après MP-3b (historique 44 = 44 fichiers, ADR-100) ; lot E, ADR-101. Aucune valeur secrète.",
+  "champs": {
+    "args": "paramètres d'entrée, dans l'ordre",
+    "defaults": "nombre de derniers paramètres ayant une valeur par défaut",
+    "securityDefiner": "true = SECURITY DEFINER, false = SECURITY INVOKER",
+    "anon": "EXECUTE accordé au rôle anon (visiteur)",
+    "authenticated": "EXECUTE accordé au rôle authenticated (compte connecté)",
+    "volatility": "volatile, stable ou immutable"
+  },
+  "functions": [
+    {
+      "name": "admin_set_company_verification",
+      "args": [
+        "p_company_id",
+        "p_status"
+      ],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "volatile"
+    },
+    {
+      "name": "auth_user_has_password",
+      "args": [],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "stable"
+    },
+    {
+      "name": "authorize_campaign_reopening",
+      "args": [
+        "p_company_id"
+      ],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": false,
+      "volatility": "stable"
+    },
+    {
+      "name": "can_company_view_demand",
+      "args": [
+        "p_target_company_id",
+        "p_production_id"
+      ],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": true,
+      "authenticated": true,
+      "volatility": "stable"
+    },
+    {
+      "name": "cancel_demand",
+      "args": [
+        "p_demand_id"
+      ],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "volatile"
+    },
+    {
+      "name": "cancel_order_and_release_reservation",
+      "args": [
+        "p_order_id",
+        "p_reason"
+      ],
+      "defaults": 1,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "volatile"
+    },
+    {
+      "name": "check_and_close_expired_campaigns",
+      "args": [],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": false,
+      "volatility": "volatile"
+    },
+    {
+      "name": "complete_user_onboarding",
+      "args": [
+        "p_role",
+        "p_country_id",
+        "p_province_id",
+        "p_city",
+        "p_company_name",
+        "p_company_description",
+        "p_company_address",
+        "p_company_phone",
+        "p_business_name",
+        "p_reseller_type",
+        "p_delivery_address"
+      ],
+      "defaults": 8,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "volatile"
+    },
+    {
+      "name": "confirm_order_delivery",
+      "args": [
+        "p_order_id",
+        "p_notes"
+      ],
+      "defaults": 1,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "volatile"
+    },
+    {
+      "name": "create_campaign_with_destinations",
+      "args": [
+        "p_production_id",
+        "p_fields",
+        "p_province_ids",
+        "p_destinations"
+      ],
+      "defaults": 2,
+      "securityDefiner": false,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "volatile"
+    },
+    {
+      "name": "create_custom_product_and_associate",
+      "args": [
+        "p_company_id",
+        "p_name",
+        "p_category",
+        "p_default_unit",
+        "p_product_description",
+        "p_image_url",
+        "p_custom_name",
+        "p_company_description"
+      ],
+      "defaults": 5,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "volatile"
+    },
+    {
+      "name": "create_general_demand",
+      "args": [
+        "p_product_id",
+        "p_quantity",
+        "p_unit",
+        "p_country_id",
+        "p_province_id",
+        "p_city",
+        "p_target_period_start",
+        "p_target_period_end",
+        "p_notes"
+      ],
+      "defaults": 4,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "volatile"
+    },
+    {
+      "name": "create_order_from_demand_response",
+      "args": [
+        "p_reseller_id",
+        "p_demand_response_id",
+        "p_quantity",
+        "p_delivery_province_id",
+        "p_delivery_city",
+        "p_delivery_address",
+        "p_notes",
+        "p_expected_unit_price"
+      ],
+      "defaults": 4,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "volatile"
+    },
+    {
+      "name": "create_order_with_reservation",
+      "args": [
+        "p_reseller_id",
+        "p_campaign_id",
+        "p_quantity",
+        "p_delivery_province_id",
+        "p_delivery_city",
+        "p_delivery_address",
+        "p_notes",
+        "p_destination_id",
+        "p_depot_id"
+      ],
+      "defaults": 6,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "volatile"
+    },
+    {
+      "name": "create_production_demand",
+      "args": [
+        "p_production_id",
+        "p_quantity",
+        "p_province_id",
+        "p_city",
+        "p_notes"
+      ],
+      "defaults": 2,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "volatile"
+    },
+    {
+      "name": "current_user_role",
+      "args": [],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": true,
+      "authenticated": true,
+      "volatility": "stable"
+    },
+    {
+      "name": "demand_response_target_is_valid",
+      "args": [
+        "p_production_id",
+        "p_company_id",
+        "p_demand_id"
+      ],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "stable"
+    },
+    {
+      "name": "get_campaign_consumed_quantity",
+      "args": [
+        "p_campaign_id"
+      ],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": false,
+      "volatility": "stable"
+    },
+    {
+      "name": "get_campaign_stock_summary",
+      "args": [
+        "p_campaign_id"
+      ],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "stable"
+    },
+    {
+      "name": "get_campaigns_available_quantity",
+      "args": [
+        "p_campaign_ids"
+      ],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "stable"
+    },
+    {
+      "name": "get_production_committed_quantity",
+      "args": [
+        "p_production_id",
+        "p_exclude_campaign_id"
+      ],
+      "defaults": 1,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": false,
+      "volatility": "stable"
+    },
+    {
+      "name": "get_production_reserved_quantity",
+      "args": [
+        "p_production_id"
+      ],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": false,
+      "volatility": "stable"
+    },
+    {
+      "name": "get_productions_campaign_availability",
+      "args": [
+        "p_production_ids",
+        "p_exclude_campaign_id"
+      ],
+      "defaults": 1,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "stable"
+    },
+    {
+      "name": "is_campaign_effectively_open",
+      "args": [
+        "p_status",
+        "p_end_date",
+        "p_campaign_id"
+      ],
+      "defaults": 0,
+      "securityDefiner": false,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "stable"
+    },
+    {
+      "name": "is_company_admin_or_owner",
+      "args": [
+        "p_company_id"
+      ],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": true,
+      "authenticated": true,
+      "volatility": "stable"
+    },
+    {
+      "name": "is_company_member",
+      "args": [
+        "p_company_id"
+      ],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": true,
+      "authenticated": true,
+      "volatility": "stable"
+    },
+    {
+      "name": "is_company_member_or_creator",
+      "args": [
+        "p_company_id"
+      ],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": true,
+      "authenticated": true,
+      "volatility": "stable"
+    },
+    {
+      "name": "lookup_order_for_delivery",
+      "args": [
+        "p_identifier"
+      ],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "volatile"
+    },
+    {
+      "name": "notify_company_on_demand_received",
+      "args": [
+        "p_demand_id"
+      ],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "volatile"
+    },
+    {
+      "name": "notify_reseller_of_demand_response",
+      "args": [
+        "p_response_id"
+      ],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "volatile"
+    },
+    {
+      "name": "notify_resellers_on_campaign_opened",
+      "args": [
+        "p_campaign_id"
+      ],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "volatile"
+    },
+    {
+      "name": "reopen_campaign",
+      "args": [
+        "p_campaign_id",
+        "p_new_end_date",
+        "p_destination_deadlines"
+      ],
+      "defaults": 2,
+      "securityDefiner": false,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "volatile"
+    },
+    {
+      "name": "reseller_has_order_on_company_product",
+      "args": [
+        "p_company_product_id",
+        "p_reseller_id"
+      ],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": true,
+      "authenticated": true,
+      "volatility": "stable"
+    },
+    {
+      "name": "reseller_has_order_or_demand_on_production",
+      "args": [
+        "p_production_id",
+        "p_reseller_id"
+      ],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": true,
+      "authenticated": true,
+      "volatility": "stable"
+    },
+    {
+      "name": "set_user_intended_role",
+      "args": [
+        "p_role"
+      ],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "volatile"
+    },
+    {
+      "name": "technical_operation_identity",
+      "args": [],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": false,
+      "volatility": "stable"
+    },
+    {
+      "name": "update_campaign_with_destinations",
+      "args": [
+        "p_campaign_id",
+        "p_fields",
+        "p_province_ids",
+        "p_destination_plan"
+      ],
+      "defaults": 1,
+      "securityDefiner": false,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "volatile"
+    },
+    {
+      "name": "update_demand",
+      "args": [
+        "p_demand_id",
+        "p_quantity",
+        "p_unit",
+        "p_country_id",
+        "p_province_id",
+        "p_city",
+        "p_target_period_start",
+        "p_target_period_end",
+        "p_notes"
+      ],
+      "defaults": 4,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "volatile"
+    },
+    {
+      "name": "update_destination_arrival_date",
+      "args": [
+        "p_destination_id",
+        "p_new_arrival_date",
+        "p_new_order_deadline"
+      ],
+      "defaults": 1,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "volatile"
+    },
+    {
+      "name": "update_destination_order_deadline",
+      "args": [
+        "p_destination_id",
+        "p_new_deadline_date"
+      ],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "volatile"
+    },
+    {
+      "name": "update_order_status",
+      "args": [
+        "p_order_id",
+        "p_new_status"
+      ],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "volatile"
+    }
+  ]
+}

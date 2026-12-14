@@ -16,7 +16,8 @@ import type { Result } from "./result";
  * Voie retenue le 2026-12-06 (feuille de route § 8.3, § 8.8 ; S-04) : les quatre écritures passent par
  * les fonctions de MP-3a (create_general_demand, create_production_demand, update_demand,
  * cancel_demand), qui refont les contrôles en base et notifient les sociétés dans la même transaction,
- * comme le Web W2. Les refus du serveur sont affichés tels quels. MP-3a non appliquée : NOT_CONNECTED.
+ * comme le Web. Les refus du serveur sont affichés tels quels. MP-3a et MP-3b sont appliquées en
+ * production depuis le 2026-12-14 (ADR-099, ADR-100) ; base sans MP-3a : NOT_CONNECTED.
  */
 export interface DemandService {
   /** Demandes du revendeur, des plus récentes aux plus anciennes, avec leurs propositions. */

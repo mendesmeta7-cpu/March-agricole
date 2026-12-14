@@ -994,9 +994,11 @@ Décisions du porteur du projet appliquées au Web et au mobile, sans interventi
 
 ---
 
-### 7.17 Intégration Supabase du mobile : état du socle, modèle de configuration et fiche d'essai de la première connexion (2026-12-10, ADR-090)
+### 7.17 Intégration Supabase du mobile : état du socle, modèle de configuration et fiche d'essai de la première connexion (2026-12-10, ADR-090 ; mis à jour le 2026-12-12, ADR-094)
 
-**État du socle (réalisé du 2026-12-03 au 2026-12-07, détail au pilotage § 15 à § 17 ; ADR-086 et ADR-087)** : `@supabase/supabase-js` 2.120.0 et `expo-secure-store` ~58.0.3 (D-15) ; client unique en PKCE (`src/services/supabase/client.ts`, `realClient.ts`, `pkce.ts`) ; configuration publique lue dans `EXPO_PUBLIC_*`, clé secrète refusée au démarrage (`config.ts`) ; session dans SecureStore, découpée en morceaux de 600 caractères, effacée si incomplète (`sessionStorage.ts`) ; rafraîchissement suspendu et repris selon `AppState` (`sessionLifecycle.ts`) ; erreurs ramenées aux codes des contrats (`errors.ts`) ; 16 contrats sur 16 écrits, 15 activables (l'onboarding attend MP-2) ; chemins « fonction d'abord, chemin direct si absente » pour les demandes (MP-3a) et les campagnes (MP-4). Sans valeur de configuration (cas du dépôt), tout reste « non connecté ». Restent soumis à décision ou à la production : `expo-crypto` (pilotage § 5.3 n° 1 : inscription et mot de passe oublié refusés proprement d'ici là ; aucune dépendance modifiée), diagnostic PKCE en build de production (n° 6), modification de campagne (MP-5), photos (MP-7, D-14), date de livraison estimée (MP-1, D-12), première connexion (porte G2).
+**État du socle (réalisé du 2026-12-03 au 2026-12-07, détail au pilotage § 15 à § 17 ; ADR-086 et ADR-087)** : `@supabase/supabase-js` 2.120.0 et `expo-secure-store` ~58.0.3 (D-15) ; client unique en PKCE (`src/services/supabase/client.ts`, `realClient.ts`, `pkce.ts`) ; configuration publique lue dans `EXPO_PUBLIC_*`, clé secrète refusée au démarrage (`config.ts`) ; session dans SecureStore, découpée en morceaux de 600 caractères, effacée si incomplète (`sessionStorage.ts`) ; rafraîchissement suspendu et repris selon `AppState` (`sessionLifecycle.ts`) ; erreurs ramenées aux codes des contrats (`errors.ts`) ; 16 contrats sur 16 écrits, 15 activables (l'onboarding attend MP-2) ; écritures des demandes (MP-3a) et création de campagne (MP-4) **par fonction seulement** : si la fonction est absente de la base, le mobile répond « pas encore disponible » (`NOT_CONNECTED`) et n'écrit rien, **sans aucun chemin direct** (`demands.ts`, `companyCampaigns.ts`). Le repli « fonction d'abord, chemin direct si absente » n'existe que sur le Web (W2, publié avec W1). Sans valeur de configuration, tout reste « non connecté ». Restent soumis à décision ou à la production : `expo-crypto` (pilotage § 5.3 n° 1 : inscription et mot de passe oublié refusés proprement d'ici là ; aucune dépendance modifiée), diagnostic PKCE en build de production (n° 6), modification de campagne (MP-5), photos (MP-7, D-14), date de livraison estimée (MP-1, D-12). La première connexion (porte G2) est traitée plus bas (lot G2 du 2026-12-12).
+
+*Correction du 2026-12-12 (ADR-094).* La version du 2026-12-10 de ce paragraphe attribuait au mobile des chemins « fonction d'abord, chemin direct si absente » pour les demandes et les campagnes. C'est faux : le mobile n'a jamais eu de chemin direct pour ces écritures. L'audit du schéma du 2026-12-12 le confirme. Les 5 fonctions absentes en production (les 4 de MP-3a et `create_campaign_with_destinations` de MP-4) donnent « pas encore disponible », et rien n'est écrit. Depuis le lot G2, ces appels sont de toute façon refusés sur le téléphone par le verrou des écritures, avant tout envoi.
 
 **Lot du 2026-12-10 (sans connexion, sans dépendance nouvelle)** :
 
@@ -1005,22 +1007,87 @@ Décisions du porteur du projet appliquées au Web et au mobile, sans interventi
 * `mobile/tests/env-exemple.test.mjs` (5 tests) : le modèle ne contient que des variables `EXPO_PUBLIC_*` vides, exactement celles que lit `src/services/index.ts`, aucune clé ni adresse réelle (commentaires compris) ; les fichiers de valeurs sont ignorés par Git et le modèle ne l'est pas ; le modèle tel quel laisse l'application non connectée.
 * Vérification : suite mobile **345 / 345** (`node --test`, un fichier à la fois). Aucun fichier TypeScript modifié.
 
-**Fiche d'essai de la première connexion réelle (lot 4.2), à n'utiliser qu'après G2** (comptes d'essai existants uniquement ; **aucun compte créé** ; lectures seulement) :
+**Lot G2 du 2026-12-12 (code mobile seulement, aucune opération en base ; ADR-094).** G2 a été autorisée par le porteur du projet le 2026-12-12 pour une première connexion contrôlée, avec les comptes et les données d'essai existants :
+
+* **Verrou des écritures** (`src/services/supabase/writeGate.ts`, branché dans `bootstrap.ts`). Le client remis aux services ne transmet que :
+  * les lectures (`select`) ;
+  * la connexion, la session, son rafraîchissement et la déconnexion de l'appareil ;
+  * 3 fonctions de lecture, vérifiées sans écriture dans leur dernière définition : `get_campaigns_available_quantity`, `get_productions_campaign_availability`, `lookup_order_for_delivery`.
+
+  Tout le reste est refusé **sur le téléphone, avant tout envoi réseau** : `insert`, `update`, `upsert`, `delete`, toute autre fonction, `signUp`, `resetPasswordForEmail`. Message affiché : « Action pas encore disponible dans l'application : la première connexion est ouverte en consultation seulement. Utilisez le site Web Radiza. »
+
+  La politique `MOBILE_WRITE_POLICY` est vide et figée. Ouvrir une écriture demandera de modifier cette constante et son test, dans un lot autorisé. Le verrou reste actif pendant toute la première séance (décision du 2026-12-12).
+* **Messages d'erreur** : `UNMASKED_CODES` (`errors.ts`) fait remonter tel quel le refus du verrou dans les commandes (Revendeur et Société) et les propositions. Sans lui, ce refus serait présenté comme une erreur de saisie. Le mot de passe oublié n'affiche plus de faux « e-mail envoyé ».
+* **D-21, validée le 2026-12-12** (`preview/store.ts`, `SessionProvider.tsx`, `SpaceGuard.tsx`, `welcome.tsx`) :
+  * l'aperçu de démonstration se ferme dès qu'une session réelle existe, et ne peut plus s'ouvrir tant qu'elle existe ;
+  * il reste accessible sans session ;
+  * le bouton retour d'Android ne ramène pas un utilisateur connecté à l'aperçu.
+* **Audit du schéma** (types de production générés le 2026-12-12, structure seulement) :
+  * les 110 appels du mobile sont conformes (tables, colonnes, relations, arguments) ;
+  * 46 relations embarquées, aucune ambiguë ni manquante ;
+  * seules 5 fonctions manquent, comme attendu (les 4 de MP-3a, 1 de MP-4).
+* **Configuration** : `mobile/.env.local` a été créé le 2026-12-12 par script, sur autorisation, à partir du `.env.local` du Web.
+  * Correspondances : `NEXT_PUBLIC_SUPABASE_URL` → `EXPO_PUBLIC_SUPABASE_URL` ; `NEXT_PUBLIC_SUPABASE_ANON_KEY` → `EXPO_PUBLIC_SUPABASE_ANON_KEY` ; ajout de `EXPO_PUBLIC_WEB_URL=https://march-agricole.vercel.app`.
+  * Exactement trois variables. Aucune variable Cloudinary, aucun secret serveur. Valeurs jamais affichées.
+  * Le fichier du Web est inchangé. Le nouveau fichier est ignoré par Git (`mobile/.gitignore`, motif `.env*.local`).
+  * Le vérificateur hors dépôt `D:\radiza-mobile-env\verifier-env-mobile.mjs` ne signale aucune alerte : la clé est la clé publique `anon` du projet attendu, identique à celle que sert le site de production.
+* **Vérification** :
+  * suite mobile **360 / 360**, dont 15 tests nouveaux (`supabase-verrou-ecritures.test.mjs`, `apercu-session-reelle.test.mjs`) ;
+  * TypeScript : 0 erreur ;
+  * contre-épreuve hors dépôt : sans le verrou, les écritures atteignent bien le client, donc les tests mesurent quelque chose.
+
+**États de G2** (à distinguer, décision du 2026-12-12) :
+
+| État | Contenu | Situation au 2026-12-12 |
+| :--- | :--- | :--- |
+| 1. G2 préparée côté code | Verrou, D-21, audit du schéma, tests | **Atteint** |
+| 2. G2 en attente de la configuration locale et des essais réels | `mobile/.env.local` créé et vérifié ; séance d'essai sur le téléphone, par le porteur du projet | Atteint : configuration faite ; séance faite le 2026-12-12 |
+| 3. G2 validée | Séance d'essai faite, journaux Supabase de sa fenêtre analysés, rapport de recette G2 remis et validé | **Atteint le 2026-12-12** (ADR-095, pilotage § 24.1) : recette de consultation terminée ; écritures toujours verrouillées |
+
+**Démarrage, par le porteur du projet seulement.** L'agent ne lance ni Expo ni la séance d'essai.
+
+```powershell
+# Fenêtre 1
+. D:\radiza-mobile-env\Activer-RadizaMobile.ps1
+node D:\radiza-mobile-env\verifier-env-mobile.mjs
+npx expo start --clear
+
+# Fenêtre 2 : garde-fou
+powershell -ExecutionPolicy Bypass -File D:\radiza-mobile-verif\_controle\garde-expo-go.ps1
+```
+
+* `Activer-RadizaMobile.ps1` agit sur la fenêtre en cours seulement : Node 24.22.3 portable en tête du `PATH`, cache npm et fichiers temporaires sur D:, télémétrie d'Expo désactivée, puis ouverture du dossier `mobile/`.
+* Si le vérificateur signale une alerte, ne pas lancer Expo.
+* Expo charge `mobile/.env.local` au démarrage. `--clear` empêche Metro de garder d'anciennes valeurs en cache.
+* Le garde-fou arrête Expo si C: passe sous 1 000 Mo ou la marge de mémoire sous 500 Mo.
+
+**Fiche d'essai de la première connexion réelle (lot 4.2), à n'utiliser qu'après G2** (comptes d'essai existants uniquement ; **aucun compte créé** ; lectures seulement ; verrou des écritures actif) :
 
 | N° | Essai | Attendu |
 | :---: | :--- | :--- |
-| 0 | Préalables | G2 franchie ; `mobile/.env.local` rempli par le porteur du projet (adresse et clé publique) ; Expo Go du SDK 58 sur le téléphone Android ; démarrage depuis `mobile/` |
+| 0 | Préalables | G2 autorisée (ADR-094) ; `mobile/.env.local` créé et vérifié le 2026-12-12 (vérificateur sans alerte) ; Expo Go du SDK 58 sur le téléphone Android ; C: au moins 1 000 Mo libres ; démarrage par le porteur du projet, garde-fou lancé ; heure de début notée |
 | 1 | Démarrage, puis connexion d'un compte Société d'essai | Espace Société ; tableau de bord et listes alimentés par la base, sans donnée de démonstration |
 | 2 | Connexion d'un compte Revendeur d'essai | Espace Revendeur ; flux, campagnes, commandes et notifications réels |
 | 3 | Connexion du compte administrateur | Message « administration sur le Web » ; aucun espace ouvert |
-| 4 | Connexion d'un compte sans rôle (`unassigned`) | Écran d'onboarding ; enregistrement « pas encore disponible » tant que MP-2 n'est pas appliquée (aucune écriture) |
+| 4 | Connexion d'un compte sans rôle (`unassigned`), seulement si un tel compte existe déjà (n'en créer aucun) | Écran d'onboarding ; enregistrement « pas encore disponible » tant que MP-2 n'est pas appliquée (aucune écriture) |
 | 5 | Mot de passe erroné (une seule tentative) | Message clair ; aucune session ouverte |
 | 6 | Fermeture complète de l'application, puis réouverture | Session reprise depuis le stockage sécurisé, même espace |
 | 7 | Application en arrière-plan plus longtemps que la durée du jeton, puis retour | Session rafraîchie sans action |
 | 8 | Mode avion pendant une lecture | Erreur réseau claire ; session conservée ; reprise au retour du réseau |
 | 9 | Déconnexion | Retour à la connexion ; le bouton retour n'ouvre aucun écran protégé ; réouverture sans session |
+| A | Comparaison avec le Web, même compte, même moment | Chiffres et listes identiques ; capture de tout écart. Société : tableau de bord, commandes reçues, catalogue, productions, campagnes, demandes du marché, notifications, profil. Revendeur : flux, campagnes, commandes, demandes, propositions, notifications, territoire |
+| B | Verrou : une seule tentative, « Marquer comme lue » sur une notification | Message de consultation ; la notification reste non lue sur le Web. Ouvrir une notification la laisse aussi non lue : effet voulu en G2 |
+| C | Bouton retour d'Android juste après la connexion, dans chacun des deux espaces | Aucun écran ni bouton de l'aperçu de démonstration (D-21) ; noter l'écran affiché |
+| D | Heures de début et de fin de la séance, avec le fuseau | Transmises à l'agent pour l'analyse des journaux Supabase |
 
-Hors de cette fiche : inscription (elle créerait un compte), mot de passe oublié (`expo-crypto`, SMTP, D-16), toute écriture (commande, demande, campagne, profil), clé secrète (le refus est prouvé par les tests ; ne jamais essayer avec une vraie clé secrète). Résultats à consigner au pilotage (essai, heure, attendu, obtenu, capture d'un message en cas d'écart).
+Hors de cette fiche :
+* l'inscription, qui créerait un compte ;
+* le mot de passe oublié (`expo-crypto`, SMTP, D-16) ;
+* toute écriture (commande, demande, campagne, profil) : le verrou la refuse, et seul l'essai B en fait une tentative ;
+* une clé secrète : le refus est prouvé par les tests ; ne jamais essayer avec une vraie clé secrète ;
+* le profil et l'adresse publique de la Société, dont les essais sur le Web restent en réserve (décision du 2026-12-12), sans effet sur cette séance.
+
+Résultats à transmettre à l'agent : essai, heure, attendu, obtenu, et une capture du message en cas d'écart. L'agent relit ensuite les journaux Supabase de la fenêtre de la séance. Il y attend des lectures, les 3 fonctions de lecture, la connexion, le rafraîchissement et la déconnexion, mais aucune écriture de table et aucune erreur 5xx. Il remet enfin le rapport de recette G2 (pilotage § 23). G2 n'est « validée » (état 3) qu'après ce rapport et sa validation.
 
 ## 8. JOURNAL DU DOCUMENT
 * **2026-11-19** — Création. Étapes A et B réalisées en lecture seule. Aucun fichier mobile, aucune installation, aucune modification du Web, de Supabase, de Vercel ni des variables d'environnement ; aucune commande Git. Seul ce document a été créé.
@@ -1045,3 +1112,11 @@ Hors de cette fiche : inscription (elle créerait un compte), mot de passe oubli
 * **2026-11-30 (révision de la feuille de route Supabase)** — Feuille de route d'intégration révisée et consolidée, mission documentaire sans décision nouvelle : pointeur du §4.1 mis à jour ; contradiction du §5.8 avec l'ADR-076 signalée, à arbitrer (décision D-06 de la feuille de route). Aucun fichier mobile modifié ; aucune dépendance ajoutée ; aucune opération Supabase ; aucune commande Git.
 * **2026-11-30 (mission complémentaire sur la feuille de route)** — Quatre corrections documentaires de la feuille de route : fuseau de référence de la date de livraison estimée (D-12, à décider), restauration locale R1, scénarios W2 et MP-1, limite de l'environnement unique. Note du §5.8 et étape 1 de A1 (§4.1) mises à jour en conséquence. Aucun fichier mobile modifié ; aucune dépendance ajoutée ; aucune opération Supabase ; aucune commande Git.
 * **2026-12-10 (intégration Supabase : état et préparation de la première connexion)** — §7.17 ajouté : état du socle Supabase réalisé du 2026-12-03 au 2026-12-07 (détail au pilotage § 15 à § 17) ; modèle sans valeur `mobile/.env.example`, motif `.env` ajouté à `mobile/.gitignore`, test `env-exemple.test.mjs` (5 tests) ; suite mobile 345 / 345 ; fiche d'essai de la première connexion réelle, à n'utiliser qu'après G2, sans création de compte. Aucune dépendance modifiée, aucune connexion à Supabase depuis le mobile (ADR-090).
+* **2026-12-12 (lot G2)** — §7.17 mis à jour (ADR-094) :
+  * correction : le mobile n'a **aucun chemin direct** quand une fonction de MP-3a ou de MP-4 est absente ; la mention « chemin direct si absente » ne vaut que pour le Web ;
+  * lot G2 : verrou des écritures, messages d'erreur, D-21 validée, audit du schéma, `mobile/.env.local` créé et vérifié sans affichage des valeurs ;
+  * trois états de G2 distingués, commandes de démarrage réservées au porteur du projet ;
+  * essais A à D ajoutés à la fiche ; suite mobile 360 / 360, TypeScript 0 erreur.
+
+  Aucune dépendance modifiée ; Expo non lancé par l'agent ; aucune opération en base ; aucun commit.
+* **2026-12-12 (G2 validée)** — séance d'essai faite par le porteur du projet (Société et Revendeur, « Tout fonctionne comme prévu »). Journaux Supabase analysés en lecture seule : lectures, connexions, déconnexions de portée locale et 2 des 3 fonctions autorisées seulement ; aucune écriture ; aucune erreur. G2 à l'état 3 sur 3 (ADR-095, pilotage § 24.1). `lookup_order_for_delivery` reste à essayer en réel (O-2). Verrou des écritures maintenu ; aucun fichier mobile modifié.

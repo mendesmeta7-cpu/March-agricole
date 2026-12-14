@@ -76,15 +76,30 @@ test("A5-1 : plus aucun identifiant de pays fixe dans le code", () => {
   }
 });
 
-test("A5-1 : createProductionDemandAction refuse avant toute écriture et ne reprend plus la province du profil", () => {
+// Depuis le lot E (2026-12-14, MP-3a et MP-3b appliquées) : l'action n'écrit plus elle-même, la
+// fonction create_production_demand lit le pays de la société et refuse sans lui (BR-DEM-05).
+test("A5-1 : create_production_demand prend le pays de la société et refuse sans lui, avec le message du Web", () => {
+  const mp3a = lire("supabase/migrations/20261206000042_mp3a_demandes_par_rpc.sql");
+  const debut = mp3a.indexOf("CREATE OR REPLACE FUNCTION public.create_production_demand(");
+  assert.ok(debut >= 0, "fonction create_production_demand");
+  const fonction = mp3a.slice(debut, mp3a.indexOf("$function$;", debut));
+  assert.match(fonction, /SELECT c\.country_id INTO v_country_id/, "pays lu sur la société productrice");
+  assert.match(fonction, /IF v_country_id IS NULL THEN/, "refus si le pays manque");
+  assert.ok(
+    fonction.includes(`RAISE EXCEPTION '${PRODUCTION_DEMAND_COUNTRY_MISSING.replace(/'/g, "''")}'`),
+    "même message que le Web"
+  );
+  assert.ok(!/p_country_id/.test(fonction), "aucun pays reçu du client");
+});
+
+test("A5-1 : createProductionDemandAction n'envoie aucun pays et ne reprend plus la province du profil", () => {
   const action = corps(code("src/lib/actions/demands.ts"), "createProductionDemandAction");
-  const controle = action.indexOf("productionDemandCountry(production.company)");
-  const refus = action.indexOf("if (!country.ok)");
-  const ecriture = action.indexOf(".insert(");
-  assert.ok(controle > 0 && refus > controle, "pays contrôlé puis refus");
-  assert.ok(ecriture > refus, "refus avant l'insertion");
-  assert.ok(action.includes("country_id: countryId"), "pays issu du contrôle");
-  assert.ok(action.includes("const targetProvinceId = provinceId;"), "province du formulaire seulement");
+  assert.ok(!action.includes(".insert("), "aucune insertion directe");
+  assert.ok(!action.includes("p_country_id"), "aucun pays envoyé à la fonction");
+  const refusProvince = action.indexOf("if (!provinceId)");
+  const appel = action.indexOf('supabase.rpc("create_production_demand"');
+  assert.ok(refusProvince > 0 && appel > refusProvince, "province du formulaire exigée avant l'appel");
+  assert.ok(action.includes("p_province_id: provinceId,"), "province du formulaire seulement");
   assert.ok(!/reseller\??\.province_id/.test(action), "plus de province du profil reprise en silence");
 });
 

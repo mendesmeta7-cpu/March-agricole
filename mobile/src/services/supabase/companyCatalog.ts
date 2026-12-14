@@ -5,7 +5,7 @@
  * getProductionById) et src/lib/queries/demands.ts (getProductionDemandsAnalysis).
  *
  * - Notes internes des produits : jamais lues (ni la colonne héritée, ni la table privée de la 035,
- *   non appliquée ; D-05 : aucun accès de l'administration).
+ *   appliquée le 2026-12-10 ; D-05 : aucun accès de l'administration).
  * - Productions : toutes celles de la société, brouillons et privées comprises (politique
  *   `productions_select` : membre de la société) ; filtre `company_id` en plus.
  * - Analyse des demandes : lecture séparée ; une panne vaut `null` (« indisponible »), jamais

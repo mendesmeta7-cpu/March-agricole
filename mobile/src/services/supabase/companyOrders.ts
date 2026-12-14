@@ -24,7 +24,7 @@ import { normalizeStatus } from "@/domain/status";
 import { fail, ok, type CompanyOrderService, type Result } from "../contracts";
 import { isMalformedId } from "./campaigns";
 import type { DbClient, DbError } from "./client";
-import { UNAUTHENTICATED_MESSAGE, failFrom, fromThrown, toServiceError } from "./errors";
+import { UNAUTHENTICATED_MESSAGE, UNMASKED_CODES, failFrom, fromThrown, toServiceError } from "./errors";
 import { toUserFacingRpcError } from "./orders";
 import { num, one, text, type Row } from "./resellerShared";
 
@@ -261,7 +261,7 @@ export function createSupabaseCompanyOrderService(db: DbClient): CompanyOrderSer
   /** Refus d'une fonction SQL : réseau et session gardés, refus métier montré, technique masqué. */
   function rpcFailure<T>(error: DbError, fallback: string, message: string): Result<T> {
     const mapped = toServiceError(error, fallback);
-    if (mapped.code === "NETWORK" || mapped.code === "UNAUTHENTICATED") return fail(mapped.code, mapped.message);
+    if (UNMASKED_CODES.has(mapped.code)) return fail(mapped.code, mapped.message);
     return fail("VALIDATION", message);
   }
 

@@ -24,8 +24,8 @@ export interface ServerMessage {
  * src/lib/queries/products.ts (getCatalogProducts, getCompanyProducts) et
  * src/lib/actions/products.ts.
  *
- * Voies de branchement (guide §2.3 S-02, §4) : lectures sous RLS (notes internes exclues tant que
- * la migration 035 n'est pas appliquée) ; ajout, ajout personnalisé (RPC
+ * Voies de branchement (guide §2.3 S-02, §4) : lectures sous RLS (notes internes jamais lues, ni la
+ * colonne héritée, ni la table privée de la migration 035, appliquée le 2026-12-10) ; ajout, ajout personnalisé (RPC
  * create_custom_product_and_associate) et modification en voie C (photo, contrôles) ; archivage,
  * réactivation et retrait en voie B (RLS, contrôle des productions rattachées par le serveur).
  */

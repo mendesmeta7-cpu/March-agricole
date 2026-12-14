@@ -3,6 +3,199 @@
 
 Toutes les modifications notables apportées à ce projet sont consignées dans ce document de manière chronologique.
 
+## [LOT-E-NETTOYAGE] - 2026-12-14
+### Lot E (local) : Chemins Directs des Demandes Retirés, Signatures Vérifiées, Documents de Sécurité à Jour ; Plan G3
+
+- **Web** : `src/lib/actions/demands.ts` n'écrit plus directement dans `demands`. Les quatre actions passent seulement par les fonctions de MP-3a ; un échec rend le message de la fonction ou un repli. Province exigée avant l'appel pour une demande sur production.
+- **Commentaires** mis à l'état réel (034, 035, MP-2, MP-3a, MP-3b, MP-4, MP-5 appliquées) dans 12 fichiers Web et mobile ; aucun texte affiché modifié.
+- **Signatures** : référence de 41 fonctions relevée en lecture seule (`tests/fixtures/rpc-signatures-production.json`) et test `rpcSignatures.test.ts`. 50 appels nommés du Web et du mobile vérifiés, aucun écart ; migrations du dépôt conformes.
+- **Sécurité** : `security-rules.md` (§ 3, § 7, § 10, § 11 nouveau) et audit (état des constats au 2026-12-14 en tête) mis à jour.
+- **Tests** : Web 203 / 203 (2 tests réécrits, 1 remplacé par 2, 6 nouveaux) ; mobile 360 / 360 ; `tsc` 0 / 0.
+- **G3** : plan d'exécution (préalables R-1 à R-4, étapes G3-1 à G3-3, contrôles, tests, dépendances). Verrou mobile inchangé, aucune écriture mobile ouverte.
+- Rien en production ; non déployé ; aucune commande Git.
+- Documentation : ADR-101 ; pilotage § 24.15 ; `development-status.md`.
+
+## [PHASE-3-LOT-D-APPLIQUE] - 2026-12-14
+### Lot D Exécuté : W2 Vérifié, MP-3b Appliquée ; Écriture Directe des Demandes Fermée
+
+- **Décisions** du porteur du projet : messages nouveaux de MP-3a et MP-4 gardés ; lot D lancé.
+- **Observation de W2** en lecture seule : aucune requête `/rest/v1` dans les journaux de l'API depuis MP-3a (pas d'usage réel) ; cache de l'API rechargé seul après MP-3a et MP-4 (42 puis 43 fonctions).
+- **Audit** : le Web déployé n'écrit directement que si la fonction manque ; noms de paramètres conformes ; les seuls écrivains de `demands` en base sont des fonctions `SECURITY DEFINER`.
+- **Critère « W2 vérifié » rempli.**
+- **MP-3b appliquée** à 02:54:53 UTC par `execute_sql`, après revérification de la sauvegarde et des contrôles préalables conformes.
+  - Droits de `demands` : `authenticated=rdm` (ajout et modification directs retirés) ; 0 écart avec l'état attendu ; Security Advisor inchangé ; journaux sans erreur.
+  - Historique de **44 lignes pour 44 fichiers**.
+  - Effet : une demande ne s'écrit plus que par les fonctions de MP-3a (S-04).
+- **Tests** : Web 196 / 196 (test d'état de l'historique pour 44 fichiers) ; mobile 360 / 360.
+- **G3** : migrations toutes appliquées ; reste la recette de W2 au premier usage réel, puis la décision du porteur du projet.
+- Documentation : ADR-100 ; pilotage § 24.14 ; `development-status.md`.
+
+## [PHASE-3-LOT-C-APPLIQUE] - 2026-12-14
+### Lot C Exécuté : MP-3a et MP-4 Appliquées en Production
+
+- **Autorisation** du porteur du projet : « lance le lot C, fait la sauvegarde toi-même ».
+- **Nouvelle sauvegarde** `2026-12-14_022501Z`, faite par l'agent ; le porteur du projet a saisi le mot de passe. A1 à A4 conformes ; configuration remplie et scellée ; A3 code 0.
+- **Contrôles préalables** en lecture seule : 0 écart avec « après MP-5 » ; garde de 41 lignes ; rechargement du cache de l'API actif.
+- **MP-3a appliquée** à 02:32:23 UTC par `execute_sql`.
+  - Contrôles après conformes : 0 écart ; quatre fonctions de demande `SECURITY DEFINER`, réservées aux comptes connectés.
+  - Security Advisor : 1 / 41 / 1, soit les quatre avertissements attendus.
+  - Historique de 42 lignes ; fichier rangé sans modification.
+- **MP-4 appliquée** à 02:36:53 UTC.
+  - Contrôles conformes : 0 écart ; `create_campaign_with_destinations` en `SECURITY INVOKER` ; Security Advisor inchangé.
+  - Historique de **43 lignes pour 43 fichiers**.
+- **Effet** : le Web déployé crée, modifie et annule les demandes, et crée les campagnes, par ces fonctions, chacune en une seule transaction. Aucun droit retiré ; l'écriture directe dans `demands` reste ouverte jusqu'à MP-3b.
+- **Tests** : Web 196 / 196, avec le test d'état de l'historique mis à jour pour 43 fichiers ; mobile 360 / 360.
+- **Messages nouveaux** de MP-3a et de MP-4 considérés comme validés par l'autorisation du lot.
+- Correction de deux mots abîmés dans l'ADR-098.
+- Documentation : ADR-099 ; pilotage § 24.13 ; `development-status.md`.
+
+## [PHASE-3-MP2-MP5-APPLIQUEES] - 2026-12-14
+### MP-2 et MP-5 Appliquées en Production ; Correction V2 des Coordonnées Appliquée ; Lot B Terminé ; Lots C et D Vérifiés au Banc
+
+- **D-P3-4 rendue : variante V2** (porteur du projet, 2026-12-14). MP-2 et MP-5 autorisées par deux autorisations distinctes ; la correction des coordonnées ne l'est pas encore.
+- **Sauvegarde du jour** `2026-12-14_014651Z`, faite par l'agent. Le porteur du projet a saisi le mot de passe. A1 à A4 conformes ; configuration remplie et scellée ; A3 code 0.
+- **MP-2 appliquée** à 01:58:23 UTC par `execute_sql`.
+  - Contrôles préalables et après conformes : relectures sans écart avec les états attendus ; Security Advisor inchangé ; journaux sans erreur.
+  - Historique de 40 lignes ; fichier rangé sans modification.
+  - Effet : type de revendeur obligatoire (S-05) ; plus aucune copie de l'adresse de connexion ni du numéro du compte dans la fiche d'une nouvelle société.
+- **MP-5 appliquée** à 02:00:53 UTC, sous sa forme sans DROP (équivalence prouvée au banc).
+  - D-10 : 0 campagne en défaut ; contrainte posée et validée ; contrôles conformes.
+  - Historique de **41 lignes pour 41 fichiers**.
+  - Effet : la base refuse un minimum de commande supérieur à la quantité mise en vente (S-08).
+- **Tests** : Web 196 / 196, avec le test d'état de l'historique mis à jour pour 41 fichiers ; mobile 360 / 360.
+- **Inventaire corrigé relu en production**, en lecture seule : cohérent ; 5 e-mails, 5 téléphones et 6 sociétés concernés ; aperçu V2 identique.
+- **Correction V2 appliquée** vers 02:15 UTC, sur autorisation du porteur du projet (« fait le toi-même »), après revérification de la sauvegarde.
+  - Bilan conforme : 5 adresses, 5 numéros, 6 sociétés.
+  - Inventaire relu après : **0 copie** ; les coordonnées propres aux sociétés (1 e-mail, 1 téléphone) sont intactes.
+  - Plus aucune coordonnée privée de créateur n'est lisible comme coordonnée publique. **Lot B terminé.**
+- **Lots C et D** : MP-3a, MP-4 et MP-3b sans `DROP`.
+  - Banc sur l'image exacte de la production après MP-5 : 0 anomalie (34/34, 37/37, 8/8, batterie complète, retours arrière exacts).
+  - Contrôle des déclencheurs d'événements préparé.
+- Documentation : ADR-098 ; pilotage § 24.10 à § 24.12 ; `development-status.md`.
+
+## [PHASE-3-LOT-B-INVENTAIRE] - 2026-12-13
+### Inventaire des Coordonnées Lu en Production ; Défaut de l'Inventaire Corrigé ; Comparaison de V1 et V2
+
+- **Inventaire des coordonnées lu en production**, sur autorisation, en lecture seule forcée et en comptages seulement.
+  - 6 sociétés, toutes actives, toutes avec au moins une coordonnée recopiée depuis le compte de leur créateur : 5 adresses et 5 numéros.
+  - Ces coordonnées sont lisibles par l'API par tout utilisateur connecté.
+- **Anomalie de l'inventaire** : les lignes 3 et 8 ne sont pas cohérentes avec les lignes 5 à 7.
+  - Cause : une société a un téléphone renseigné alors que son créateur n'a pas de numéro ; la comparaison donne `NULL` au lieu de « faux ».
+  - Les nombres qui gardent la correction (lignes 3, 4, 8) ne sont pas touchés.
+- **Correction locale** de `supabase/pending/inventaire_contacts_societes.sql` (`coalesce(…, false)`, comme la correction). Original conservé hors dépôt ; variantes `execute_sql` régénérées à part.
+- **Banc des coordonnées v3** : 29 / 29, aucune anomalie.
+  - Le défaut est reproduit avec la même signature qu'en production, et la version corrigée est cohérente.
+  - Les nombres attendus sont identiques dans les deux versions.
+  - V1 et V2 sont conformes, et le téléphone propre de la société d'essai reste intact.
+- **Comparaison de V1 et V2** (pilotage § 24.9) : nombres attendus 3 / 2 / 3 contre 5 / 5 / 6. V1 laisserait 5 copies lisibles ; V2 les retire toutes et laisse 4 sociétés sans coordonnée publique. **V2 recommandée.**
+- **Rien n'est appliqué** : MP-2, MP-5 et la correction attendent chacune une autorisation ; la sauvegarde du jour sera faite par l'agent juste avant MP-2.
+
+## [PHASE-3-MP6-APPLIQUEE] - 2026-12-13
+### Sauvegarde du Jour Faite par l'Agent ; MP-6 Appliquée en Production ; S-12 Fermé ; Lot A Terminé (ADR-097)
+
+- **Sauvegarde du jour** `R:\sauvegardes-radiza\2026-12-13_024406Z`, faite par l'agent avec le kit A à la demande du porteur du projet, qui a saisi lui-même le mot de passe :
+  - A1, A2 et A3 en code 0 ; A4 : 18 / 18 fichiers Storage ;
+  - configuration remplie avec les lectures du connecteur, puis scellée ; A3 relancé : code 0 ;
+  - journal des sauvegardes complété.
+- **Contrôles préalables** (lecture seule) conformes : schéma identique à l'état attendu, historique de 38 lignes, fuite S-12 confirmée (22 zones visibles de tous, dont 19 de campagnes non actives).
+- **MP-6 appliquée** à 02:49:54 UTC par `execute_sql`, en forme `ALTER POLICY`, sans erreur.
+- **Contrôles après** conformes :
+  - relecture : seule la politique `campaign_delivery_zones_select` change, comme prévu par le banc ;
+  - un visiteur ne voit plus que les zones des campagnes actives (3), le revendeur ses zones attendues (3) et le membre celles de sa société (16) ;
+  - Security Advisor inchangé ; aucune erreur dans les journaux PostgreSQL.
+- **Historique** : 39 lignes ; fichier rangé dans `supabase/migrations/` sans modification (39 fichiers pour 39 lignes) ; retour arrière conservé dans `supabase/pending/`.
+- **Tests** : Web 196 / 196, après mise à jour de `tests/unit/c1MigrationHistory.test.ts`, test d'état resté à 37 fichiers depuis le rangement de la 038 ; mobile 360 / 360.
+- **D-P3-5 rendue** : option 2, relecture du code et observation de l'usage réel, sans aucune donnée créée en production.
+- Documentation : ADR-097, pilotage § 24.8, `development-status.md`.
+
+## [PHASE-3-LOT-A-PREPARE] - 2026-12-13
+### Validation Fonctionnelle de la 038 ; Phase 3 en Quatre Grands Lots ; Lot A (MP-6) Préparé et Vérifié au Banc
+
+- **Validation fonctionnelle de la 038** par le porteur du projet, avec trois contrôles Web conformes : fiches de production côté Revendeur, proposition côté Société, recherche d'une commande par numéro. La commande depuis une proposition et la création de campagne n'ont pas été essayées, car elles écrivent en production ; elles ne sont couvertes que par le banc (ADR-096, pilotage § 24.4).
+- **Suite de la phase 3 en quatre grands lots** : A (MP-6), B (MP-2, MP-5, correction des coordonnées), C (MP-3a, MP-4), D (W2, MP-3b). Dépendances vérifiées, ordre conservé (pilotage § 24.5) :
+  - l'inventaire des coordonnées peut être lu dès maintenant ;
+  - MP-5 ne dépend pas de la correction ;
+  - le mode de vérification de W2 est à décider (D-P3-5).
+- **Lot A** (pilotage § 24.6) :
+  - audit des lectures des zones de livraison : aucune correction du code client ;
+  - MP-6 récrite en `ALTER POLICY`, sans `DROP` ;
+  - test d'accès MP-6 pour la production (lecture seule, comptages seulement) ;
+  - scripts d'historique des six migrations restantes, avec une garde indépendante de l'ordre des lots.
+- **Banc v2** (PostgreSQL local, 119 s) :
+  - relecture du départ identique à la production après la 038 (20 objets, 0 écart) ;
+  - équivalence de la forme `ALTER` prouvée ;
+  - fuite S-12 reproduite avant MP-6 et fermée après ;
+  - chaîne MP-6 → MP-3b conforme, aucune régression ;
+  - gardes d'historique conformes ;
+  - six retours arrière d'empreinte et d'historique identiques.
+- **Rien n'est appliqué** : MP-6 attend la sauvegarde du jour et une autorisation explicite.
+
+## [PHASE-3-038-APPLIQUEE] - 2026-12-13
+### Migration 038 Appliquée en Production ; S-09 et S-10 Fermés ; Banc Complet de la Phase 3 Conforme (ADR-096)
+
+- **Relecture du schéma réel** (lecture seule, sur autorisation) : 0 écart sur 13 fonctions entre la production et le dépôt ; D-10 : 0 campagne en défaut sur 18 ; historique 37 lignes.
+- **Test d'accès avant** : fuites S-09 (visiteur) et S-10 (revendeur hors de la société) confirmées en production.
+- **Banc complet** (PostgreSQL local, 96 s) :
+  - chaque test passe en entier après sa migration : 038 19/19, MP-6 9/9, MP-2 16/16, MP-5 12/12, MP-3a 34/34, MP-4 37/37, MP-3b 8/8 ;
+  - aucune régression ;
+  - 7 retours arrière d'empreinte identique.
+- **038 appliquée** le 2026-12-13 vers 01:45 UTC par `execute_sql`, avec une exception écrite à D-01 (aucune sauvegarde datée du jour trouvée).
+- **Contrôles après** :
+  - 7 empreintes conformes ;
+  - S-09 et S-10 fermés ;
+  - non-régressions conformes ;
+  - aucune écriture ;
+  - Security Advisor inchangé ; aucune erreur PostgreSQL.
+- **Historique** : 38 lignes ; fichier déplacé vers `supabase/migrations/` (38 fichiers).
+- **Restent** : contrôles Web du porteur du projet ; suite de la chaîne (MP-6 → MP-3b), chaque migration sur autorisation distincte avec la sauvegarde du jour.
+
+## [G2-VALIDEE-PHASE-3] - 2026-12-12
+### G2 Validée après la Séance d'Essai Mobile et l'Analyse des Journaux Supabase ; Exécution de la Phase 3 Commencée (ADR-095)
+
+- **Séance d'essai sur le téléphone** faite par le porteur du projet avec Expo Go. Connexions Société et Revendeur réussies, tous les écrans parcourus, « Tout fonctionne comme prévu », aucune écriture passée.
+- **Journaux Supabase analysés** par l'agent (`query_logs`, lecture seule ; 03:30 à 22:25 UTC) :
+  - 144 requêtes du mobile, toutes en 200 ou 204 : 115 `GET`, 6 `HEAD`, 3 connexions, 2 déconnexions de portée locale, 18 appels aux fonctions autorisées (`get_campaigns_available_quantity` 17, `get_productions_campaign_availability` 1) ;
+  - aucune écriture de table ou de stockage, aucune autre fonction, aucune inscription ni récupération de mot de passe, aucune erreur 4xx, 5xx ou PostgreSQL ;
+  - Security Advisor et historique (37 migrations) inchangés.
+- **G2 validée, état 3 sur 3**, sur l'instruction écrite du porteur du projet donnée avant l'analyse. Observations O-1 à O-4, aucune bloquante (pilotage § 24.1).
+- **Inchangé** :
+  - verrou des écritures du mobile maintenu ;
+  - risques S-04, S-06, S-09, S-10 et S-12 ouverts ;
+  - G3 et G5 non franchies.
+- **Phase 3** : exécution commencée en local par la 038 (pilotage § 24.2). Aucune migration appliquée en production.
+
+## [W1-CONTROLEE-G2-LOT-MOBILE] - 2026-12-12
+### W1 Publiée et Contrôlée ; G2 Autorisée ; Verrou des Écritures du Mobile ; D-21 Validée ; `mobile/.env.local` Créé (G2 en attente des essais réels)
+
+- **W1 publiée** par le porteur du projet : commit `eb97573`, fusion `6b7988e` (PR n° 5, 2026-12-12 à 00:40 UTC). Déploiement « Current » confirmé dans Vercel, Node.js 24.x.
+- **Contrôle après W1** en lecture seule, conforme :
+  - code publié identique à la liste validée ; A-1 en ligne ;
+  - notes privées et dépôts refusés aux visiteurs ;
+  - Security Advisor inchangé ; 036 non appliquée.
+- **Correction documentaire** : `c0b4889` avait déjà été fusionné le 2026-11-20 (PR n° 4, `0bff73a`). Point de retour arrière probable : `0bff73a` (procédure W1 § 9, pilotage § 23.1).
+- **Recette Web** déclarée par le porteur du projet :
+  - validés : campagnes, commandes, QR, annulation, notes privées, demandes ;
+  - en réserve : profil et adresse publique de la Société ;
+  - toujours à valider : lots P, 6B, 7, finitions et A5.
+- **G2 autorisée** (ADR-094) pour une première connexion mobile contrôlée, avec les comptes et les données d'essai existants.
+- **Lot G2 (mobile)** :
+  - verrou des écritures `writeGate.ts` : lectures, session et 3 fonctions de lecture seulement ; tout le reste est refusé avant l'envoi ;
+  - `UNMASKED_CODES` ;
+  - D-21 validée : l'aperçu se ferme dès qu'une session réelle existe ;
+  - audit du schéma conforme ;
+  - 360/360, TypeScript 0 erreur.
+- **`mobile/.env.local`** créé par script à partir du `.env.local` du Web : 3 variables, valeurs jamais affichées, aucun secret. Vérificateur sans alerte ; exclusion Git confirmée.
+- **Guide mobile § 7.17** :
+  - correction : aucun chemin direct sur le mobile quand une fonction manque ;
+  - états de G2 ;
+  - commandes de démarrage, réservées au porteur du projet ;
+  - essais A à D.
+- **Harmonisation** (seconde autorisation du même jour) :
+  - feuille de route : D-21 rendue (§ 10.5, § 17) ;
+  - pilotage § 22.10 : annoté ;
+  - procédure W1 § 0, 3, 10 et 11 : production `6b7988e`, retour arrière probable `0bff73a`, PR n° 5 limitée au commit W1.
+- **État** : G2 préparée côté code, en attente des essais réels (séance sur le téléphone par le porteur du projet), **non validée**. Aucune migration, aucun SQL, aucune configuration Supabase modifiée, aucun commit.
+
 ## [W1-PUSH-PREPARE] - 2026-12-11
 ### Préparation Finale du Push et de la Fusion de W1 (rien exécuté)
 

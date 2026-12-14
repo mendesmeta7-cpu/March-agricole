@@ -2,7 +2,15 @@
 -- INVENTAIRE DES COORDONNÉES RECOPIÉES DANS LES SOCIÉTÉS — LECTURE SEULE, COMPTAGES SEULEMENT
 -- ============================================================================
 -- Préparé le 2026-12-03, refondu le 2026-12-06 (demande du propriétaire : catégories et
--- chevauchements). NON EXÉCUTÉ.
+-- chevauchements). Lu une fois en production le 2026-12-13, sur autorisation, dans sa version du
+-- 2026-12-06 (variante execute_sql), qui comportait le défaut corrigé ci-dessous.
+--
+-- Correction du 2026-12-13 : email_copie et tel_copie passent par coalesce(…, false), comme dans
+-- correction_contacts_societes.sql. Sans elle, une société au téléphone renseigné dont le créateur
+-- n'a pas de numéro (tel_createur NULL) donnait tel_copie = NULL, et non « faux » : elle disparaissait
+-- des lignes 6, 7, 9, 12 et 13 (NOT NULL = NULL). Les lignes 3, 4, 5 et 8, qui fixent les nombres
+-- attendus de la correction, n'étaient pas touchées : « vrai ET inconnu » et « inconnu » ne comptent
+-- pas, « vrai OU inconnu » compte, exactement comme dans la correction.
 --
 -- Une « copie » est une coordonnée publique de la société égale à la coordonnée privée de son
 -- créateur : companies.email = adresse de connexion (auth.users.email), comparée sans casse ni
@@ -40,8 +48,8 @@ WITH s AS (
     LEFT JOIN public.profiles p ON p.id = c.created_by
 ), f AS (
     SELECT s.*,
-           (email_societe IS NOT NULL AND email_societe = email_createur) AS email_copie,
-           (tel_societe IS NOT NULL AND tel_societe = tel_createur)       AS tel_copie,
+           coalesce(email_societe IS NOT NULL AND email_societe = email_createur, false) AS email_copie,
+           coalesce(tel_societe IS NOT NULL AND tel_societe = tel_createur, false)       AS tel_copie,
            EXISTS (SELECT 1 FROM public.company_members m JOIN auth.users mu ON mu.id = m.user_id
                    WHERE m.company_id = s.id AND m.user_id IS DISTINCT FROM s.created_by
                      AND lower(btrim(mu.email)) = s.email_societe)      AS email_autre_membre,

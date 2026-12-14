@@ -25,7 +25,7 @@ import { normalizeStatus } from "@/domain/status";
 import { fail, ok, type OrderService, type Result } from "../contracts";
 import { isMalformedId } from "./campaigns";
 import type { DbClient } from "./client";
-import { UNAUTHENTICATED_MESSAGE, failFrom, fromThrown, toServiceError } from "./errors";
+import { UNAUTHENTICATED_MESSAGE, UNMASKED_CODES, failFrom, fromThrown, toServiceError } from "./errors";
 import { num, one, text, toCompanySummary, type Row } from "./resellerShared";
 
 export const ORDERS_LOAD_FAILED_MESSAGE = "Impossible de charger vos commandes.";
@@ -437,7 +437,7 @@ export function createSupabaseOrderService(db: DbClient): OrderService {
         });
         if (error) {
           const mapped = toServiceError(error, CREATE_ORDER_FAILED_MESSAGE);
-          if (mapped.code === "NETWORK" || mapped.code === "UNAUTHENTICATED") return fail(mapped.code, mapped.message);
+          if (UNMASKED_CODES.has(mapped.code)) return fail(mapped.code, mapped.message);
           return fail("VALIDATION", createOrderErrorMessage(error.message));
         }
         const created = one(data);
@@ -460,7 +460,7 @@ export function createSupabaseOrderService(db: DbClient): OrderService {
         });
         if (error) {
           const mapped = toServiceError(error, CANCEL_ORDER_FAILED_MESSAGE);
-          if (mapped.code === "NETWORK" || mapped.code === "UNAUTHENTICATED") return fail(mapped.code, mapped.message);
+          if (UNMASKED_CODES.has(mapped.code)) return fail(mapped.code, mapped.message);
           return fail("VALIDATION", toUserFacingRpcError(error.message, CANCEL_ORDER_FAILED_MESSAGE));
         }
         return ok(undefined);
@@ -499,7 +499,7 @@ export function createSupabaseOrderService(db: DbClient): OrderService {
         });
         if (error) {
           const mapped = toServiceError(error, CREATE_ORDER_FAILED_MESSAGE);
-          if (mapped.code === "NETWORK" || mapped.code === "UNAUTHENTICATED") return fail(mapped.code, mapped.message);
+          if (UNMASKED_CODES.has(mapped.code)) return fail(mapped.code, mapped.message);
           return fail("VALIDATION", proposalOrderErrorMessage(error.message));
         }
         const created = one(data);

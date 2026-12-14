@@ -11,17 +11,14 @@ import { useSession } from "@/session/SessionProvider";
  *
  * Exception de développement (ADR-077, étendue par l'ADR-081) : l'aperçu de démonstration ouvre,
  * sans session, le seul espace choisi (Revendeur ou Société), avec les services de démonstration.
- * Il n'existe pas hors de `__DEV__` (preview/store.ts).
+ * Il n'existe pas hors de `__DEV__` (preview/store.ts). Avec une session réelle, l'aperçu n'ouvre
+ * rien (D-21) : seul le rôle de la session compte.
  */
 export function SpaceGuard({ space, children }: { space: MobileSpace; children: ReactNode }) {
   const { state } = useSession();
   const previewSpace = usePreviewSpace();
-  const allowed =
-    previewSpace === space ||
-    (state.status === "ready" &&
-      state.session !== null &&
-      state.session.role === space &&
-      state.session.onboardingCompleted);
+  const session = state.status === "ready" ? state.session : null;
+  const allowed = session ? session.role === space && session.onboardingCompleted : previewSpace === space;
 
   if (!allowed) return <Redirect href="/" />;
   return <>{children}</>;

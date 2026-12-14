@@ -6,13 +6,15 @@ Sources : dépôt local (fichiers et dates seulement), `docs/mobile-development-
 
 ## 0. En bref
 
+*Mise à jour du 2026-12-12 (ADR-094) : **W1 est publiée**. Le porteur du projet a fait le commit W1 `eb97573`, puis la PR n° 5, fusionnée dans `main` le 2026-12-12 à 00:40 UTC (`6b7988e`). Cette procédure sert désormais d'archive. Les valeurs fondées sur des références locales périmées sont corrigées aux § 0, 3, 9, 10 et 11.*
+
 | Point | Réponse |
 | :--- | :--- |
-| Version de Node sur Vercel | **24.x**, retenue le 2026-12-11 (§ 1) ; réglage à faire par vous dans Vercel |
+| Version de Node sur Vercel | **24.x**, retenue le 2026-12-11 (§ 1). Réglée par vous : le déploiement « Current » tourne en Node.js 24.x (confirmé le 2026-12-12) |
 | Branche | `preparation/deploiement-v1`, puis fusion dans `main`, branche de production de Vercel par défaut (§ 2) |
-| Commit de la production actuelle | Attendu `473d45b` (tête de `main`) ; à confirmer dans Vercel avant toute opération : c'est le point de retour arrière (§ 3, § 9) |
-| Fichiers du prochain commit | **Vérifiés avec Git le 2026-12-11 : 408 entrées** (96 modifiées, 311 ajoutées, 1 renommée) ; liste validée de 409 chemins (§ 9). Les estimations du § 4 sont remplacées par le § 9 |
-| Commandes et fusion | § 10 (commandes exactes, à exécuter par vous) et § 11 (Pull Request, prévisualisation, fusion) |
+| Commit de la production | **Depuis le 2026-12-12 : `6b7988e`**, fusion de W1 ; « Current » confirmé par vous. Avant W1 : probablement `0bff73a`, fusion de la PR n° 4 du 2026-11-20 ; c'est le point de retour arrière, à relever dans Vercel. ~~Attendu `473d45b` (tête de `main`)~~ : valeur tirée de références locales périmées (§ 3, § 9) |
+| Fichiers du prochain commit | **Vérifiés avec Git le 2026-12-11 : 408 entrées** (96 modifiées, 311 ajoutées, 1 renommée) ; liste validée de 409 chemins (§ 9). Les estimations du § 4 sont remplacées par le § 9. Le commit W1 `eb97573` publié contient exactement ces 408 entrées |
+| Commandes et fusion | § 10 (commandes exactes) et § 11 (Pull Request, prévisualisation, fusion) : **exécutés par vous**, W1 publiée le 2026-12-12 |
 | À ne pas publier | Rien à exclure à la main : les fichiers sensibles sont déjà ignorés, `.claude/scheduled_tasks.lock` compris (§ 9). **Dépôt rendu privé par le porteur du projet le 2026-12-11** (option A du § 5) : `pending/` et l'audit peuvent rester |
 | Déploiement automatique | Push sur une autre branche que `main` : déploiement de **prévisualisation**. Push ou fusion sur `main` : déploiement de **production**, sauf réglage contraire dans Vercel (§ 6) |
 
@@ -62,6 +64,12 @@ git log --oneline HEAD..origin/main      # commits de main absents de la branche
 L'agent ne peut pas l'établir : l'état de GitHub et de Vercel n'a pas été consulté, et les références locales peuvent être en retard (constat du 2026-11-07 : `main` local `a8cd7cf`, GitHub `3937b1c`). Faits connus : `main` = `473d45b` localement depuis le 2026-11-20 ; branche de préparation = `c0b4889`.
 
 **À relever par vous avant tout commit** : Vercel › Deployments › déploiement de production marqué « Current » : branche et SHA du commit. Notez-le. C'est la version de retour arrière (« Instant Rollback » ou promotion du déploiement précédent), compatible avec la base actuelle (vérifié les 2026-12-09 et 2026-12-10, procédure de la séance 3 § 5).
+
+**Corrigé le 2026-12-12 (§ 9, ADR-094).** Le contrôle après W1 a lu GitHub, avec `ls-remote` et un clone jetable hors du dépôt.
+* Depuis le 2026-11-20, `main` valait `0bff73a` : la fusion de la PR n° 4, qui apportait `c0b4889`. Les « faits connus » ci-dessus reposaient sur des références locales périmées.
+* Avant W1, la production servait donc probablement `0bff73a`. Ce déploiement est le point de retour arrière de W1 : déploiement de production qui précède « Current » dans Vercel › Deployments, à relever par vous.
+* Depuis le 2026-12-12, la production sert `6b7988e` (« Current », confirmé par vous).
+* W1 n'a appliqué aucune migration : un retour arrière ne demanderait aucune opération en base.
 
 ## 4. Fichiers du prochain commit
 
@@ -144,15 +152,30 @@ L'URL du projet Supabase et la clé `anon` sont publiques de toute façon (fichi
 
 *Sur demande du porteur du projet. Commandes Git **en lecture seule** uniquement (`status`, `diff`, `log`, `ls-tree`, `rev-parse`, `hash-object` sans écriture, `check-ignore`, `ls-files`), lancées avec `GIT_OPTIONAL_LOCKS=0` pour que Git ne réécrive même pas son index. Aucun `add`, `commit`, `fetch`, `push`, `merge`, `reset` ni `checkout`. Le dépôt distant n'a pas été lu : il est privé, `gh` est absent, et le gestionnaire d'identifiants n'a pas d'accès enregistré utilisable sans fenêtre de connexion. Résultats bruts : `D:\radiza-build-w1\_controle\git-*.tsv` et `w1-*.txt` (hors dépôt).*
 
+**Correction du 2026-12-12, après la publication (ADR-094, pilotage § 23.1).** Ce relevé reposait sur les références locales de `main`, périmées depuis le 2026-11-20. L'historique réel a été lu sur GitHub le 2026-12-12, avec `ls-remote` et un clone jetable sans contenu de fichiers, hors du dépôt :
+
+| Commit | Parents | Date (Git, +01:00) | Objet |
+| :--- | :--- | :--- | :--- |
+| `6b7988e` | `0bff73a`, `eb97573` | 2026-12-12 01:40 (00:40 UTC) | Fusion de la PR n° 5 (W1) ; arbre identique à celui de `eb97573` |
+| `eb97573` | `c0b4889` | 2026-12-11 20:06 | Commit W1 : 408 entrées, exactement la liste validée |
+| `0bff73a` | `473d45b`, `c0b4889` | 2026-11-20 01:52 | Fusion de la PR n° 4, qui apportait `c0b4889` |
+| `c0b4889` | `439c262` | 2026-11-20 00:58 | « nouveau depot » |
+
+Conséquences :
+* **`c0b4889` avait déjà été fusionné dans `main` le 2026-11-20** (PR n° 4). Les lignes « Commits de la branche absents de `main` » et « Écart avec la production » du tableau ci-dessous étaient donc fausses. La PR n° 5 ne portait que le commit W1.
+* **Point de retour arrière de W1** : le déploiement de production précédent, probablement `0bff73a` et non `473d45b`. À relever dans Vercel.
+* **Production depuis le 2026-12-12** : `6b7988e`. Le porteur du projet a confirmé le déploiement « Current » sur ce commit, avec Node.js 24.x.
+* **Autres sections** : les mêmes valeurs périmées figuraient au § 0 (commit de la production), au § 3, au § 10 (valeurs attendues de l'étape 1 : `473d45b`, « 3 1 ») et au § 11 (2 commits, environ 597 fichiers, retour arrière vers `473d45b`). Elles ont été corrigées en place le même jour, sur la seconde autorisation du porteur du projet. W1 étant publiée, la procédure sert d'archive.
+
 | Vérification | Résultat |
 | :--- | :--- |
 | Branche active | `preparation/deploiement-v1`, `HEAD` = `c0b4889` (« nouveau depot »), suivie par `origin/preparation/deploiement-v1` = `c0b4889` (références locales) |
-| `main` | `473d45b` = fusion de la PR n° 3, suivie par `origin/main` = `473d45b` (références locales, dernier `fetch` le 2026-11-20) |
-| Commits de `main` absents de la branche | 3 commits de fusion (`3937b1c`, `ef13baf`, `473d45b`, PR n° 1 à 3) ; **leur contenu est identique** à `439c262` (`git diff 439c262 473d45b` vide) : ils n'apportent aucun changement |
-| Commits de la branche absents de `main` | `c0b4889` (269 fichiers : 171 modifiés, 98 ajoutés), poussé le 2026-11-20, **jamais fusionné** |
-| Conflits à la fusion | **Aucun possible** si `origin/main` est toujours `473d45b` : base commune `439c262`, et `main` n'a aucun changement propre depuis. À confirmer après votre `git fetch` (§ 10, étape 1) |
-| Commit en production | Attendu : `473d45b` (tête de `main`, branche de production). À confirmer dans Vercel (Deployments, production « Current ») |
-| Écart avec la production | La PR montrera environ **597 fichiers** : `c0b4889` (déjà poussé, non fusionné) + le commit W1. Seule route nouvelle : `/auth/confirm` |
+| `main` | `473d45b` = fusion de la PR n° 3, suivie par `origin/main` = `473d45b` (références locales, dernier `fetch` le 2026-11-20). **Périmé** : sur GitHub, `main` valait `0bff73a` depuis le 2026-11-20 (PR n° 4) ; il vaut `6b7988e` depuis le 2026-12-12 (PR n° 5) |
+| Commits de `main` absents de la branche | 3 commits de fusion (`3937b1c`, `ef13baf`, `473d45b`, PR n° 1 à 3) ; **leur contenu est identique** à `439c262` (`git diff 439c262 473d45b` vide) : ils n'apportent aucun changement. **Incomplet** : `0bff73a` (PR n° 4) manquait aussi, faute de `fetch` |
+| Commits de la branche absents de `main` | ~~`c0b4889` (269 fichiers : 171 modifiés, 98 ajoutés), poussé le 2026-11-20, **jamais fusionné**~~ **Corrigé le 2026-12-12** : `c0b4889` (269 fichiers : 171 modifiés, 98 ajoutés) avait été fusionné le 2026-11-20 par la PR n° 4 (`0bff73a`). Avant le commit W1, aucun commit de la branche n'était absent de `main` |
+| Conflits à la fusion | **Aucun possible** si `origin/main` est toujours `473d45b` : base commune `439c262`, et `main` n'a aucun changement propre depuis. À confirmer après votre `git fetch` (§ 10, étape 1). **Constat du 2026-12-12** : fusion de W1 faite (PR n° 5) ; l'arbre du commit de fusion `6b7988e` est identique à celui du commit W1 `eb97573` |
+| Commit en production | ~~Attendu : `473d45b` (tête de `main`, branche de production)~~ **Corrigé le 2026-12-12** : avant W1, probablement `0bff73a`, à relever dans Vercel (point de retour arrière) ; depuis le 2026-12-12, `6b7988e` (« Current », confirmé par le porteur du projet) |
+| Écart avec la production | ~~La PR montrera environ **597 fichiers** : `c0b4889` (déjà poussé, non fusionné) + le commit W1~~ **Corrigé le 2026-12-12** : `c0b4889` étant déjà dans `main`, la PR n° 5 ne portait que le commit W1. Seule route nouvelle : `/auth/confirm` |
 | État de la copie de travail | 418 entrées dans `git status` : 105 « modifiés », 1 supprimé, 312 non suivis. 9 « modifiés » n'ont **aucun changement de contenu** (même empreinte que dans Git ; date changée lors de leur réécriture en LF le 2026-11-20) : `git add` ne les retiendra pas |
 | Déplacement | `supabase/pending/20261118000034_revoke_anon_select_campaign_depots.sql` → `supabase/migrations/`, contenu identique (blob `abffab1d…`) : **renommage R100**. La 035 et la 037 de `pending/` n'avaient jamais été commitées : simples ajouts dans `migrations/` |
 | Fins de ligne | `core.autocrlf=true` : Git enregistre en LF. Les avertissements « LF will be replaced by CRLF » ne concernent que le disque local, pas le contenu publié |
@@ -162,7 +185,7 @@ L'URL du projet Supabase et la clé `anon` sont publiques de toute façon (fichi
 | Secrets dans les 408 fichiers | Aucun jeton JWT, aucune clé `sb_secret_`, aucune adresse PostgreSQL avec mot de passe, aucune clé privée. `mobile/.env.example` sans valeur ; `mobile/app.json` sans clé. Téléphones : exemples ou valeurs de test ; e-mails fictifs, sauf l'identifiant du compte administrateur. Aucun fichier de plus de 1 Mo. Binaires : 3 bannières de l'aperçu mobile, recadrées depuis la page d'accueil du Web |
 | Secrets dans l'historique déjà poussé (public jusqu'au 2026-12-11) | 20 jetons JWT, **tous `anon`** (clé publique par nature), retirés par `6b5e24c`. Mots de passe littéraux : celui du compte administrateur (`3108150`), **changé le 2026-11-06** (`docs/security-rules.md`) ; une suite de tests AUTH-6 sur simulateur, avec des comptes fictifs `@radiza.test` ; et **2 valeurs non identifiées** dans `0a66d81` (`scripts/test-phase2.mjs`, septembre) |
 | Contrôles automatiques GitHub | Aucun workflow (`.github/` absent) : seul le contrôle de Vercel apparaîtra sur la PR |
-| Identité Git locale | **`Votre Nom` avec une adresse `@exemple.com`** (modèle jamais rempli), auteur de tous les commits locaux ; les fusions faites sur GitHub sont signées « Mendes Meta ». Risque pour un dépôt privé sur l'offre Hobby de Vercel : déploiement de prévisualisation bloqué si l'auteur du commit n'est pas reconnu. À régler avant le commit (§ 10, étape 2) |
+| Identité Git locale | **`Votre Nom` avec une adresse `@exemple.com`** (modèle jamais rempli), auteur de tous les commits locaux ; les fusions faites sur GitHub sont signées « Mendes Meta ». Risque pour un dépôt privé sur l'offre Hobby de Vercel : déploiement de prévisualisation bloqué si l'auteur du commit n'est pas reconnu. À régler avant le commit (§ 10, étape 2). **Constat du 2026-12-12** : le commit W1 `eb97573` porte encore l'auteur « Votre Nom » ; la fusion `6b7988e` est signée « Mendes Meta », et le déploiement de production a eu lieu |
 
 **Contenu exact du commit W1** (408 entrées : 96 modifiés, 311 ajoutés, 1 renommé ; liste : `D:\radiza-build-w1\_controle\w1-liste-validee.txt`, 409 chemins en comptant l'ancien emplacement de la 034, SHA-256 `7837e66a975cc366…`) :
 
@@ -183,7 +206,9 @@ L'URL du projet Supabase et la clé `anon` sont publiques de toute façon (fichi
 
 ## 10. Commandes à exécuter par vous (PowerShell, dans `D:\Marché agricole`), dans cet ordre
 
-**Avant tout, dans Vercel** : Settings › Build and Deployment › Node.js Version = **24.x** (ADR-093) ; variables de l'environnement Preview présentes (§ 6) ; commit de la production « Current » relevé (attendu `473d45b`).
+*Note du 2026-12-12 (ADR-094) : ces commandes ont été exécutées par vous, et W1 est publiée (commit `eb97573`, fusion `6b7988e`). Les valeurs attendues fondées sur `473d45b` étaient périmées (voir la note de l'étape 1 et le § 9). Section conservée comme archive.*
+
+**Avant tout, dans Vercel** : Settings › Build and Deployment › Node.js Version = **24.x** (ADR-093) ; variables de l'environnement Preview présentes (§ 6) ; commit de la production « Current » relevé (attendu `473d45b` ; **en réalité probablement `0bff73a`**, § 3 et § 9).
 
 **Étape 1 — Branche et état du distant**
 
@@ -195,15 +220,22 @@ git fetch origin
 git status -sb | Select-Object -First 1
 #   attendu : ## preparation/deploiement-v1...origin/preparation/deploiement-v1   (sans [ahead] ni [behind])
 git rev-parse --short origin/main
-#   attendu : 473d45b
+#   attendu : 473d45b   (périmé : 0bff73a sur GitHub, voir la note ci-dessous)
 git rev-parse --short origin/preparation/deploiement-v1
 #   attendu : c0b4889
 git rev-list --left-right --count origin/main...HEAD
-#   attendu : 3   1
+#   attendu : 3   1   (périmé, voir la note ci-dessous)
 git diff --quiet 439c262 origin/main; if ($LASTEXITCODE -eq 0) { "main sans changement propre : aucun conflit possible" } else { "ARRET : main a changé" }
 ```
 
 Si une valeur diffère, **arrêtez-vous** et transmettez-moi la sortie.
+
+**Note du 2026-12-12.** Ces valeurs attendues reposaient sur des références locales périmées. Sur GitHub, `origin/main` valait `0bff73a`, fusion de la PR n° 4, qui contenait déjà `c0b4889`. L'étape 1 aurait donc affiché :
+* `0bff73a` au lieu de `473d45b` ;
+* un autre décompte que « 3 1 » ;
+* le message « ARRET ». En effet, le contenu de `main` différait de `439c262` parce qu'il contenait déjà `c0b4889`, et non à cause d'un changement propre à `main`.
+
+Aucun conflit n'était possible : la fusion de W1 a donné un arbre identique à celui du commit W1 (§ 9).
 
 **Étape 2 — Identité de l'auteur (décision à vous ; modifie seulement `.git/config` de ce dépôt)**
 
@@ -266,6 +298,8 @@ git status -sb | Select-Object -First 1
 
 Avant le push, `git reset --soft HEAD~1` annule le commit en gardant les fichiers ajoutés.
 
+*Constat du 2026-12-12 : le commit W1 publié, `eb97573`, contient exactement les 408 entrées de la liste validée. Il porte le message « commit ven.11 déc » et l'auteur « Votre Nom », et non le message préparé.*
+
 **Étape 6 — Push de la branche (pas de `main`, jamais `--force`)**
 
 ```powershell
@@ -277,10 +311,12 @@ Si le push est refusé, **ne forcez pas** : transmettez-moi le message. Ce push 
 
 ## 11. Pull Request et fusion sur GitHub (par vous)
 
+*Note du 2026-12-12 (ADR-094) : étapes réalisées par vous. PR n° 5 fusionnée le 2026-12-12 à 00:40 UTC (`6b7988e`) ; « Current » et Node.js 24.x confirmés. Les points 2, 6, 7 et 8 sont corrigés ci-dessous.*
+
 1. **Créer la PR** : sur la page du dépôt, bouton « Compare & pull request », ou Pull requests › New pull request. **base : `main`**, **compare : `preparation/deploiement-v1`**. Titre : « W1 : publication du Web local ». Description : coller le message du commit (sans la dernière ligne si vous le souhaitez) et ajouter « Ne pas fusionner avant la validation de la prévisualisation ». Créer la PR **sans la fusionner**.
 2. **Vérifier les changements** :
-   * l'onglet Commits montre **2 commits** (`c0b4889`, puis W1) ;
-   * l'onglet Files changed montre environ **597 fichiers** ;
+   * ~~l'onglet Commits montre **2 commits** (`c0b4889`, puis W1)~~ **Corrigé le 2026-12-12** : `c0b4889` étant déjà dans `main` (PR n° 4), la PR ne montrait que le commit W1 ;
+   * ~~l'onglet Files changed montre environ **597 fichiers**~~ **Corrigé** : les fichiers du seul commit W1, soit les 408 entrées de la liste validée ;
    * à contrôler en priorité : `next.config.mjs`, `src/app/auth/confirm/route.ts`, `src/app/dashboard/reseller/page.tsx`, `src/lib/actions/demands.ts`, `src/lib/actions/campaigns.ts`, `src/lib/actions/products.ts`, `src/lib/queries/products.ts`, `supabase/migrations/` (3 fichiers ajoutés, dont la 034 renommée) ;
    * aucun `.env.local`, `.next/`, `node_modules/` ni `.claude/`.
 3. **Conflits et contrôles** : l'encadré du bas doit indiquer « This branch has no conflicts with the base branch ». Seul contrôle attendu : celui de Vercel (pas de workflow GitHub). En cas de conflit ou de « Deployment Blocked », **arrêtez-vous**.
@@ -289,10 +325,10 @@ Si le push est refusé, **ne forcez pas** : transmettez-moi le message. Ce push 
    * **site de prévisualisation**, en visiteur, protégé par votre connexion Vercel : l'accueil, `/login`, `/privacy` et `/terms` s'affichent ; `/dashboard/reseller` renvoie vers `/login?redirect=/dashboard/reseller` ; `/auth/confirm` renvoie vers `/login?error=invalid_link`, avec l'en-tête `Referrer-Policy: no-referrer` (outils de développement, onglet Réseau) ;
    * la prévisualisation lit la **base de production** (environnement unique) : n'y faites **aucune écriture** ; la recette avec écritures se fait en production après la fusion.
 5. **Attendre votre validation** : vous me transmettez le résultat ; nous décidons ensemble de la fusion.
-6. **Fusion (par vous)** : « **Create a merge commit** », comme pour les PR n° 1 à 3, puis Confirm merge. Ne supprimez pas la branche `preparation/deploiement-v1`. La fusion déclenche le **déploiement de production**.
+6. **Fusion (par vous)** : « **Create a merge commit** », comme pour les PR n° 1 à 4, puis Confirm merge. Ne supprimez pas la branche `preparation/deploiement-v1`. La fusion déclenche le **déploiement de production**.
 7. **Après la fusion, dans Vercel** :
    * le déploiement de production passe à « Ready », sur le commit de fusion « Merge pull request #… » ;
    * le domaine de production répond ; `/auth/confirm` renvoie `Referrer-Policy: no-referrer`, preuve que W1 est en ligne ;
    * recette en ligne (procédure de la séance 3, § 4), avec la validation des lots P, 6B, 7, finitions et A5 (option A, ADR-092) ;
-   * contrôles en lecture par l'agent, sur votre autorisation « Contrôles après W1 ».
-8. **Retour arrière** : Vercel › Deployments › déploiement de production précédent (`473d45b`) › Instant Rollback, ou « Promote to Production ». Base inchangée par W1.
+   * contrôles en lecture par l'agent, sur votre autorisation « Contrôles après W1 » : **faits le 2026-12-12, conformes** (pilotage § 23.1).
+8. **Retour arrière** : Vercel › Deployments › déploiement de production précédent ~~(`473d45b`)~~ (**probablement `0bff73a`**, à vérifier dans Vercel ; § 3 et § 9) › Instant Rollback, ou « Promote to Production ». Base inchangée par W1.

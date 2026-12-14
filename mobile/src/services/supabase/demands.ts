@@ -9,11 +9,13 @@
  * - Propositions : celles que la RLS de `demand_responses` laisse lire à l'auteur de la demande.
  *   Sociétés : nom seulement (aucune coordonnée lue).
  * - Écritures : les fonctions de MP-3a seulement (create_general_demand, create_production_demand,
- *   update_demand, cancel_demand ; supabase/pending/20261206000042_mp3a_demandes_par_rpc.sql), avec
- *   les paramètres du Web W2 (src/lib/actions/demands.ts). Elles refont tous les contrôles en base
- *   et notifient les sociétés dans la même transaction ; leurs refus (P0001) sont montrés tels quels.
- *   Aucune écriture directe dans `demands` (S-04, fermée par MP-3b). Tant que MP-3a n'est pas
- *   appliquée, la fonction est absente : NOT_CONNECTED, rien n'est écrit.
+ *   update_demand, cancel_demand ; supabase/migrations/20261206000042_mp3a_demandes_par_rpc.sql,
+ *   appliquée en production le 2026-12-14, ADR-099), avec les paramètres du Web
+ *   (src/lib/actions/demands.ts). Elles refont tous les contrôles en base et notifient les sociétés
+ *   dans la même transaction ; leurs refus (P0001) sont montrés tels quels. Aucune écriture directe
+ *   dans `demands` : MP-3b l'a fermée en base le 2026-12-14 (S-04, ADR-100). Base sans MP-3a
+ *   (fonction absente) : NOT_CONNECTED, rien n'est écrit. Toutes ces écritures restent refusées sur le
+ *   téléphone par le verrou `writeGate.ts` tant que la porte G3 n'est pas franchie.
  * - Non envoyés, comme sur le Web : société ciblée d'une demande générale et date d'une demande sur
  *   production (guide mobile §7.10).
  */
@@ -50,7 +52,7 @@ export const GENERAL_DEMAND_FAILED_MESSAGE =
 export const PRODUCTION_DEMAND_FAILED_MESSAGE = "L'enregistrement de votre demande a échoué. Veuillez réessayer.";
 export const DEMAND_UPDATE_FAILED_MESSAGE = "La modification de la demande a échoué. Veuillez réessayer.";
 export const DEMAND_CANCEL_FAILED_MESSAGE = "L'annulation de la demande a échoué. Veuillez réessayer.";
-/** Fonctions de MP-3a absentes de la base (migration non appliquée) : rien n'est écrit. */
+/** Fonctions de MP-3a absentes de la base (base où la migration n'est pas appliquée) : rien n'est écrit. */
 export const DEMAND_WRITES_NOT_AVAILABLE_MESSAGE =
   "Action pas encore disponible dans l'application (demandes : migration MP-3a non appliquée). Utilisez le site Web Radiza.";
 
@@ -331,7 +333,7 @@ export function createSupabaseDemandService(db: DbClient): DemandService {
 const blank = (value: string | null | undefined) => (value ?? "").trim() || null;
 
 /**
- * Appel d'une fonction de MP-3a pour le compte connecté. Fonction absente (MP-3a non appliquée) :
+ * Appel d'une fonction de MP-3a pour le compte connecté. Fonction absente (base sans MP-3a) :
  * NOT_CONNECTED, rien n'est écrit. `demandIdArg` : un identifiant de demande mal formé (22P02) vaut
  * « Demande introuvable. », comme en lecture.
  */

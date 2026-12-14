@@ -2,7 +2,44 @@
 *Memory Bank — Plateforme Agricole V1 Expérimentale*
 *Audit du 2026-11-29 (ADR-084). Lecture seule : aucun fichier source modifié, aucune migration créée ni appliquée, aucune opération Supabase, aucun déploiement, aucune commande Git.*
 
+*Mise à jour du 2026-12-14 (lot E, ADR-101) : état des constats ajouté ci-dessous. Le constat d'origine (§ 0 à § 5) est conservé tel quel, daté du 2026-11-29 ; sa colonne « Statut » décrit l'état de ce jour-là.*
+
 Document compagnon : `docs/supabase-integration-roadmap.md` (architecture cible, phases, lots, statut des lots mobiles, première mission).
+
+---
+
+## ÉTAT DES CONSTATS AU 2026-12-14 (APRÈS LA PHASE 3 ; LOT E, ADR-101)
+
+Sources : relevés en lecture seule de la production pendant les séances et les lots (ADR-089 à ADR-100), relevé des fonctions appelables du 2026-12-14 (`tests/fixtures/rpc-signatures-production.json`), Security Advisor du même jour. Historique des migrations : **44 lignes pour 44 fichiers** ; seule la 036 reste préparée dans `supabase/pending/`.
+
+| Réf. | Statut au 2026-12-14 | Correction et preuve |
+| :--- | :--- | :--- |
+| S-01 | **Fermé pour l'accès** ; 036 à appliquer | 035 appliquée le 2026-12-10 (ADR-090) ; tests d'accès A1 à A5 réussis en production. La 036 (suppression de la colonne héritée) est préparée, non appliquée ; condition de G5 |
+| S-02 | **Fermé** | 034 appliquée le 2026-12-09 (ADR-090) ; API publique 401 / 42501 |
+| S-03 | **Fermé** | 037 appliquée le 2026-12-09 (SQL Editor, par le propriétaire) |
+| S-04 | **Fermé** | MP-3a le 2026-12-14 à 02:32:23 UTC (ADR-099), puis MP-3b à 02:54:53 UTC (ADR-100) : INSERT et UPDATE retirés à `anon` et `authenticated` ; seules les 5 fonctions `SECURITY DEFINER` écrivent dans `demands`. Web : chemin direct retiré au lot E (local, non déployé). Mobile : mêmes fonctions, écritures verrouillées jusqu'à G3 |
+| S-05 | **Fermé** | MP-2 le 2026-12-14 (ADR-098) : revendeur sans type valide refusé ; coordonnées publiques plus recopiées ; copies existantes retirées (correction V2). Le `DEFAULT 'wholesaler'` de la colonne reste (facultatif) |
+| S-06 | **Ouvert** | Option A décidée (ADR-092) : lot dédié avant G5, à autoriser |
+| S-07 | **Fermé en partie** | MP-4 le 2026-12-14 (ADR-099), `SECURITY INVOKER` ; le Web l'emploie. L'insertion directe dans `campaigns` reste permise aux membres de la société (D-26 non tranchée) ; le Web garde son chemin direct seulement si la fonction manque |
+| S-08 | **Fermé** | MP-5 le 2026-12-14 (ADR-098) : contrôle dans `guard_campaign_business_rules` et contrainte `chk_campaign_min_order_le_marketable` validée |
+| S-09 | **Fermé** | 038 le 2026-12-13 (ADR-096) : réponse pour l'appelant seulement. EXECUTE de `anon` conservé (aides des politiques) ; la fonction répond faux pour un visiteur |
+| S-10 | **Fermé** | 038 : `get_campaign_stock_summary` réservée aux membres de la société et à l'administration |
+| S-11 | **Ouvert** | MP-7 (7a Web, 7b politique), attend D-14 ; condition de G4 |
+| S-12 | **Fermé** | MP-6 le 2026-12-13 (ADR-097) |
+| S-13 | **Fermé pour le processus**, risque résiduel accepté | Sauvegardes complètes scellées sur R: (dernière : `2026-12-14_022501Z`) ; restauration prouvée (R1, B3). Aucun support indépendant (E-01, ADR-088) |
+| S-14 | **Fermé** | C1-A et C1-B le 2026-12-09 ; état figé par `tests/unit/c1MigrationHistory.test.ts` |
+| S-15 | **Ouvert en partie** | Security Advisor relevé : 1 erreur (vue `v_market_demands_aggregated`), 41 avertissements, 1 information. Réglages Auth « À relever » ; protection contre les mots de passe divulgués désactivée ; SMTP de production obligatoire avant la publication |
+
+**Contrôles ajoutés au lot E** :
+* `tests/unit/rpcSignatures.test.ts` confronte les 50 appels nommés du Web et du mobile (25 fonctions) aux 41 signatures réelles. Il échoue si une fonction est absente, non exécutable par `authenticated`, appelée avec un paramètre inconnu ou sans un paramètre obligatoire. Il vérifie aussi que les migrations du dépôt définissent les 41 fonctions avec les mêmes paramètres, et que les lectures ouvertes par le verrou mobile n'écrivent rien.
+* Résultat au 2026-12-14 : **aucun écart** entre le code, le dépôt et la production.
+
+**Points relevés, sans correction (décisions ou migrations à autoriser)** :
+* 7 fonctions `SECURITY DEFINER` restent exécutables par `anon` (aides des politiques RLS, jamais appelées par les clients) ; le Security Advisor en compte 8 avec `rls_auto_enable`. À trancher dans la revue `SECURITY DEFINER` (G5).
+* `notify_company_on_demand_received` n'est plus appelée par le Web après le lot E. Elle reste exécutable par `authenticated` et appelée en interne par les fonctions de MP-3a. Retrait du droit possible par une migration (G5).
+* `lookup_order_for_delivery` est VOLATILE par défaut, mais ne fait que lire.
+* `get_campaigns_available_quantity` est fermée au visiteur (038) : disponibilité inconnue sur les pages publiques.
+* En-têtes des migrations rangées dans `supabase/migrations/` : ils portent encore la mention « MIGRATION NON APPLIQUÉE ». Les fichiers sont gardés à l'octet près, tels qu'appliqués (empreintes figées par le test d'historique) ; l'état réel est celui de l'historique et de ce tableau.
 
 ---
 
@@ -41,6 +78,8 @@ Règle : un fichier de migration présent dans le dépôt ne prouve jamais son a
 ## 2. AUDIT DE SÉCURITÉ
 
 ### 2.1 Synthèse des constats
+
+*Colonne « Statut » : état au 2026-11-29. État en vigueur : section « État des constats au 2026-12-14 », en tête du document.*
 
 | Réf. | Gravité | Constat | Preuve | Statut |
 | :--- | :--- | :--- | :--- | :--- |
