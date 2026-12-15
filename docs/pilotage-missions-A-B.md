@@ -1,7 +1,7 @@
 # Tableau de pilotage — Missions A (sauvegarde et sécurité Supabase) et B (intégration Web + Mobile)
 
 *Memory Bank — Plateforme Agricole V1 Expérimentale*
-*Créé le 2026-12-03, à la suite de la directive « Accélération parallèle des missions A et B ». Document unique de pilotage : il remplace les rapports intermédiaires. Les autres documents de la Memory Bank (`development-status.md`, `changelog.md`, feuille de route, audit) sont mis à jour une seule fois, de façon centralisée, après validation (§ 12). Mis à jour le 2026-12-03 après les décisions du propriétaire du même jour, puis le 2026-12-06 (décisions de référence du propriétaire, § 5.2 et § 5.3 ; travaux locaux, § 15 ; recentrage sur la mise en production, § 16), puis le 2026-12-07 (MP-4, W2 partie campagnes, dossier G0 et séance 1 préparée, § 17 ; consignation des décisions D-01, D-02, D-03 et D-06 de G0 dans ADR-088, complétée le même jour avec les décisions du propriétaire sur D-01 et D-06, et séance 1 rendue exécutable, § 18 ; séance 1 exécutée sur autorisation expresse, § 19 ; G0 clôturée, séance 2 préparée et répétée, mission B, checklist, § 20), puis le 2026-12-08 (séance 2 lancée : opérations préalables conformes, aucune migration, § 21), puis le 2026-12-09 (préalables renouvelés, C1-A puis C1-B appliquées par `execute_sql` et conformes, historique de 34 lignes, § 21.11 à § 21.14 ; 034 appliquée et finalisée, historique de 35 lignes, § 21.15 et § 21.16 ; 037 refusée par le connecteur, appliquée par le propriétaire dans le SQL Editor et finalisée, historique de 36 lignes, § 21.17 à § 21.19 ; fiche de la 035 préparée, § 21.20 ; questions du propriétaire et test d'accès ajouté, § 21.21 ; 035 autorisée à 23:57 UTC mais non exécutée, préalables périmés, § 21.22), puis le 2026-12-10 (préalables renouvelés, C2 sans référence à jour, exception accordée, § 21.23 ; 035 appliquée par `execute_sql` et contrôlée, test d'accès exécuté par le propriétaire dans le SQL Editor après refus du connecteur, recette Web validée par le propriétaire, 035 inscrite et finalisée, historique de 37 lignes pour 37 fichiers, séance 2 terminée, § 21.24 ; clôture : journal des sauvegardes, copie du conteneur sur D:, rapport, ADR-090, documents centralisés, G1 proposée, séance 3 préparée, lot mobile, § 22 ; G1 franchie, D-08 rendue, séance 3 ouverte, § 22.5), puis le 2026-12-12 (W1 publiée, contrôles après W1, recette Web, G2 autorisée, lot mobile G2 et `mobile/.env.local`, G2 en attente des essais réels, § 23 ; séance d'essai faite, journaux analysés, G2 validée, ADR-095, exécution de la phase 3 commencée, § 24), puis le 2026-12-13 (038 appliquée, ADR-096, § 24.3 ; validation fonctionnelle de la 038, § 24.4 ; quatre grands lots et dépendances, § 24.5 ; lot A, MP-6 préparée et vérifiée au banc v2, § 24.6 ; décisions sur le lot A, D-P3-5 rendue (option 2), lots B à D préparés, § 24.7 ; sauvegarde du jour faite par l'agent à la demande du porteur du projet, MP-6 appliquée, contrôlée et inscrite, S-12 fermé, historique de 39 lignes pour 39 fichiers, lot A terminé, ADR-097, § 24.8 ; lot B : inventaire des coordonnées lu en production en lecture seule, défaut de l'inventaire sur un créateur sans numéro corrigé en local et prouvé au banc v3 (29/29), comparaison de V1 et V2, V2 recommandée, MP-2, MP-5 et correction non autorisées, § 24.9), puis le 2026-12-14 (D-P3-4 rendue : V2 ; sauvegarde du jour `2026-12-14_014651Z` faite par l'agent ; MP-2 puis MP-5, sous sa forme sans DROP, appliquées, contrôlées et inscrites, historique de 41 lignes pour 41 fichiers ; inventaire corrigé relu en lecture seule, nombres attendus 5 / 5 / 6 ; correction V2 préparée, non autorisée ; ADR-098, § 24.10 ; banc des lots C et D sur l'image de la production après MP-5, 0 anomalie, contrôle des déclencheurs d'événements préparé, § 24.11 ; correction V2 appliquée sur autorisation, 0 copie restante, lot B terminé, § 24.12 ; lot C autorisé, nouvelle sauvegarde `2026-12-14_022501Z` faite par l'agent, MP-3a puis MP-4 appliquées, contrôlées et inscrites, historique de 43 lignes pour 43 fichiers, lot C terminé, ADR-099, § 24.13 ; messages gardés, lot D lancé, W2 vérifiée, MP-3b appliquée, contrôlée et inscrite, historique de 44 lignes pour 44 fichiers, lot D terminé, ADR-100, § 24.14 ; lot E réalisé en local : chemins directs des demandes retirés du Web, commentaires corrigés, signatures vérifiées contre la production, `security-rules.md` et audit à jour, Web 203 / 203 et mobile 360 / 360, plan d'exécution de G3, ADR-101, § 24.15).*
+*Créé le 2026-12-03, à la suite de la directive « Accélération parallèle des missions A et B ». Document unique de pilotage : il remplace les rapports intermédiaires. Les autres documents de la Memory Bank (`development-status.md`, `changelog.md`, feuille de route, audit) sont mis à jour une seule fois, de façon centralisée, après validation (§ 12). Mis à jour le 2026-12-03 après les décisions du propriétaire du même jour, puis le 2026-12-06 (décisions de référence du propriétaire, § 5.2 et § 5.3 ; travaux locaux, § 15 ; recentrage sur la mise en production, § 16), puis le 2026-12-07 (MP-4, W2 partie campagnes, dossier G0 et séance 1 préparée, § 17 ; consignation des décisions D-01, D-02, D-03 et D-06 de G0 dans ADR-088, complétée le même jour avec les décisions du propriétaire sur D-01 et D-06, et séance 1 rendue exécutable, § 18 ; séance 1 exécutée sur autorisation expresse, § 19 ; G0 clôturée, séance 2 préparée et répétée, mission B, checklist, § 20), puis le 2026-12-08 (séance 2 lancée : opérations préalables conformes, aucune migration, § 21), puis le 2026-12-09 (préalables renouvelés, C1-A puis C1-B appliquées par `execute_sql` et conformes, historique de 34 lignes, § 21.11 à § 21.14 ; 034 appliquée et finalisée, historique de 35 lignes, § 21.15 et § 21.16 ; 037 refusée par le connecteur, appliquée par le propriétaire dans le SQL Editor et finalisée, historique de 36 lignes, § 21.17 à § 21.19 ; fiche de la 035 préparée, § 21.20 ; questions du propriétaire et test d'accès ajouté, § 21.21 ; 035 autorisée à 23:57 UTC mais non exécutée, préalables périmés, § 21.22), puis le 2026-12-10 (préalables renouvelés, C2 sans référence à jour, exception accordée, § 21.23 ; 035 appliquée par `execute_sql` et contrôlée, test d'accès exécuté par le propriétaire dans le SQL Editor après refus du connecteur, recette Web validée par le propriétaire, 035 inscrite et finalisée, historique de 37 lignes pour 37 fichiers, séance 2 terminée, § 21.24 ; clôture : journal des sauvegardes, copie du conteneur sur D:, rapport, ADR-090, documents centralisés, G1 proposée, séance 3 préparée, lot mobile, § 22 ; G1 franchie, D-08 rendue, séance 3 ouverte, § 22.5), puis le 2026-12-12 (W1 publiée, contrôles après W1, recette Web, G2 autorisée, lot mobile G2 et `mobile/.env.local`, G2 en attente des essais réels, § 23 ; séance d'essai faite, journaux analysés, G2 validée, ADR-095, exécution de la phase 3 commencée, § 24), puis le 2026-12-13 (038 appliquée, ADR-096, § 24.3 ; validation fonctionnelle de la 038, § 24.4 ; quatre grands lots et dépendances, § 24.5 ; lot A, MP-6 préparée et vérifiée au banc v2, § 24.6 ; décisions sur le lot A, D-P3-5 rendue (option 2), lots B à D préparés, § 24.7 ; sauvegarde du jour faite par l'agent à la demande du porteur du projet, MP-6 appliquée, contrôlée et inscrite, S-12 fermé, historique de 39 lignes pour 39 fichiers, lot A terminé, ADR-097, § 24.8 ; lot B : inventaire des coordonnées lu en production en lecture seule, défaut de l'inventaire sur un créateur sans numéro corrigé en local et prouvé au banc v3 (29/29), comparaison de V1 et V2, V2 recommandée, MP-2, MP-5 et correction non autorisées, § 24.9), puis le 2026-12-14 (D-P3-4 rendue : V2 ; sauvegarde du jour `2026-12-14_014651Z` faite par l'agent ; MP-2 puis MP-5, sous sa forme sans DROP, appliquées, contrôlées et inscrites, historique de 41 lignes pour 41 fichiers ; inventaire corrigé relu en lecture seule, nombres attendus 5 / 5 / 6 ; correction V2 préparée, non autorisée ; ADR-098, § 24.10 ; banc des lots C et D sur l'image de la production après MP-5, 0 anomalie, contrôle des déclencheurs d'événements préparé, § 24.11 ; correction V2 appliquée sur autorisation, 0 copie restante, lot B terminé, § 24.12 ; lot C autorisé, nouvelle sauvegarde `2026-12-14_022501Z` faite par l'agent, MP-3a puis MP-4 appliquées, contrôlées et inscrites, historique de 43 lignes pour 43 fichiers, lot C terminé, ADR-099, § 24.13 ; messages gardés, lot D lancé, W2 vérifiée, MP-3b appliquée, contrôlée et inscrite, historique de 44 lignes pour 44 fichiers, lot D terminé, ADR-100, § 24.14 ; lot E réalisé en local : chemins directs des demandes retirés du Web, commentaires corrigés, signatures vérifiées contre la production, `security-rules.md` et audit à jour, Web 203 / 203 et mobile 360 / 360, plan d'exécution de G3, ADR-101, § 24.15 ; lot E validé, puis fusionné et déployé par le porteur du projet (`10b112f`), contrôles en ligne conformes ; G3-1 préparée sans activation : fonctions examinées, politique G3-1 préparée et non branchée, batterie SQL 39 / 39 et banc sans anomalie, banc sur copie restaurée préparé, 15 scénarios Expo Go, prérequis de l'environnement d'essai (aucune place gratuite libre), ADR-102, § 24.16 ; option A : CHARIS MINISTRIES en pause, `radiza-essai` créé, 44 migrations appliquées par `psql` sur l'essai seulement, empreinte identique à la production hors écarts connus, Web local et Expo Go branchés sur l'essai, contrôles G3-1 39 / 39 sur l'essai sans donnée résiduelle, G3-1 non activée, ADR-102 (suite), § 24.17).*
 
 Règles qui s'appliquent aux deux missions : aucune migration appliquée, aucune donnée de production modifiée, aucune politique RLS changée en production, aucun déploiement, aucun secret touché, aucune commande Git, aucune destruction de volume (R:, S:, `S:\r1`, `S:\r2`), pas de B4, aucun démontage par l'agent ; copies supplémentaires des sauvegardes **sur D: seulement**, autorisées par D-01 le 2026-12-07 (ADR-088), D: n'étant pas un support indépendant (même disque physique que R: et C:).
 
@@ -2807,3 +2807,512 @@ ESLint n'a pas été lancé : le projet n'a aucune configuration ESLint et `next
 * pour la publication : G5 (S-06, 036, revue `SECURITY DEFINER`, SMTP et réglages Auth, D-22, recette croisée, exigences du store).
 
 **Ordre recommandé** : R-1 → R-2 → R-3 → banc `mission_b_ecritures` → G3-1 (demandes, puis campagnes) → G3-2 → G3-3. Chaque étape fait l'objet d'un rapport et attend votre validation avant la suivante.
+
+### 24.16 Lot E déployé ; préparation de G3-1, sans activation (2026-12-14, ADR-102)
+
+**Message du porteur du projet** (2026-12-14) :
+* lot E validé ;
+* déploiement d'abord confié à l'agent, puis repris par le porteur du projet (« je veux le faire seul »), qui l'a fait : « déploiement fait, vercel tout marche bien » ;
+* suite demandée : vérifier le déploiement, puis préparer G3-1 : fonctions, signatures, droits et RLS ; déverrouillage limité ; tests unitaires et de sécurité ; scénarios sur téléphone ; retour à G2 ; banc sur une copie restaurée ;
+* R-3 : environnement d'essai séparé à étudier, sans créer de projet, engager de frais ni modifier de configuration ;
+* aucune activation des écritures mobiles sans accord explicite.
+
+**Rien n'a été modifié en production.** Lectures faites :
+* `git fetch` ;
+* requêtes HTTP anonymes `GET` sur le site déployé ;
+* par le connecteur, liste des projets et de l'organisation, en lecture seule ;
+* documentation officielle de Supabase.
+
+Aucune requête SQL n'a été envoyée à la production.
+
+Dossier complet : `docs/g3-1-preparation.md`.
+
+#### 24.16.1 Déploiement du lot E
+
+* **Version en ligne** : `main` = `10b112f`, fusion de la PR n° 6 par le porteur du projet. Son arbre est identique à celui du commit `c9c197c` (« lot E ») : 50 fichiers, sept migrations rangées.
+* **Contrôles HTTP**, comparés à W1 : conformes.
+  * Pages publiques en 200.
+  * `/auth/confirm` et `/auth/callback` en 307 vers `/login?error=invalid_link`. `Referrer-Policy: no-referrer` est présent sur `/auth/confirm`.
+  * Espaces protégés renvoyés vers `/login` par le client : S-06 reste ouvert.
+  * En-têtes de sécurité présents, page inconnue en 404, aucune erreur du serveur.
+* **Fichiers** : `D:\radiza-controle-lotE\resultats\2026-12-14_http-production-lotE.json`.
+* **Demandes en ligne** : non essayées. La recette reste celle de W2, au premier usage réel (R-1).
+* **Observation** : le commit contient un fichier vide, `mobile/Nouveau document texte.txt`.
+
+#### 24.16.2 Préparation de G3-1
+
+| N° | Travail | Résultat |
+| :---: | :--- | :--- |
+| 1 | Examen des huit écritures de G3-1 : quatre fonctions de MP-3a, MP-4, mise à jour du statut, notification d'ouverture, réouverture, report de date | Signatures et droits conformes au relevé de production : `authenticated` seulement, une version chacune. Contrôles relus dans les migrations et vérifiés au banc (dossier § 2). Constats sans correction :<br>- deux fonctions en `search_path = public, pg_temp` (revue R-2, G5) ;<br>- messages distincts sans accent de `update_destination_arrival_date` ;<br>- texte du refus du verrou à revoir à l'activation (D-G3-2) ;<br>- texte « MP-5 non appliquée » (G3-2) |
+| 2 | Déverrouillage limité, préparé | `writeGate.ts` :<br>- `G2_WRITE_POLICY` reprend la politique en vigueur, et `MOBILE_WRITE_POLICY = G2_WRITE_POLICY` : **comportement inchangé** ;<br>- `G3_1_WRITE_POLICY` est préparée, **non branchée** : 8 fonctions et `campaigns` en `update` ;<br>- nouvelle limite facultative `updateColumns` : G3-1 n'ouvre que `campaigns.status`.<br>Activation : une ligne. Retour à G2 : la ligne inverse, puis le rechargement d'Expo Go |
+| 3 | Tests unitaires | `mobile/tests/supabase-verrou-g3-1.test.mjs`, 7 tests : politique en vigueur, liste figée, présence en production, verrou, parcours sous G3-1, écritures restées fermées, retour à G2. Mobile **367 / 367**, Web **203 / 203**, `tsc` **0 / 0** |
+| 4 | Tests de sécurité en base | `supabase/tests/g3_1_ecritures_mobile_test.sql`, 39 contrôles : identités croisées, requêtes forgées, règles A12, ADR-047 et D2, notifications ciblées et sans doublon, réouverture, report, arguments exacts du mobile, droits relus |
+| 5 | Banc local, image de la production | `D:\radiza-mission-a\banc-g3-1.ps1` : 44 migrations ; relecture du schéma sans écart avec l'état de production après MP-3b ; G3-1 **39 / 39** ; toutes les batteries existantes vertes.<br>Contre-essai avec une faille simulée : échecs exactement sur 03, 05, 09 et 37. **0 anomalie.** Banc détruit |
+| 6 | Banc sur copie restaurée | `D:\radiza-mission-a\banc-g3-1-copie-restauree.ps1` : **préparé, non exécuté**. Il faut R: et un S: neuf ouverts, et votre autorisation (D-02).<br>Sauvegarde `2026-12-14_022501Z`, puis MP-3b appliquée sur la copie seulement ; aucune destruction |
+| 7 | Recette sur téléphone | 15 scénarios Expo Go (T-1 à T-15) dans l'environnement d'essai, avec 4 comptes d'essai créés par les parcours de l'application (dossier § 5) |
+| 8 | Environnement d'essai (R-3) | Étude : offre gratuite, **deux projets actifs, aucune place gratuite libre**. Options :<br>- A : mettre en pause l'autre projet, 0 $ ;<br>- B : nouvelle organisation Pro pour le seul projet d'essai, environ 25 $ par mois ;<br>- C, D et E non recommandées.<br>Prérequis P-1 à P-12 (dossier § 6) |
+
+#### 24.16.3 Décisions attendues
+
+1. **D-G3-1 (R-3)** : option A, avec la pause de l'autre projet, ou option B.
+2. Création de `radiza-essai`, méthode d'application des 44 migrations, règles du connecteur pour ce projet, tâche de clôture active ou non.
+3. Facultatif : banc sur copie restaurée.
+4. R-1 : recette de W2 au premier usage réel, et lecture des journaux.
+5. R-2 : décision G3.
+6. **D-G3-2** : activation de G3-1 (d'abord sur l'environnement d'essai) et nouveau texte du refus du verrou.
+7. Commit des changements locaux, par le porteur du projet.
+
+**Ordre recommandé** : D-G3-1 → environnement d'essai (P-2 à P-8) → scénarios T-1 à T-15 avec G3-1 activée localement → R-1 → R-2 → activation de G3-1 pour la production.
+
+### 24.17 Environnement d'essai `radiza-essai` créé ; contrôles G3-1 rejoués sur l'essai ; G3-1 non activée (2026-12-14, ADR-102, suite)
+
+**Messages du porteur du projet** (2026-12-14) :
+* option A choisie ; pause du projet CHARIS MINISTRIES confirmée « sans conséquence importante » ;
+* autorisations :
+  * pause de ce seul projet ;
+  * création de `radiza-essai` en `eu-central-1`, offre gratuite ; écart de version de PostgreSQL et mot de passe généré acceptés ;
+  * 44 migrations une par une, sur l'essai seulement ; tâche de clôture laissée inactive ;
+  * aucune clé Cloudinary réelle pendant les essais ;
+  * comparaison des schémas, avec une lecture strictement seule de l'empreinte du schéma de production, sans données personnelles ;
+* méthode A validée : `psql` depuis le poste, d'abord le mode `-Verifier`, mot de passe saisi par le porteur du projet ;
+* puis trois travaux autorisés :
+  * configuration locale du Web et du mobile vers l'essai : clés publiques seulement, Cloudinary neutralisé, `.env.local` intouchés ;
+  * contrôles de sécurité G3-1 sur l'essai ;
+  * documentation ;
+* limites : pas encore de comptes d'essai, pas de recette sur téléphone, G3-1 non activée même sur l'essai, production et son verrou intouchés ; aucun commit, push, fusion ni déploiement.
+
+**Rien n'a été modifié en production.**
+* Production lue en lecture seule :
+  * état du projet, par le connecteur ;
+  * empreinte du catalogue du schéma : requêtes préfixées `SET LOCAL transaction_read_only = on`, aucune ligne de table métier ni donnée personnelle lue.
+* Le Security Advisor de la production n'a pas été relu.
+* Écritures faites :
+  * pause de CHARIS MINISTRIES ;
+  * création et schéma de `radiza-essai` ;
+  * deux fichiers locaux ignorés par Git.
+
+Fichiers hors dépôt : `D:\radiza-mission-a\essai\` (scripts ; journaux dans `sorties\` ; bilan `sorties\bilan-essai-2026-12-14.md`).
+
+#### 24.17.1 Projets et connexion
+
+| Projet | Référence | État |
+| :--- | :--- | :--- |
+| Marché agricole (production) | `gonerlgkdnbdewjbebvq` | ACTIVE_HEALTHY tout du long, aucune modification |
+| CHARIS MINISTRIES | `jxpbcbqpqyhyqqpktljm` | En pause (INACTIVE), par l'agent, sur autorisation.<br>Restaurable pendant 90 jours : mettre d'abord `radiza-essai` en pause, car deux projets gratuits actifs au plus |
+| `radiza-essai` | `ptbzpnizrjbsmehwhvby` | ACTIVE_HEALTHY, `eu-central-1`, PostgreSQL 17.12 (production : 17.6), offre gratuite.<br>Créé vide : 0 compte, 0 objet dans `public`, aucun historique |
+
+* **Pas d'IPv6 sur le poste** (Wi-Fi). L'hôte direct `db.<référence>.supabase.co`, en IPv6 seulement, est injoignable.
+  * Connexion par le pooler en mode session : `aws-1-eu-central-1.pooler.supabase.com:5432`, utilisateur `postgres.ptbzpnizrjbsmehwhvby`.
+  * `aws-0` répond « tenant not found ».
+* **Certificat** vérifié (`verify-full`) : `*.pooler.supabase.com`, chaîne Supabase Intermediate 2021 CA → Supabase Root 2021 CA (certificat du kit, valable jusqu'au 2031-04-26).
+  * `pg_stat_ssl` indique un trajet pooler → base non chiffré, interne à Supabase.
+  * Le trajet poste → pooler est chiffré et vérifié.
+* **Garde-fous des scripts** (`appliquer-migrations-essai.ps1`, `controles-g3-1-essai.ps1`) :
+  * référence, hôte et utilisateur figés ;
+  * toute mention de la production ou de CHARIS refusée ;
+  * essais : 6 cibles interdites refusées sur 6, pour chacun des deux scripts, avant toute demande de mot de passe.
+* **Mot de passe** : réinitialisé et saisi par le porteur du projet dans la fenêtre du script ; jamais écrit sur disque ni dans la conversation.
+* **Vérification sans écriture** :
+  * 1re tentative refusée (mot de passe) ;
+  * 2e conforme à 11:29:13 UTC : PostgreSQL 17.12, 0 compte, 0 identité, 0 relation, aucun historique, 0 compartiment, 0 fichier.
+* **Point d'attention pour la production** :
+  * le kit de sauvegarde vise l'hôte direct de la production (`config\parametres.psd1`) ;
+  * les sauvegardes de 01:46 et 02:25 UTC ont réussi, mais pendant ces travaux (vers 11 h UTC) le poste n'avait pas d'IPv6 ;
+  * avant la prochaine sauvegarde, vérifier la connexion directe. À défaut, la procédure du kit prévoit le pooler en mode session : changement de configuration à autoriser.
+  * Rien n'est modifié.
+
+#### 24.17.2 Application des 44 migrations
+
+Lancée par le porteur du projet (fenêtre du script), de 11:32:08 à 11:38:45 UTC, code 0.
+
+Pour chaque fichier :
+1. une transaction (`--single-transaction`, arrêt à la première erreur) ;
+2. une ligne d'historique dans `supabase_migrations.schema_migrations`, même structure qu'en production, auteur « radiza-essai : appliquée par psql depuis le dépôt (2026-12-14) » ;
+3. un contrôle : tables, fonctions, politiques, tables sans RLS, historique, comptes.
+
+Pré-script avant la 014 : `DROP POLICY IF EXISTS "products_admin_manage" ON public.products;`. La 036 n'est pas appliquée, comme en production. 0 compte tout du long.
+
+| N° | Version | Durée | Tables / fonctions / politiques | Remarque |
+| :---: | :--- | ---: | :---: | :--- |
+| 1 | `20260909000001` | 4,3 s | 3 / 1 / 0 | |
+| 2 | `20260909000002` | 5,5 s | 7 / 4 / 0 | |
+| 3 | `20260909000003` | 5,0 s | 10 / 4 / 0 | |
+| 4 | `20260909000004` | 3,7 s | 11 / 4 / 0 | |
+| 5 | `20260909000005` | 4,1 s | 13 / 4 / 0 | |
+| 6 | `20260909000006` | 5,7 s | 17 / 4 / 0 | |
+| 7 | `20260909000007` | 2,7 s | 17 / 7 / 0 | |
+| 8 | `20260909000008` | 13,0 s | 17 / 7 / 35 | RLS sur toutes les tables |
+| 9 | `20260909000009` | 3,8 s | 17 / 7 / 35 | |
+| 10 | `20260909000010` | 4,7 s | 17 / 11 / 35 | |
+| 11 | `20260910000011` | 2,7 s | 17 / 12 / 36 | |
+| 12 | `20260911000012` | 2,7 s | 17 / 12 / 36 | |
+| 13 | `20260915000013` | 3,8 s | 17 / 12 / 36 | |
+| 14 | `20260921000014` | 7,7 s | 17 / 12 / 38 | Pré-script |
+| 15 | `20260922000015` | 10,0 s | 19 / 14 / 44 | |
+| 16 | `20260922000016` | 4,2 s | 19 / 16 / 44 | |
+| 17 | `20260922000017` | 6,5 s | 19 / 19 / 44 | |
+| 18 | `20260923000018` | 8,2 s | 21 / 22 / 48 | |
+| 19 | `20260923000019` | 2,7 s | 21 / 21 / 48 | |
+| 20 | `20260925000020` | 2,5 s | 21 / 21 / 48 | |
+| 21 | `20260925000021` | 3,8 s | 21 / 24 / 48 | |
+| 22 | `20260927000022` | 7,5 s | 23 / 24 / 56 | |
+| 23 | `20260929000023` | 4,7 s | 23 / 24 / 56 | |
+| 24 | `20260929000024` | 3,5 s | 23 / 26 / 56 | |
+| 25 | `20261008000025` | 2,4 s | 23 / 26 / 56 | |
+| 26 | `20261011000026` | 5,7 s | 23 / 27 / 56 | |
+| 27 | `20261013000027` | 5,2 s | 23 / 27 / 56 | |
+| 28 | `20261015000028` | 3,0 s | 23 / 28 / 56 | |
+| 29 | `20261030112554` | 2,8 s | 23 / 29 / 56 | |
+| 30 | `20261101000029` | 2,4 s | 23 / 30 / 56 | |
+| 31 | `20261101000030` | 17,2 s | 23 / 38 / 51 | |
+| 32 | `20261102000031` | 6,1 s | 23 / 42 / 51 | |
+| 33 | `20261103000032` | 12,4 s | 23 / 50 / 51 | |
+| 34 | `20261106000033` | 2,7 s | 23 / 50 / 51 | Tâche de clôture créée, inactive |
+| 35 | `20261118000034` | 2,1 s | 23 / 50 / 51 | |
+| 36 | `20261124000035` | 6,6 s | 24 / 51 / 52 | |
+| 37 | `20261124000037` | 2,1 s | 24 / 51 / 51 | |
+| 38 | `20261203000038` | 3,5 s | 24 / 51 / 51 | |
+| 39 | `20261203000039` | 2,7 s | 24 / 51 / 51 | |
+| 40 | `20261203000040` | 2,0 s | 24 / 51 / 51 | |
+| 41 | `20261203000041` | 3,1 s | 24 / 51 / 51 | |
+| 42 | `20261206000042` | 5,1 s | 24 / 55 / 51 | |
+| 43 | `20261206000043` | 2,4 s | 24 / 55 / 51 | |
+| 44 | `20261207000044` | 3,0 s | 24 / 56 / 51 | |
+
+**État final** :
+* 24 tables, toutes sous RLS (depuis la 008) ;
+* 56 fonctions ;
+* 51 politiques dans `public` ;
+* historique de 44 lignes, dernière `20261207000044`.
+
+Journal : `sorties\application-2026-12-14_113132Z.txt`, avec la sortie brute de chaque migration.
+
+#### 24.17.3 Empreinte comparée à la production
+
+Même requête de catalogue des deux côtés (`empreinte-schema.sql`, hors dépôt : 15 catégories, membres des extensions exclus), plus l'empreinte des signatures des fonctions appelables. Production en lecture seule.
+
+| Catégorie | Essai | Production | Verdict |
+| :--- | :---: | :---: | :--- |
+| Relations | 25 | 26 (25 sans `_backup_profiles_pre_auth4`) | Identique, hors écart connu n° 2 |
+| Colonnes | 266 | 274 (266 sans la table de sauvegarde) | Identique, hors écart connu n° 2 |
+| Contraintes | 133 | 133 | Identique |
+| Index | 106 | 106 | Identique |
+| Fonctions (corps, mode, réglages, propriétaire, droits) | 56 | 57 (56 sans `rls_auto_enable`) | 55 identiques ; la 56e ne diffère que par les commentaires de son corps (écart connu n° 4) |
+| Politiques (`public` et `storage`) | 59 | 59 | Identique |
+| Déclencheurs | 30 | 30 | Identique |
+| Déclencheurs d'événement | 6 | 7 (`ensure_rls`) | Identique, hors écart connu n° 3 |
+| Vues | 1 | 1 | Identique |
+| Droits sur `public` ; droits par défaut | 1 ; 6 | 1 ; 6 | Identiques |
+| Extensions | 6 | 6 | Identiques (noms) |
+| Stockage (compartiments) | 2 | 2 | Identique |
+| Tâche planifiée | 1, inactive | 1, active | Même tâche ; inactive par décision |
+| Historique | 44, dernière `20261207000044` | 44, dernière `20261207000044` | Identique |
+| Signatures des 41 fonctions appelables | `9652fed5…` | `9652fed5…` (référence du lot E) | Identiques |
+
+**Écarts connus** (lot 0.2c ; tous expliqués, aucun nouveau) :
+* n° 2 : table `_backup_profiles_pre_auth4`, en production seulement (données réelles, jamais copiées) ;
+* n° 3 : fonction `rls_auto_enable()` et déclencheur d'événement `ensure_rls`, option de la plateforme sur la production ;
+* n° 4 : `create_custom_product_and_associate`.
+  * Le corps est rangé sans ses commentaires en production : empreinte `78445fb8…`, contre `070fc4e1…` pour le dépôt.
+  * Sans les commentaires, l'empreinte est identique des deux côtés : `6eae5c8b…`. Droits, mode et paramètres sont identiques.
+  * Le comparateur ne traitait pas cet écart et l'a signalé ; la lecture fonction par fonction l'a ramené à l'écart connu ;
+* tâche de clôture : active en production, inactive dans l'essai, par décision.
+
+Pour P-4, cette empreinte remplace le relevé complet du kit C. Elle couvre la structure et les droits, pas les réglages Auth ni ceux de l'API.
+
+#### 24.17.4 Security Advisor : essai et production
+
+| | Essai (11:40 et 12:02 UTC) | Production (dernier relevé documenté : lot D, 2026-12-14, § 24.14) |
+| :--- | :---: | :---: |
+| Erreurs | 1 : vue `v_market_demands_aggregated` | 1 : même vue |
+| Fonctions `SECURITY DEFINER` exécutables par `anon` | 7 | 8 |
+| Fonctions `SECURITY DEFINER` exécutables par `authenticated` | 31 | 32 |
+| Avertissement Auth | 0 | 1 : protection contre les mots de passe divulgués désactivée (S-15) |
+| **Total des avertissements** | **38** | **41** |
+| **Informations** | **0** | **1** |
+
+**Causes prouvées** :
+1. L'erreur est la même : la vue `v_market_demands_aggregated`. Preuves : relevé de l'essai ; fiche 17 et relevés suivants de la production.
+2. Les 38 fonctions signalées dans l'essai ont les mêmes droits en production :
+   * l'empreinte « fonction » (corps, mode `SECURITY DEFINER`, réglages, propriétaire, droits `EXECUTE`) est identique pour 55 des 56 fonctions de l'essai ; la 56e ne diffère que par les commentaires de son corps (écart n° 4) ;
+   * les signatures et les droits des 41 fonctions appelables sont identiques (`9652fed5…`) ;
+   * les 7 fonctions `anon` de l'essai sont celles que `security-rules.md` § 11 (lot E) liste pour la production.
+3. La seule fonction de `public` présente en production et absente de l'essai est `rls_auto_enable()` : empreinte du 2026-12-14, écart n° 3.
+   * En production, elle est `SECURITY DEFINER` et exécutable par `PUBLIC`, `anon` et `authenticated` : lecture de `base.sql` dans la sauvegarde du 2026-12-02, revue `SECURITY DEFINER` § 4.7.
+   * Le lot E a établi que le Security Advisor de la production la compte parmi les 8 fonctions `anon`.
+   * Ce droit est sans effet : PostgreSQL refuse l'appel direct d'une fonction de déclencheur (verdict « justifié » du 2026-12-06).
+4. L'information de la production porte sur `_backup_profiles_pre_auth4` : RLS active sans politique.
+   * Preuves : fiche 17, rapport de restauration 0-II § 7.7 ; « même information » aux relevés suivants.
+   * Cette table n'existe pas dans l'essai (écart n° 2) : 0 information.
+5. L'avertissement Auth de la production est la protection contre les mots de passe divulgués, désactivée (S-15).
+
+**Hypothèses, non vérifiées** :
+* **H-1** : le 32e avertissement `authenticated` de la production est aussi `rls_auto_enable`.
+  * Cohérent avec ses droits (cause 3) et avec le calcul : 28 au relevé de la fiche 17, plus les 4 de MP-3a, font 32 ; 31 + 1 = 32.
+  * Mais la liste nominative des 32 n'a pas été relue.
+* **H-2** : l'absence de l'avertissement Auth dans l'essai. Cause non établie. Pistes :
+  * les réglages par défaut d'un projet neuf diffèrent de ceux de la production : protection active, ou réglage absent ;
+  * ou le Security Advisor applique cette règle autrement à un projet neuf.
+  * Le second relevé de 12:02 UTC, environ 2 h 30 après la création, est identique au premier : un simple délai de calcul est moins probable.
+  * À vérifier par le porteur du projet dans la console de `radiza-essai` (réglages Auth des mots de passe), sans rien modifier.
+* **H-3** : les nombres de la production sont inchangés depuis le lot D.
+  * Probable : aucune migration ni aucun changement de configuration depuis.
+  * Non relu, conformément à la consigne « ne rien exécuter sur la production ».
+
+**Bilan** : les avertissements et l'information en plus dans la production viennent d'objets propres à la production : `rls_auto_enable`, la table de sauvegarde et un réglage Auth. Pour les objets communs, l'essai et la production sont identiques : l'essai ne masque aucun avertissement de la production. Une relecture du Security Advisor de la production, en lecture seule, confirmerait H-1 et H-3 : à autoriser si le porteur du projet le souhaite.
+
+#### 24.17.5 Configuration locale vers l'essai
+
+| Fichier (ignoré par Git, créé le 2026-12-14) | Contenu (noms seulement) |
+| :--- | :--- |
+| `.env.development.local` (racine, Web) | `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY` de l'essai (clé publique `anon`).<br>`NEXT_PUBLIC_APP_URL=http://localhost:3000`.<br>`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` vides : Cloudinary neutralisé |
+| `mobile/.env.development.local` | `EXPO_PUBLIC_SUPABASE_URL` et `EXPO_PUBLIC_SUPABASE_ANON_KEY` de l'essai (clé publique `anon`).<br>`EXPO_PUBLIC_WEB_URL` vide : aucun lien d'e-mail ne mène au Web de production |
+
+Aucune clé secrète, aucune `service_role`. Les deux `.env.local` ne sont pas modifiés.
+
+**Vérification des cibles**, sans afficher les clés : chargeurs installés de Next.js et d'Expo, et lecteur de configuration du mobile.
+
+| Contrôle | Résultat |
+| :--- | :--- |
+| `next dev` | Lit `.env.development.local` puis `.env.local` ; la première valeur l'emporte, même vide.<br>Adresse et clé de l'essai (jeton de rôle `anon`, projet de l'essai) ; Cloudinary vide |
+| `next build` | `.env.local` seul : production, inchangée. Le site déployé n'est pas concerné : ces fichiers ne sont pas dans Git |
+| Expo (développement, donc Expo Go) | `.env.development.local` prioritaire sur `.env.local` : adresse et clé de l'essai.<br>Lecteur de configuration du mobile : prêt, projet de l'essai, aucune adresse Web |
+| Lecture anonyme des réglages Auth publics de l'essai | HTTP 200 ; e-mail actif ; Google non configuré ; inscriptions ouvertes ; **confirmation d'e-mail active** |
+| Lecture anonyme de `countries` sur l'essai | HTTP 200, 1 ligne (référence des migrations) |
+
+**Attention** :
+* tant que ces deux fichiers existent, `next dev` et Expo Go travaillent sur l'essai, pas sur la production ;
+* retour à la production : supprimer les deux fichiers (P-12) ;
+* au prochain démarrage d'Expo, la ligne « env: load » doit citer `.env.development.local`.
+
+#### 24.17.6 Contrôles de sécurité G3-1 sur l'essai
+
+* **Batterie** : `supabase/tests/g3_1_ecritures_mobile_test.sql`, inchangée (SHA-256 `7472f4b6…d871d593`).
+  * Lancée par `controles-g3-1-essai.ps1` ; mot de passe saisi par le porteur du projet.
+  * Elle crée ses données d'essai dans une transaction et se termine par `ROLLBACK`.
+* **Résultat** (11:56:58 à 11:57:28 UTC) : **39 / 39**, code `psql` 0, aucune erreur ni avertissement.
+* **Points couverts** :
+  * refus du visiteur (01 à 04) et du revendeur (05 à 07) ;
+  * refus de la société B, y compris par requête forgée (08 à 11, 19) ;
+  * transitions A12, ADR-047 et D2 (12 à 18, 22, 23) ; refus de l'administration (21) ;
+  * report de date et notification (24, 34) ;
+  * demandes avec les arguments exacts du mobile (25 à 30, 35, 36) ;
+  * notifications ciblées, sans doublon (32) ;
+  * droits `EXECUTE` des 8 fonctions (37) ; RLS active (38) ; aucune écriture directe sur `demands` (39).
+* **Données résiduelles** : aucune.
+  * État avant = état après : 0 compte, 0 identité, historique 44, 0 fichier, 0 ligne d'essai, mêmes nombres par table.
+  * Recompte indépendant par le connecteur : 108 lignes dans `public`, toutes de référence, venues des migrations (pays 1, provinces 26, produits 72, catégories du fil 9) ; 0 ligne métier.
+* `session_replication_role = replica`, utilisé par la batterie, est accepté pour `postgres` sur Supabase.
+* **Anomalie** : aucune.
+
+#### 24.17.7 Non fait, prérequis restants, décisions attendues
+
+**Non fait, sur instruction** :
+* les quatre comptes d'essai (P-6) ;
+* la recette sur téléphone (T-1 à T-15) ;
+* l'activation de G3-1, même sur l'essai (P-9) : `writeGate.ts` inchangé, `MOBILE_WRITE_POLICY = G2_WRITE_POLICY`.
+
+Rien en production. Aucun commit, push, fusion ni déploiement. Le travail Git en attente n'est pas modifié, sauf les ajouts de documentation de cette suite (ADR-102, ce paragraphe et son en-tête, `g3-1-preparation.md`).
+
+**Prérequis restants** :
+1. **P-5**, par le porteur du projet, dans la console de `radiza-essai` seulement :
+   * Site URL `http://localhost:3000` ;
+   * URL de redirection `http://localhost:3000/auth/callback` et `http://localhost:3000/auth/confirm` ;
+   * confirmation d'e-mail désactivée sur l'essai ; sinon, le service d'e-mail par défaut n'écrit qu'aux membres de l'équipe ;
+   * politique de mot de passe identique à la production ;
+   * Google non configuré.
+2. **P-10** : règles du connecteur pour l'essai. Pratique suivie aujourd'hui : référence de l'essai nommée à chaque appel ; écritures par script, sur autorisation.
+3. **P-6**, puis **P-9** : après l'accord du porteur du projet.
+
+**Décisions attendues** :
+1. Création des quatre comptes d'essai, par le porteur du projet, par les parcours du Web local branché sur l'essai.
+2. **D-G3-2** : activation de G3-1 sur l'essai seulement, ligne gardée hors commit, puis recette T-1 à T-15.
+3. Facultatif : relecture en lecture seule du Security Advisor de la production (H-1, H-3).
+4. Toujours ouverts : banc sur copie restaurée (facultatif), R-1, R-2, commit par le porteur du projet.
+
+#### 24.17.8 Relecture du Security Advisor de la production (lecture seule, autorisée)
+
+Autorisée le 2026-12-14 par le porteur du projet, « en lecture seule afin de vérifier les hypothèses H-1 et H-3 ». Un seul appel au connecteur (`get_advisors`, sécurité), à 12:24:04 UTC. Aucune correction, aucune modification.
+
+| Élément | Production (12:24 UTC) | Essai (12:02 UTC) |
+| :--- | :---: | :---: |
+| Erreur : vue `v_market_demands_aggregated` | 1 | 1 |
+| Fonctions `SECURITY DEFINER` exécutables par `anon` | 8 | 7 |
+| Fonctions `SECURITY DEFINER` exécutables par `authenticated` | 32 | 31 |
+| Protection des mots de passe divulgués désactivée | 1 | 0 |
+| Information : `_backup_profiles_pre_auth4`, RLS sans politique | 1 | 0 |
+| **Total** | **1 / 41 / 1** | **1 / 38 / 0** |
+
+* **H-1 confirmée** : les listes nominatives coïncident. La production compte les 7 fonctions `anon` et les 31 fonctions `authenticated` de l'essai, plus `rls_auto_enable` dans chacune des deux listes.
+* **H-3 confirmée** : 1 / 41 / 1, comme au lot D.
+* **H-2 ouverte** : l'avertissement Auth reste absent de l'essai. À constater dans les deux consoles, en lecture seule, lors des réglages Auth (fiche de recette, réglage 0.5).
+* L'essai ne masque aucun avertissement de la production. Aucune alerte nouvelle en production.
+
+**Fiche de recette** préparée hors dépôt : `D:\radiza-mission-a\essai\fiche-recette-g3-1-essai.md`.
+* Contenu : réglages Auth, quatre comptes, données d'essai par les parcours du Web local, activation temporaire de G3-1 limitée à l'essai, ordre des scénarios T-1 à T-15.
+* Activation proposée, à confirmer : dans `bootstrap.ts`, et non dans `writeGate.ts`, seulement si l'application vise `radiza-essai` ; retirée à T-15, jamais commitée.
+* Constat de préparation : sur le mobile, le bouton de demande n'apparaît pas sur une production planifiée (règle d'affichage du Web). T-5 se fait donc en deux temps : T-5a, bouton absent ; T-5b, facultatif, changement de statut sur le Web pendant la saisie, pour voir le refus de la fonction.
+
+### 24.18 Recette G3-1 sur Expo Go dans `radiza-essai` ; retour à G2 obtenu à la troisième tentative seulement (2026-12-15, ADR-102, suite)
+
+**Messages du porteur du projet** (2026-12-15) :
+* inscriptions revendeurs refusées : diagnostic demandé avant tout scénario, sans contournement des règles de sécurité, sans création de compte en base, sans modification de la production ;
+* autorisations :
+  * lectures SQL en lecture seule sur `radiza-essai` (`ptbzpnizrjbsmehwhvby`) ;
+  * activation temporaire de G3-1 dans `bootstrap.ts`, et non dans `writeGate.ts`, seulement si l'identifiant réellement utilisé est exactement `ptbzpnizrjbsmehwhvby` ; sinon, rien n'est activé et G2 reste en vigueur ;
+  * sauvegarde du fichier et de son empreinte avant toute modification ; `writeGate.ts` de production inchangé et en G2 ;
+  * scénarios T-1 à T-15 dans l'ordre, contrôles en lecture seule après chaque bloc ; T-5a, et T-5b seulement si la mémoire du poste le permet ;
+  * arrêt immédiat en cas de problème de sécurité, d'écriture inattendue ou de comportement non conforme ;
+  * à T-15, restauration exacte de `bootstrap.ts`, vérification de son empreinte et du retour à G2 ;
+* « Confirm email » maintenu sur l'essai ; inscriptions retentées le 15/12, après retour du quota d'envoi ;
+* quantités d'essai ajustées : T-6 et T-11 à 2 t ;
+* limites : aucune activation de G3-1 en production ; aucune migration ; aucun commit, push, fusion ni déploiement ; aucune création de compte ou de donnée sans autorisation ; aucune correction fonctionnelle sans diagnostic préalable et accord.
+
+**Rien n'a été modifié en production**, qui n'a pas été sollicitée ce jour.
+* Toutes les lectures de l'agent ont visé `radiza-essai` : requêtes en transaction en lecture seule (`SET LOCAL transaction_read_only = on`), journaux Auth et API de l'essai. Aucune adresse ni aucun identifiant n'a été affiché.
+* Les comptes et les données d'essai ont été créés par le porteur du projet, par les parcours du Web local branché sur l'essai, puis sur le téléphone pendant les scénarios.
+* Seule écriture de l'agent dans le dépôt pendant la recette : les deux lignes temporaires de `bootstrap.ts`, retirées à T-15.
+
+Rapport complet hors dépôt : `D:\radiza-mission-a\essai\sorties\rapport-recette-g3-1-2026-12-15.md`.
+
+#### 24.18.1 Refus des inscriptions revendeurs (diagnostic)
+
+* Constat, dans les journaux Auth de l'essai (14/12) :
+  * les inscriptions des deux sociétés ont envoyé leurs e-mails de confirmation (12:52 et 13:19 UTC) ;
+  * les 5 tentatives revendeurs suivantes (13:24 à 13:33 UTC) ont été refusées en 429 `over_email_send_rate_limit` ;
+  * aucun compte résiduel (2 comptes en tout).
+* Cause : « Confirm email » actif, avec le service d'e-mails intégré de Supabase, limité à 2 e-mails par heure pour tout le projet.
+* Nature : réglage Auth et limite de la plateforme. Ce n'est ni une règle métier, ni un défaut propre aux revendeurs ; le refus est attendu avec ce réglage.
+* Défaut d'affichage relevé : le Web montre le message générique « La création du compte a échoué… » pour un 429 (`src/lib/actions/auth.ts`). Correction proposée, non appliquée.
+* Suite : confirmation maintenue par le porteur du projet ; R1 et R2 créés le 15/12 par le formulaire normal, sans erreur.
+
+#### 24.18.2 Prérequis contrôlés avant l'activation (lecture seule)
+
+* Quatre comptes confirmés et inscrits jusqu'au bout : sociétés A et B ; R1 grossiste à Kinshasa ; R2 détaillant au Haut-Katanga.
+* Société A : Maïs frais récoltée et publique (100 t), Banane en culture, Carotte planifiée, Tomates passée en culture par le porteur du projet. Société B : Manioc récoltée et publique.
+* C-T10 (Maïs frais, 95 t à 25 USD) ouverte, vente du 14 au 17/12, destination Kinshasa avec arrivée au 14/12 ; C-T12 (Tomates) en brouillon.
+* Cohérence de C-T10 vérifiée avant toute demande de modification : aucune règle ne lie la date d'arrivée à la date de fin ; recette à mener au plus tard le 17/12.
+* Commande de R1 : 1 t sur C-T10, destination Kinshasa, en attente, 1 t réservée. Demande de R2 : 2 t sur Maïs frais, Haut-Katanga, active.
+* Province de la société A restée Kongo-Central : sans effet sur les scénarios.
+* Les deux `.env.development.local` visent `ptbzpnizrjbsmehwhvby` ; `writeGate.ts` en G2 (`0953ab4b…`) ; `bootstrap.ts` intact (`1dc1a2f6…`).
+
+#### 24.18.3 Activation temporaire de G3-1, sur l'essai seulement
+
+* Sauvegarde : `D:\radiza-mission-a\essai\sauvegarde-bootstrap\bootstrap.ts.avant-g3-1`, avec son empreinte SHA-256 (`1dc1a2f6…`), contrôlée.
+* Vers 13:05 UTC, deux lignes de `mobile/src/services/supabase/bootstrap.ts` modifiées :
+  * l'import, pour ajouter `G3_1_WRITE_POLICY` ;
+  * l'appel `createWriteGatedClient`, qui reçoit `G3_1_WRITE_POLICY` seulement si l'URL du client est exactement `https://ptbzpnizrjbsmehwhvby.supabase.co`, sinon `MOBILE_WRITE_POLICY` (G2).
+* `writeGate.ts` jamais modifié : la production reste en G2, même si le fichier d'environnement disparaît.
+* Garde pendant l'activation : tests du verrou à 16 réussis et 2 échecs voulus, qui signalent que G3-1 est branchée.
+* Preuve de la cible : la connexion de R1 depuis le téléphone (Android, Expo Go) est enregistrée dans les journaux Auth de l'essai à 13:13:18 UTC.
+* Jamais commitée.
+
+#### 24.18.4 Scénarios T-1 à T-14 : conformes ; T-5b reporté
+
+Contrôle de chaque scénario : lecture seule en base et journaux de l'API de l'essai, pour les requêtes d'écriture parties du téléphone. Ordre d'exécution : bloc R1 (T-1 à T-5a), bloc société A (T-6 à T-12, puis T-14 pour A), T-13 avec la société B, T-14 pour R1.
+
+| N° | Compte | Résultat | Constat |
+| :---: | :--- | :--- | :--- |
+| T-1 | R1 | Conforme | 13:17:08 UTC : demande générale Maïs, 5 t, Kinshasa, active ; 1 notification « demande générale » à la société A seulement (B ne vend pas de Maïs) |
+| T-2 | R1 | Conforme | 13:19:03 : la même demande passe à 8 t et Kongo-Central ; aucune nouvelle demande ; aucune notification |
+| T-3 | R1 | Conforme | Double appui sur la confirmation : un seul appel `cancel_demand` (204) à 13:24:38 ; demande annulée ; aucune erreur. Le second appui est absorbé par l'écran (bouton bloqué pendant l'envoi) : le cas « déjà annulée » de la fonction n'a pas été atteint depuis le téléphone |
+| T-4 | R1 | Conforme | 13:27:57 : un seul appel `create_production_demand` ; demande sur Maïs frais, 3 t, Kinshasa, active ; 1 notification « demande sur votre récolte » à A |
+| T-5a | R1 | Conforme | Pas de bouton de demande sur Carotte (planifiée) ; bouton présent sur Banane (en culture) ; aucune requête d'écriture |
+| T-5b | — | **Reporté** | Faire tourner le Web local et Expo ensemble était impossible dans de bonnes conditions (environ 0,5 Go de mémoire libre sur 3,9 Go). Les autres scénarios n'en dépendent pas |
+| T-6 | A | Conforme | 13:43:33 : un seul appel `create_campaign_with_destinations` ; brouillon C-T6 de 2 t à 30 USD (15/12/2026 au 14/01/2027), destination Kinshasa (arrivée 29/12, date limite 25/12, un dépôt), zone Kinshasa ; Maïs frais à 97 t engagées sur 100 ; aucune notification. Titre laissé à la valeur proposée par défaut |
+| T-7 | A | Conforme | 13:47:21 : mise à jour du statut (200) et notification d'ouverture (204) ; R1 notifié une fois (grâce à sa demande de T-4) ; R2 non notifié (Haut-Katanga non desservi) |
+| T-8 | A | Conforme | Suspension 13:50:14, réactivation 13:50:35, clôture 13:50:55 ; aucun doublon de notification à la réactivation ; Maïs frais revenu à 95 t engagées |
+| T-9 | A | Conforme | 13:53:23 : `reopen_campaign` puis notification d'ouverture ; C-T6 revenue « active » ; 97 t engagées ; R1 toujours notifié une seule fois ; une entrée d'audit « campagne rouverte » |
+| T-10 | A | Conforme | 13:55:55 : un seul appel `update_destination_arrival_date` ; arrivée de C-T10 à Kinshasa reportée du 14/12 au 21/12, ancienne date conservée ; commande de R1 mise à jour ; R1 notifié une fois ; une entrée d'audit. Message et notification sans accents (défaut existant de la fonction serveur) |
+| T-11 | A | Conforme | 14:04:51 : un seul appel (la fonction de création envoie elle-même la notification d'ouverture) ; « ESSAI C-T11 » ouverte, 2 t à 35 USD ; 99 t engagées sur 100 ; R1 notifié une fois ; R2 jamais. Destination restée aux dates proposées par défaut |
+| T-12 | A | Conforme | Refus D2 affiché (production récoltée exigée ; statut actuel : en culture) avant tout envoi ; brouillon Tomates inchangé ; aucune notification ; aucune requête d'écriture |
+| T-14 (A) | A | Conforme | Proposition, refus d'une demande, notification marquée comme lue, profil de la société : quatre refus du verrou ; 0 proposition ; toutes les notifications encore non lues ; aucune mise à jour |
+| T-13 | B | Conforme | Aucune campagne de A à l'écran. En base, sous les droits de B (lecture seule) : les 3 campagnes actives de A, publiques, sont lisibles mais non affichées par l'espace Société ; 0 brouillon de A ; aucune destination de brouillon |
+| T-14 (R1) | R1 | Conforme | Commande sur C-T6, notification marquée comme lue, profil du revendeur : trois refus du verrou ; toujours 1 commande et 1 réservation ; rien en base |
+
+* Maintenance du connecteur Supabase jusqu'à 15:00 UTC : T-11 et T-12 ont été vérifiés après coup, à 15:19 UTC, avec les journaux de toute la période ; aucune écriture inattendue dans l'intervalle.
+* Aucune écriture inattendue de T-1 à T-14.
+
+#### 24.18.5 T-15 : retour à G2 non conforme à deux reprises, conforme à la troisième tentative
+
+**Restauration du fichier** : `bootstrap.ts` recopié depuis la sauvegarde à 16:30:32 UTC. Il est identique octet pour octet à l'original (comparaison et empreinte `1dc1a2f6…`) ; la ligne 48 est rétablie, sans mention de G3-1 ; fins de ligne LF. `writeGate.ts` toujours en G2 (`0953ab4b…`).
+
+**Le retour à G2 n'a pas fonctionné dès la première tentative.** Le fichier était correct, mais le téléphone a continué d'exécuter le code chargé sous G3-1, et des écritures ont été acceptées sur l'essai.
+
+| Tentative | Préparation du téléphone | Résultat | Écritures acceptées (essai seulement) |
+| :---: | :--- | :--- | :--- |
+| 1 | Consigne : rechargement par la touche `r` dans le terminal d'Expo. Non confirmé par le porteur du projet. Expo tournait depuis 15:37:42 UTC, avant la restauration | **Non conforme** : les trois tentatives acceptées | 16:36:26 : demande générale de R1 (Maïs, 5 t, Kinshasa), avec une notification « demande générale » à A ; 16:39:55 : brouillon de 1 t sur Maïs frais créé par A ; 16:40:15 : ESSAI C-T11 suspendue par A |
+| 2 | Consigne : Expo arrêté puis relancé avec `--clear` (nouveau processus à 17:05:42 UTC) ; Expo Go balayé hors des applications récentes ; projet rouvert par le QR code | **Non conforme** : la première tentative acceptée ; arrêt immédiat par le porteur du projet, comme demandé | 17:08:49 : demande générale de R1 (Maïs, 5 t, Kinshasa), avec une notification « demande générale » à A |
+| 3 | Arrêt forcé d'Expo Go par les paramètres d'Android, puis réouverture du projet | **Conforme** : trois refus du verrou | Aucune |
+
+**Diagnostic** (lecture seule, aucune correction) :
+* fichiers en G2, sans variante par plateforme ; un seul client créé ; logique du verrou correcte ;
+* bundle Android servi par Metro vers 16:50 UTC : en G2 (appel avec `MOBILE_WRITE_POLICY`, sans condition) ; la copie téléchargée pour ce contrôle a été supprimée après lecture ;
+* après la relance, le téléphone était connecté au nouveau Metro, mais celui-ci n'avait pas encore construit de bundle Android à 17:12 UTC ;
+* les services, donc le verrou, sont construits une seule fois, au chargement du JavaScript (`mobile/src/services/index.ts`) ; la session a continué sans redémarrage visible (déconnexion à 16:54, connexion à 17:07) ;
+* cause la plus probable : le téléphone n'avait pas rechargé le JavaScript. Elle n'est pas prouvée directement ; les refus de la troisième tentative, après un arrêt forcé, vont dans son sens ;
+* production non concernée : G3-1 n'a existé que dans la copie locale de `bootstrap.ts`, jamais commitée, et limitée à l'URL de l'essai.
+
+**Troisième tentative** (après l'arrêt forcé). Deux actions ont été remplacées, car l'écran les aurait refusées avant d'atteindre le verrou : Maïs frais était plein (100 t engagées sur 100) et la création d'un brouillon aurait échoué faute de volume.
+* R1, demande générale (Maïs, 5 t, Kinshasa) : « Demande non envoyée », avec le message du verrou.
+* Société A, report de la date d'arrivée de C-T10 (Kinshasa) au 22/12 : « Impossible de mettre à jour », avec le message du verrou.
+* Société A, réactivation d'ESSAI C-T11 : « Erreur », avec le message du verrou.
+* Le compte rendu du porteur du projet ne décrit pas le chargement du bundle ; ce sont les trois refus qui montrent que le téléphone exécutait le code G2.
+
+**Vérifications finales** :
+* journaux de l'API de l'essai : aucune requête d'écriture depuis 17:09 UTC ; seulement des connexions et déconnexions (17:13, 17:21, 17:27 UTC) ;
+* base de l'essai : 5 demandes et 5 campagnes, comme avant la troisième tentative ; ESSAI C-T11 toujours suspendue ; arrivée de C-T10 toujours au 21/12 ; 9 notifications, toutes non lues ; aucune mise à jour depuis 17:09 UTC ;
+* Expo arrêté par le porteur du projet ; aucun processus Node restant ;
+* tests `supabase-verrou-ecritures` et `supabase-verrou-g3-1` : code 0, 18 / 18 ;
+* empreintes : `bootstrap.ts` `1dc1a2f6…` (original), `writeGate.ts` `0953ab4b…` (G2).
+
+Procédure de retour à G2 renforcée en conséquence : `docs/g3-1-preparation.md` § 9.3.
+
+#### 24.18.6 Données d'essai laissées en place
+
+Sur décision du porteur du projet, aucune donnée n'est modifiée ; les écritures acceptées par erreur sont conservées comme traces de la recette :
+* deux demandes générales actives de R1 (Maïs, 5 t, Kinshasa ; 16:36:26 et 17:08:49 UTC) ;
+* ESSAI C-T11 suspendue (16:40:15 UTC) ;
+* deux notifications « Nouvelle demande générale » à la société A (16:36 et 17:08 UTC) ;
+* le brouillon de 1 t, identifié ci-dessous.
+
+| Brouillon de 1 t | Valeur |
+| :--- | :--- |
+| Titre | « Campagne Production de Maïs frais » (titre proposé par défaut, porté aussi par C-T6 et C-T10) |
+| Production | « Production de Maïs frais » (société A) |
+| Statut | Brouillon |
+| Quantité, prix, minimum | 1 t, 30 USD, 1 t |
+| Période | Du 15/12/2026 au 14/01/2027 |
+| Destination | Kinshasa (Kinshasa), arrivée 15/12/2026, sans date limite, dépôt principal de Gombe |
+| Commandes, réservations | Aucune |
+| Créé le | 15/12/2026 à 16:39:55 UTC, à la première tentative de T-15 |
+
+* Ce brouillon porte Maïs frais à 100 t engagées sur 100 : plus aucune campagne n'est possible sur cette production tant qu'il existe.
+* Le Web n'offre pas de suppression de campagne : seule l'annulation (« Annuler la campagne », irréversible) retire le brouillon du volume engagé, en gardant l'enregistrement. À faire, si le porteur du projet le souhaite, depuis le Web local branché sur l'essai, sans SQL.
+* **Mise à jour du 2026-12-15, 18:03:20 UTC** : le porteur du projet a annulé ce brouillon depuis le Web local branché sur l'essai (« Annuler la campagne »). Vérifié en lecture seule : statut « annulée », enregistrement conservé ; Maïs frais revenu à 99 t engagées sur 100 ; une seule requête d'écriture, aucune notification ni entrée d'audit nouvelle.
+
+État de l'essai à la fin de la recette : 5 demandes (4 actives, 1 annulée) ; 5 campagnes (2 actives : C-T10 et C-T6 ; 2 brouillons : Tomates et le brouillon de 1 t ; 1 suspendue : ESSAI C-T11) ; 1 commande ; 1 réservation ; 0 proposition ; 9 notifications, toutes non lues ; 3 entrées d'audit.
+
+#### 24.18.7 Observations et propositions, aucune appliquée
+
+Observations sans gravité :
+* messages et notification du report de date sans accents : ils viennent tels quels de la fonction serveur `update_destination_arrival_date`, et le Web affiche les mêmes ;
+* refus du verrou titré « Erreur » sur certains écrans, au lieu de « … non envoyée » ;
+* création d'une campagne ouverte en un seul appel : la fonction envoie elle-même la notification d'ouverture, dans la même transaction ;
+* trois campagnes portent le même titre « Campagne Production de Maïs frais » ; aucune règle ne l'interdit ;
+* société A restée en Kongo-Central ; villes saisies librement.
+
+Propositions :
+1. Message explicite pour l'erreur 429 dans les inscriptions Web.
+2. Accents dans les messages de `update_destination_arrival_date` : migration séparée.
+3. Titre « … non envoyée » au lieu de « Erreur » pour les refus du verrou.
+4. Procédure de retour à G2 renforcée (`docs/g3-1-preparation.md` § 9.3) : consignée dans la documentation, sans changement de code.
+5. SMTP de production avant la publication (S-15, déjà suivi).
+
+#### 24.18.8 État après la recette et suite
+
+* G3-1 toujours **non activée en production** ; verrou mobile en G2 ; aucune écriture mobile ouverte.
+* Les deux `.env.development.local` restent en place : `next dev` et Expo Go visent l'essai ; `next build` vise la production.
+* `radiza-essai` conservé, jamais supprimé ; la plateforme le met en pause après 7 jours sans activité.
+* Décisions à venir : propositions 1 à 3 ; annulation éventuelle du brouillon de 1 t par le porteur du projet ; R-1 (recette de W2 au premier usage réel), R-2 (décision G3), puis D-G3-2 pour la production, avec la procédure du § 9.3 de `docs/g3-1-preparation.md` à chaque activation ou retour ; commit par le porteur du projet.
+* Documentation de cette recette, par ajouts seulement, sur autorisation du porteur du projet : ce paragraphe ; ADR-102 (suite) ; `docs/development-status.md` ; `docs/changelog.md` ; `docs/g3-1-preparation.md` § 9.

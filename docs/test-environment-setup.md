@@ -5,6 +5,8 @@ Objectif : valider `20261101000030_security_hardening.sql` et l'application corr
 
 ---
 
+> **Mise à jour 2026-12-14 (ADR-102)** : environnement d'essai séparé pour les écritures mobiles (G3, R-3). Relevé en lecture seule : offre gratuite, deux projets actifs, aucune place gratuite libre. Options, coûts et prérequis exacts (P-1 à P-12) : `docs/g3-1-preparation.md` § 6. Ce document reste la référence historique de la migration 30.
+
 > **Mise à jour 2026-11-24 (ADR-076)** : décision du porteur du projet : un seul projet Supabase (`gonerlgkdnbdewjbebvq`), qui ne contient que des données d'essai, sans second projet pour le moment. L'environnement PostgreSQL local de `M:\radiza-pg` (§10) n'existe plus sur ce poste. Les migrations 029 à 033 sont appliquées en production. Les corrections préparées le 2026-11-24 (034 à 037, rapprochement de l'historique) ont été vérifiées sur un banc PGlite (PostgreSQL 17.5 en mémoire) hors dépôt : `D:\radiza-securite-p0\outils\banc-035.mjs` et `banc-c1.mjs`. Ce banc ne prouve ni PostgREST, ni Auth, ni Storage, ni les droits réels de la plateforme.
 
 ## 1. Choix de l'environnement
