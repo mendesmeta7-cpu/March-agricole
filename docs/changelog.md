@@ -3,6 +3,50 @@
 
 Toutes les modifications notables apportées à ce projet sont consignées dans ce document de manière chronologique.
 
+## [RECETTE-G3-1-ESSAI] - 2026-12-15
+### Recette G3-1 sur l'Essai : T-1 à T-14 Conformes (T-5b Reporté) ; Retour à G2 Conforme à la Troisième Tentative seulement
+
+- **Inscriptions revendeurs** : refus du 14/12 expliqué. 429 `over_email_send_rate_limit` du service d'e-mails intégré (2 e-mails par heure, « Confirm email » actif) ; ni règle métier, ni défaut propre aux revendeurs. Confirmation maintenue par le porteur du projet ; R1 et R2 créés le 15/12 par le formulaire normal.
+- **Activation temporaire** : `bootstrap.ts` sauvegardé avec son empreinte, puis deux lignes modifiées : G3-1 seulement si l'URL est celle de `radiza-essai`, sinon G2. `writeGate.ts` jamais modifié. Cible prouvée par la connexion de R1 dans les journaux de l'essai. Jamais commitée.
+- **Scénarios** : T-1 à T-4, T-5a et T-6 à T-14 conformes, chacun vérifié en lecture seule en base et dans les journaux de l'API de l'essai. T-5b reporté : Web local et Expo ensemble impossibles faute de mémoire.
+- **T-15, retour à G2** : fichier restauré à l'identique à 16:30:32 UTC, mais le retour n'a pas fonctionné du premier coup.
+  - 1re tentative, **non conforme** : demande générale de R1, brouillon de 1 t sur Maïs frais et suspension d'ESSAI C-T11 acceptés sur l'essai (16:36 à 16:40 UTC).
+  - 2e tentative après relance d'Expo, **non conforme** : demande générale de R1 acceptée (17:08 UTC) ; arrêt immédiat.
+  - Cause la plus probable : le téléphone n'avait pas rechargé le JavaScript ; le verrou est construit une seule fois, au chargement.
+  - 3e tentative après arrêt forcé d'Expo Go, **conforme** : trois refus du verrou, aucune requête d'écriture depuis 17:09 UTC, base inchangée.
+- **Vérifications finales** : Expo arrêté ; tests du verrou 18 / 18 ; `bootstrap.ts` identique à l'original ; `writeGate.ts` en G2.
+- **Données d'essai** créées par erreur laissées en place comme traces : deux demandes générales, ESSAI C-T11 suspendue, deux notifications, brouillon de 1 t (il sature Maïs frais à 100 t sur 100).
+  - **Mise à jour (18:03:20 UTC)** : brouillon de 1 t annulé par le porteur du projet depuis le Web local (« Annuler la campagne »), sans SQL. Vérifié en lecture seule : statut « annulée », enregistrement conservé ; Maïs frais revenu à 99 t sur 100 ; aucune autre écriture. Les autres traces restent en place.
+- **Procédure de retour à G2 renforcée** : arrêt forcé d'Expo Go, chargement du bundle constaté, écriture refusée vérifiée en base, tests du verrou.
+- **Propositions** (non appliquées) : message explicite pour le 429 des inscriptions Web ; accents des messages du report de date ; titre « … non envoyée » au lieu de « Erreur » pour les refus du verrou.
+- Rien en production ; G3-1 non activée en production ; aucune migration ; aucun commit, push, fusion ni déploiement.
+- Documentation (ajouts seulement) : ADR-102 (suite) ; pilotage § 24.18 ; `development-status.md` ; `g3-1-preparation.md` § 9.
+
+## [ESSAI-RADIZA] - 2026-12-14
+### Environnement d'Essai `radiza-essai` Créé ; Contrôles G3-1 39 / 39 sur l'Essai ; G3-1 non Activée
+
+- **Option A** (porteur du projet) : projet CHARIS MINISTRIES mis en pause ; `radiza-essai` créé (`ptbzpnizrjbsmehwhvby`, `eu-central-1`, PostgreSQL 17.12, offre gratuite). Il est conservé pour les développements futurs et ne doit pas être supprimé.
+- **Schéma** : 44 migrations appliquées par `psql` depuis le poste (pooler en mode session : le poste n'a pas d'IPv6). Une transaction et une ligne d'historique par migration, code 0 ; historique de 44 lignes.
+- **Empreinte** : identique à la production, lue en lecture seule des deux côtés, hors écarts connus n° 2, 3 et 4 ; tâche de clôture inactive par décision.
+- **Configuration locale** : `.env.development.local` (Web) et `mobile/.env.development.local`, avec la seule clé publique de l'essai ; Cloudinary neutralisé. `next dev` et Expo Go visent l'essai, `next build` la production ; `.env.local` non modifiés.
+- **Sécurité** : batterie G3-1 rejouée sur l'essai : 39 / 39, aucune donnée résiduelle.
+- **Security Advisor** : essai 1 / 38 / 0 ; production 1 / 41 / 1, relue en lecture seule. Écarts expliqués par `rls_auto_enable`, la table `_backup_profiles_pre_auth4` et la protection des mots de passe divulgués (S-15) : H-1 et H-3 confirmées, H-2 ouverte.
+- **Recette G3-1** : fiche préparée hors dépôt. Comptes d'essai, activation de G3-1 sur l'essai seulement et scénarios T-1 à T-15 en attente.
+- Rien modifié en production ; verrou mobile en G2 ; aucun commit, push, fusion ni déploiement.
+- Documentation : ADR-102 (suite) ; pilotage § 24.17 ; `g3-1-preparation.md` § 6.4 à § 8 ; `development-status.md`.
+
+## [G3-1-PREPARATION] - 2026-12-14
+### Lot E Déployé ; G3-1 Préparée sans Activation ; Environnement d'Essai Étudié
+
+- **Lot E** : validé, puis fusionné et déployé par le porteur du projet (`10b112f`, arbre identique à `c9c197c`). Contrôles HTTP anonymes conformes (S-06 toujours ouvert).
+- **Mobile** : politique `G3_1_WRITE_POLICY` préparée, **non branchée**. Elle ouvre 8 fonctions et `campaigns.status` seulement, grâce à la nouvelle limite facultative `updateColumns`. La politique en vigueur reste G2 (`MOBILE_WRITE_POLICY = G2_WRITE_POLICY`). Retour à G2 : une ligne.
+- **Tests** : `mobile/tests/supabase-verrou-g3-1.test.mjs` (7) ; mobile 367 / 367, Web 203 / 203, `tsc` 0 / 0.
+- **Sécurité en base** : `supabase/tests/g3_1_ecritures_mobile_test.sql` (39 contrôles). Banc local sur l'image de la production : 39 / 39, batteries existantes vertes, faille simulée détectée, 0 anomalie. Banc sur copie restaurée préparé, non exécuté.
+- **Recette** : 15 scénarios Expo Go pour l'environnement d'essai.
+- **Environnement d'essai** : aucune place gratuite libre (deux projets actifs). Options : A, pause de l'autre projet, 0 $ ; B, organisation Pro dédiée, environ 25 $ par mois. Prérequis P-1 à P-12.
+- Rien en production ; aucune écriture mobile ouverte ; aucune commande Git en écriture.
+- Documentation : `docs/g3-1-preparation.md` (nouveau) ; ADR-102 ; pilotage § 24.16 ; `development-status.md`.
+
 ## [LOT-E-NETTOYAGE] - 2026-12-14
 ### Lot E (local) : Chemins Directs des Demandes Retirés, Signatures Vérifiées, Documents de Sécurité à Jour ; Plan G3
 

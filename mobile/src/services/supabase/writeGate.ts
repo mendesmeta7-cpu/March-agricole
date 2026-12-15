@@ -17,6 +17,11 @@
  * (feuille de route § 4.1 : écritures des demandes et des campagnes après G3) : on modifie
  * `MOBILE_WRITE_POLICY` ET son test (tests/supabase-verrou-ecritures.test.mjs). Ce verrou s'ajoute
  * aux droits de la base (RLS, fonctions) ; il ne les remplace pas.
+ *
+ * Politique en vigueur : `MOBILE_WRITE_POLICY` = `G2_WRITE_POLICY` (consultation seulement).
+ * `G3_1_WRITE_POLICY` est PRÉPARÉE (2026-12-14, pilotage § 24.16), NON BRANCHÉE : l'activer demande
+ * l'accord explicite du propriétaire ; ce sera la seule ligne `MOBILE_WRITE_POLICY = …` à changer
+ * (avec son test), et le retour à G2 la ligne inverse.
  */
 import type { AuthClientLike, DbClient, DbError, DbQuery, DbResponse } from "./client";
 import { READ_ONLY_CODE, READ_ONLY_MESSAGE } from "./errors";
@@ -44,15 +49,50 @@ export interface WritePolicy {
   tables: Readonly<Record<string, readonly TableWrite[]>>;
   /** Opérations Auth qui créent un compte ou envoient un e-mail, ouvertes. */
   auth: readonly AuthWrite[];
+  /**
+   * Facultatif : colonnes qu'un `update` ouvert peut écrire, table par table. Une mise à jour qui
+   * transmet une autre colonne est refusée comme une écriture fermée. Sans entrée : aucune limite
+   * côté téléphone (la base reste l'autorité).
+   */
+  updateColumns?: Readonly<Record<string, readonly string[]>>;
 }
 
 /** Porte G2 : consultation seulement. Aucune écriture ouverte. */
-export const MOBILE_WRITE_POLICY: WritePolicy = Object.freeze({
+export const G2_WRITE_POLICY: WritePolicy = Object.freeze({
   phase: "G2 : première connexion, consultation seulement",
   rpc: Object.freeze([]),
   tables: Object.freeze({}),
   auth: Object.freeze([]),
 });
+
+/**
+ * Porte G3, étape G3-1 (pilotage § 24.15.3 et § 24.16) — PRÉPARÉE, NON BRANCHÉE.
+ * Revendeur : les quatre fonctions des demandes (MP-3a). Société : création de campagne (MP-4),
+ * changement de statut (UPDATE direct du seul `status`, filtré sur la société ; déclencheur
+ * guard_campaign_business_rules), notification d'ouverture (second appel, comme le Web),
+ * réouverture et report de date d'arrivée. Restent fermés : modification de campagne (G3-2),
+ * commandes, livraison, propositions, notifications lues, profils, onboarding (G3-3 et suivantes),
+ * création de compte et e-mail (G5).
+ */
+export const G3_1_WRITE_POLICY: WritePolicy = Object.freeze({
+  phase: "G3-1 : demandes (Revendeur) et campagnes sans modification (Société)",
+  rpc: Object.freeze([
+    "create_general_demand",
+    "update_demand",
+    "create_production_demand",
+    "cancel_demand",
+    "create_campaign_with_destinations",
+    "notify_resellers_on_campaign_opened",
+    "reopen_campaign",
+    "update_destination_arrival_date",
+  ]),
+  tables: Object.freeze({ campaigns: Object.freeze(["update"] as const) }),
+  auth: Object.freeze([]),
+  updateColumns: Object.freeze({ campaigns: Object.freeze(["status"]) }),
+});
+
+/** Politique remise à l'amorçage (bootstrap.ts). EN VIGUEUR : G2. */
+export const MOBILE_WRITE_POLICY: WritePolicy = G2_WRITE_POLICY;
 
 function readOnlyError(): DbError {
   return { code: READ_ONLY_CODE, message: READ_ONLY_MESSAGE, details: null, hint: null, status: null, name: "RadizaReadOnly" };
@@ -111,13 +151,23 @@ export function createWriteGatedClient(db: DbClient, policy: WritePolicy): DbCli
     rpc: (fn, args) => (openRpcs.has(fn) ? db.rpc(fn, args) : blockedQuery()),
     from: (table) => {
       const open = new Set(policy.tables[table] ?? []);
+      const columns = policy.updateColumns?.[table];
+      // `update` limité à certaines colonnes : la valeur doit être un objet simple qui n'en transmet pas d'autre.
+      const allowed = (op: TableWrite, args: unknown[]) => {
+        if (!open.has(op)) return false;
+        if (op !== "update" || !columns) return true;
+        const values = args[0];
+        if (values === null || typeof values !== "object" || Array.isArray(values)) return false;
+        const keys = Object.keys(values);
+        return keys.length > 0 && keys.every((k) => columns.includes(k));
+      };
       // Le constructeur réel n'est créé qu'au besoin ; il n'envoie rien tant qu'il n'est pas attendu.
       let real: DbQuery | null = null;
       const target = () => (real ??= db.from(table));
       const write =
         (op: TableWrite) =>
         (...args: unknown[]): DbQuery =>
-          open.has(op) ? (target() as unknown as Record<TableWrite, (...a: unknown[]) => DbQuery>)[op](...args) : blockedQuery();
+          allowed(op, args) ? (target() as unknown as Record<TableWrite, (...a: unknown[]) => DbQuery>)[op](...args) : blockedQuery();
       const entry: DbQuery = {
         select: (columns, options) => target().select(columns, options),
         insert: write("insert"),
