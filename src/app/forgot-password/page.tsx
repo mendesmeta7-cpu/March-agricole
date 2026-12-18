@@ -29,7 +29,8 @@ function ForgotPasswordForm() {
         <p className="text-sm text-gray-600 mb-6 leading-relaxed">
           Si un compte correspond à cette adresse e-mail, vous recevrez un lien de
           réinitialisation dans les prochaines minutes. Vérifiez également votre dossier
-          <span className="font-medium"> Spam / Indésirables</span>.
+          <span className="font-medium"> Spam / Indésirables</span>. Si rien n&apos;arrive,
+          renouvelez la demande un peu plus tard : le nombre d&apos;envois d&apos;e-mails est limité.
         </p>
         <Link
           href="/login"

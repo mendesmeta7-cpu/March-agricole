@@ -1,3 +1,5 @@
+// S-06 (ADR-103, 2026-12-15) : l'application vit dans src/app, Next.js ne cherche donc le
+// middleware que dans src/. Ce fichier se trouvait à la racine du dépôt et n'était jamais compilé.
 import { type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 

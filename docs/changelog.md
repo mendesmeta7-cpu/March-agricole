@@ -3,6 +3,38 @@
 
 Toutes les modifications notables apportées à ce projet sont consignées dans ce document de manière chronologique.
 
+## [WEB-FINALISATION-LOT-1-RECETTE] - 2026-12-18
+### Recette Connectée du Lot 1 sur l'Essai : S1 à S9 Conformes ; Lot 1 Validé (ADR-103, Suite)
+
+- **Recette** : du 16 au 18/12, par le porteur du projet avec l'agent, sur `radiza-essai` seulement (`next dev`). Chaque résultat contrôlé en lecture seule dans la base et les journaux de l'essai.
+- **Résultats** : S1 à S9 conformes.
+  - Redirections et retour à la page demandée ; cloisonnement des espaces ; messages de connexion et de l'espace Sécurité.
+  - Session reprise après l'expiration du jeton, onglet fermé ; formulaire accepté avec un jeton expiré depuis environ 21 h 45.
+  - Réinitialisation complète du mot de passe ; refus 429 affiché clairement, sans compte créé.
+  - Session révoquée et cookies effacés : actions refusées proprement, renvoi vers `/login?redirect=…` ; retour Google sans compte.
+- **Écarts de déroulement** : 1re réinitialisation perdue (lien consommé par l'aperçu de Telegram) ; 1re annonce de S5b faite dans la mauvaise fenêtre. Refaits et conformes.
+- **Écritures de test sur l'essai** : une notification lue, mot de passe de R2 changé, trois e-mails à R2, sessions fermées. Aucun compte créé ; état final sans session.
+- **Constats** : N-2, liens à usage unique consommés par les aperçus des messageries (décision avec S-15) ; « Se déconnecter » ferme toutes les sessions du compte, mobile compris (décision de produit).
+- **Validation** : lot 1 validé par le porteur du projet le 2026-12-18. S-06 reste ouvert jusqu'à W3 et sa recette en ligne.
+- **Production** : aucune intervention. Aucun fichier de code modifié ; aucune commande Git.
+
+## [WEB-FINALISATION-LOT-1] - 2026-12-15
+### Finalisation du Web, Lot 1 : Middleware S-06 Compilé, Messages des Refus de Supabase Auth (429), Part du Code de S-15 (Local, Non Déployé, ADR-103)
+
+- **S-06** : `middleware.ts` déplacé de la racine vers `src/middleware.ts`, où Next 15 le cherche (l'application vit dans `src/app`). Il ne s'exécutait jamais.
+  - Règles d'aiguillage extraites, sans changement de fond, dans `src/lib/auth/routeGuard.ts` (logique pure). `src/lib/supabase/middleware.ts` les applique.
+  - Nouveautés : URL de redirection propres ; `?redirect=` garde la page demandée avec sa requête ; actions serveur jamais redirigées (session rafraîchie seulement).
+  - Préalable établi sans accès à la production : sauvegarde scellée du 14/12 et essai, tous les comptes dotés d'un rôle ont terminé leur onboarding.
+- **Refus de Supabase Auth** : `src/lib/auth/authErrors.ts` lit le code d'erreur.
+  - Un 429 n'est plus présenté comme un mot de passe faux ni comme une inscription invalide. À l'inscription, le message dit que le compte n'a pas été créé.
+  - Aussi traités : panne du service, mot de passe trop faible ou identique, réauthentification, adresse refusée par le service d'e-mail intégré, CAPTCHA.
+  - Employé par la connexion, les inscriptions, `/reset-password` et l'espace Sécurité. La demande de réinitialisation garde sa réponse unique (anti-énumération) et journalise le refus.
+  - Longueur minimale du mot de passe : constante unique `PASSWORD_MIN_LENGTH` (6, comme le réglage de l'essai).
+- **S-15** : fiche des réglages Auth et SMTP préparée (pilotage § 25.4). Aucun réglage modifié.
+- **Tests** : Web 229 / 229 (26 nouveaux) ; `tsc` ciblé code 0 ; anciens scripts hors ligne inchangés (deux d'entre eux adaptés au nouvel emplacement des règles) ; middleware compilé et essayé en visiteur avec `next dev` sur `radiza-essai`. `next build` non lancé (marge de mémoire insuffisante).
+- **Fichiers** : `src/middleware.ts` (déplacé), `src/lib/auth/routeGuard.ts` et `src/lib/auth/authErrors.ts` (nouveaux), `src/lib/supabase/middleware.ts`, `src/lib/actions/auth.ts`, `src/lib/actions/security.ts`, `src/app/register/company/page.tsx`, `src/app/register/reseller/page.tsx`, `src/app/reset-password/page.tsx`, `src/app/forgot-password/page.tsx`, `src/components/security/SecurityPasswordDrawer.tsx`, `tests/unit/routeGuard.test.ts` et `tests/unit/authErrors.test.ts` (nouveaux), `scripts/test-auth4-38-account-type-lock.mjs`, `scripts/test-auth5-google-oauth.mjs`.
+- **Production** : aucune intervention. Aucune migration, aucun SQL modificateur, aucune commande Git d'écriture.
+
 ## [RECETTE-G3-1-ESSAI] - 2026-12-15
 ### Recette G3-1 sur l'Essai : T-1 à T-14 Conformes (T-5b Reporté) ; Retour à G2 Conforme à la Troisième Tentative seulement
 

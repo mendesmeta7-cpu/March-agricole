@@ -174,14 +174,14 @@ Détail, preuves et corrections : `docs/supabase-integration-audit.md` (état de
 * **Fermé en partie** : **S-07** (MP-4, 2026-12-14) : la création transactionnelle existe et le Web l'emploie ; l'insertion directe dans `campaigns` reste permise aux membres de la société (D-26 non tranchée) ; le Web garde son chemin direct seulement si la fonction manque.
 * **Fermé pour le processus, avec risque résiduel accepté** : **S-13** : sauvegardes complètes scellées sur R: (dernière : `2026-12-14_022501Z`), restauration prouvée (R1, B3) ; aucun support indépendant (E-01, ADR-088).
 * **Ouverts** :
-  * **S-06** (middleware non compilé ; option A décidée, lot dédié avant G5, ADR-092) ;
+  * **S-06** (middleware non compilé ; option A décidée, lot dédié avant G5, ADR-092 ; **corrigé en local le 2026-12-15, ADR-103** ; recette connectée sur l'essai conforme et lot validé le 2026-12-18 ; fermé après le déploiement de W3 et sa recette en ligne) ;
   * **S-11** (envois Storage `public-assets` non rattachés à la société ; MP-7, attend D-14) ;
   * **S-15** (réglages Auth « À relever », SMTP de production, protection contre les mots de passe divulgués désactivée) ;
   * revue `SECURITY DEFINER` à clore (G5), dont les 7 fonctions exécutables par `anon` (§ 11) ;
   * vue `v_market_demands_aggregated`, seule erreur du Security Advisor (décision § 5.3 n° 4 et n° 10 du pilotage) ;
   * droits d'écriture de l'administrateur sur les campagnes (§ 8, risque non corrigé).
 * **Security Advisor** (2026-12-14, après MP-3b) : 1 erreur, 41 avertissements, 1 information. Les 4 avertissements ajoutés par MP-3a sont voulus (fonctions `SECURITY DEFINER` exécutables par `authenticated` seulement).
-* **Session Web** : middleware non compilé (S-06) ; protection assurée par les layouts et par RLS.
+* **Session Web** : middleware non compilé (S-06) ; protection assurée par les layouts et par RLS. Correction locale du 2026-12-15 (ADR-103, non déployée) : `src/middleware.ts` rafraîchit la session à chaque requête et aiguille les espaces (`src/lib/auth/routeGuard.ts`). Les layouts, les contrôles des actions serveur et la RLS restent les protections de fond ; les actions serveur ne sont jamais redirigées par le middleware.
 * **Règle pour le mobile** : clé publique seulement ; aucune route serveur appelée par le mobile n'utilise `service_role` ; toute route `/api/mobile/v1` crée son client Supabase avec le jeton de l'utilisateur, pour que RLS s'applique. Les écritures du mobile restent refusées sur le téléphone par le verrou `mobile/src/services/supabase/writeGate.ts` (G2 : consultation seulement) ; ce verrou s'ajoute aux droits de la base sans les remplacer, et un risque n'est jamais considéré comme résolu parce que le mobile est verrouillé.
 
 ---

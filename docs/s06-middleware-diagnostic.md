@@ -91,3 +91,35 @@ Contenu proposé pour ce lot (**non réalisé**, à autoriser) :
 | C | Reporter S-06 jusqu'à la préparation de G5, sans lot intermédiaire |
 
 **Décision rendue le 2026-12-11 : option A** (« Option A pour s-06 et les lots », ADR-092). Le lot S-06 dédié (§ 6) reste à autoriser, ainsi que sa lecture préalable par `execute_sql`.
+
+## 8. Résultat du lot S-06 (2026-12-15, ADR-103 ; local, non déployé)
+
+Réalisé dans la mission « finalisation du Web » (pilotage § 25), en local et sur `radiza-essai` seulement.
+
+| Point du § 6 | Résultat |
+| :--- | :--- |
+| 1. Faire compiler le middleware | **Fait** : `middleware.ts` déplacé vers `src/middleware.ts`, filtre de chemins inchangé. Règles extraites dans `src/lib/auth/routeGuard.ts` (logique pure) |
+| 2. Contrôle préalable des profils | **Fait sans accès à la production** : sauvegarde scellée `2026-12-14_022501Z` (comptages) : 14 comptes dotés d'un rôle, tous `completed` ; 3 `unassigned` / `pending`. Essai : 4 profils, tous `completed` |
+| 3. Parcours qui passent par le middleware | En visiteur : vérifiés (`next dev`, essai). Connectés : à faire par le porteur du projet (pilotage § 25.5) |
+| 4. Tests, build, essai, recette | Tests unitaires des décisions : 14 tests. `tsc` ciblé : code 0. Middleware compilé pour Edge par `next dev`. **`next build` non lancé** (mémoire) ; recette en ligne après W3 |
+| 5. Coût | Une lecture du profil par page des espaces, de `/onboarding`, `/login` et `/register` pour un utilisateur connecté ; aucune pour les pages publiques ni pour les actions serveur |
+| 6. Retour arrière | Remettre le fichier à la racine (ou retirer `src/middleware.ts`) et redéployer |
+
+Écarts avec le § 2, voulus :
+* `?redirect=` porte la page demandée avec sa requête (n° 2) ;
+* profil illisible : `/login?error=profile_missing` ; compte sans rôle : `/onboarding` (n° 3 et n° 4, comme prévu à l'origine) ;
+* appels d'actions serveur (en-tête `next-action`) jamais redirigés : le client Next rejouerait le POST sur la page cible. La session est tout de même rafraîchie.
+
+S-06 sera fermé après le déploiement de W3 et sa recette en ligne. Critères : ligne « Middleware » dans le journal de build de Vercel, et une session de plus d'une heure sans déconnexion.
+
+### 8.1 Recette connectée sur l'essai (2026-12-16 au 2026-12-18)
+
+Point 3 du tableau ci-dessus : fait. Le porteur du projet a mené les parcours connectés sur `radiza-essai` ; l'agent a vérifié chaque résultat dans la base et les journaux de l'essai (pilotage § 25.8, ADR-103 suite).
+
+* Session reprise par le middleware après l'expiration du jeton, onglet fermé (agent « Next.js Middleware », rotation propre). Reprise aussi après environ 22 heures d'inactivité.
+* Action serveur envoyée avec un jeton expiré depuis environ 21 h 45 : session renouvelée par le middleware, puis action exécutée, sans redirection.
+* Session révoquée : renouvellement refusé, action refusée par son propre message, page suivante renvoyée vers `/login?redirect=…`, retour à la page après reconnexion.
+* Réinitialisation du mot de passe : vérificateur PKCE préservé à travers le middleware.
+* Lot 1 validé par le porteur du projet le 2026-12-18.
+
+Restent les critères de fermeture du § 8 : ligne « Middleware » dans le journal de build de Vercel au déploiement de W3, puis recette en ligne.

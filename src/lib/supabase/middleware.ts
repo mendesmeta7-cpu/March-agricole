@@ -1,5 +1,17 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { decideRoute, needsProfile, type GuardProfile } from "@/lib/auth/routeGuard";
+
+/**
+ * Middleware de session de Radiza, branché par src/middleware.ts (S-06, ADR-103).
+ *
+ * 1. Rafraîchit la session Supabase à chaque requête (getUser) et repose les cookies.
+ * 2. Lit le profil (role, onboarding_status) seulement pour les pages qui en dépendent.
+ * 3. Applique l'aiguillage décidé par src/lib/auth/routeGuard.ts (AUTH-4.2, AUTH-5.16).
+ *
+ * Les gabarits des espaces et les règles RLS restent les protections de fond : ce middleware
+ * ne les remplace pas, il évite les déconnexions silencieuses et les détours inutiles.
+ */
 
 /**
  * Propage l'intégralité des cookies Supabase (sessions, tokens rafraîchis)
@@ -11,6 +23,11 @@ function redirectWithCookies(url: URL, supabaseResponse: NextResponse) {
     redirectResponse.cookies.set(cookie.name, cookie.value, cookie);
   });
   return redirectResponse;
+}
+
+/** Cookies de session Supabase, jetons découpés (sb-…-auth-token.0, .1…) compris. */
+function isSupabaseSessionCookie(name: string): boolean {
+  return name.startsWith("sb-") || name.includes("auth-token") || name.includes("supabase");
 }
 
 export async function updateSession(request: NextRequest) {
@@ -45,202 +62,53 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const pathname = request.nextUrl.pathname;
+  const { pathname, search } = request.nextUrl;
+  // Actions serveur : session rafraîchie ci-dessus, jamais redirigées (voir routeGuard.ts).
+  const serverAction = request.method === "POST" && request.headers.has("next-action");
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // 1. Protection des espaces Dashboard (AUTH-4.2)
-  // ─────────────────────────────────────────────────────────────────────────
-  if (pathname.startsWith("/dashboard")) {
-    // 1a. Non authentifié → page de connexion
-    if (!user) {
-      const url = request.nextUrl.clone();
-      url.pathname = "/login";
-      url.searchParams.set("redirect", pathname);
-      return redirectWithCookies(url, supabaseResponse);
-    }
-
-    // 1b. Lecture du profil avec role ET onboarding_status (AUTH-4.2)
-    const { data: profile, error: profileError } = await supabase
+  // Lecture du profil (role ET onboarding_status, AUTH-4.2) uniquement si la décision en dépend.
+  // null : profil absent ou erreur de lecture, jamais d'accès par défaut.
+  let profile: GuardProfile | null | undefined;
+  if (user && needsProfile(pathname, search, true, serverAction)) {
+    const { data, error } = await supabase
       .from("profiles")
       .select("role, onboarding_status")
       .eq("id", user.id)
       .single();
-
-    // 1c. Profil absent ou erreur de lecture → /login sans accès par défaut
-    if (profileError || !profile) {
-      const url = request.nextUrl.clone();
-      url.pathname = "/login";
-      url.searchParams.set("error", "profile_missing");
-      return redirectWithCookies(url, supabaseResponse);
-    }
-
-    const userRole = profile.role as string;
-    const onboardingStatus = profile.onboarding_status as string | undefined;
-
-    // 1d. Rôle 'unassigned' OU onboarding incomplet → /onboarding (AUTH-4.2)
-    //     S'applique quelle que soit la route /dashboard/* tentée.
-    if (userRole === "unassigned" || onboardingStatus !== "completed") {
-      const url = request.nextUrl.clone();
-      url.pathname = "/onboarding";
-      return redirectWithCookies(url, supabaseResponse);
-    }
-
-    // 1e. Statut cohérent mais rôle non reconnu → /login avec erreur explicite
-    if (!["company", "reseller", "admin"].includes(userRole)) {
-      const url = request.nextUrl.clone();
-      url.pathname = "/login";
-      url.searchParams.set("error", "role_unknown");
-      return redirectWithCookies(url, supabaseResponse);
-    }
-
-    // 1f. Aiguillage déterministe pour les routes génériques
-    if (pathname === "/dashboard" || pathname === "/dashboard/") {
-      const url = request.nextUrl.clone();
-      url.pathname = `/dashboard/${userRole}`;
-      return redirectWithCookies(url, supabaseResponse);
-    }
-
-    if (pathname === "/dashboard/notifications" || pathname === "/dashboard/notifications/") {
-      const url = request.nextUrl.clone();
-      url.pathname = userRole === "admin"
-        ? "/dashboard/admin"
-        : `/dashboard/${userRole}/notifications`;
-      return redirectWithCookies(url, supabaseResponse);
-    }
-
-    // 1g. Contrôle RBAC strict : cloisonnement étanche par rôle
-    //     Un admin ne peut accéder qu'à /dashboard/admin — jamais aux espaces company ou reseller.
-    if (pathname.startsWith("/dashboard/company")) {
-      if (userRole !== "company") {
-        const url = request.nextUrl.clone();
-        url.pathname = userRole === "admin" ? "/dashboard/admin" : "/unauthorized";
-        return redirectWithCookies(url, supabaseResponse);
-      }
-    }
-
-    if (pathname.startsWith("/dashboard/reseller")) {
-      if (userRole !== "reseller") {
-        const url = request.nextUrl.clone();
-        url.pathname = userRole === "admin" ? "/dashboard/admin" : "/unauthorized";
-        return redirectWithCookies(url, supabaseResponse);
-      }
-    }
-
-    if (pathname.startsWith("/dashboard/admin")) {
-      if (userRole !== "admin") {
-        const url = request.nextUrl.clone();
-        url.pathname = "/unauthorized";
-        return redirectWithCookies(url, supabaseResponse);
-      }
-    }
+    profile =
+      error || !data
+        ? null
+        : {
+            role: (data.role as string | null) ?? null,
+            onboardingStatus: (data.onboarding_status as string | null) ?? null,
+          };
   }
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // 2. Protection de la route /onboarding (AUTH-4.2)
-  //    - Non authentifié → /login
-  //    - Déjà complété → redirection vers le dashboard métier correspondant
-  //    - unassigned/pending → laisser passer (l'onboarding est en cours)
-  // ─────────────────────────────────────────────────────────────────────────
-  if (pathname === "/onboarding" || pathname === "/onboarding/") {
-    if (!user) {
-      const url = request.nextUrl.clone();
-      url.pathname = "/login";
-      return redirectWithCookies(url, supabaseResponse);
+  const decision = decideRoute({ pathname, search, hasUser: Boolean(user), profile, serverAction });
+
+  if (decision.kind === "redirect") {
+    // URL propre : aucun paramètre de la requête d'origine n'est repris.
+    const url = request.nextUrl.clone();
+    url.pathname = decision.pathname;
+    url.search = "";
+    for (const [key, value] of Object.entries(decision.params ?? {})) {
+      url.searchParams.set(key, value);
     }
-
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select("role, onboarding_status")
-      .eq("id", user.id)
-      .single();
-
-    // Profil absent ou erreur → /login (pas d'accès par défaut)
-    if (profileError || !profile) {
-      const url = request.nextUrl.clone();
-      url.pathname = "/login";
-      url.searchParams.set("error", "profile_missing");
-      return redirectWithCookies(url, supabaseResponse);
-    }
-
-    const onbRole = profile.role as string;
-    const onbStatus = profile.onboarding_status as string | undefined;
-
-    // Onboarding déjà complété → renvoyer vers le dashboard métier
-    if (onbStatus === "completed" && onbRole !== "unassigned") {
-      const url = request.nextUrl.clone();
-      if (onbRole === "company") url.pathname = "/dashboard/company";
-      else if (onbRole === "reseller") url.pathname = "/dashboard/reseller";
-      else if (onbRole === "admin") url.pathname = "/dashboard/admin";
-      else {
-        // Rôle inconnu malgré statut completed → /login sécuritaire
-        url.pathname = "/login";
-        url.searchParams.set("error", "role_unknown");
-      }
-      return redirectWithCookies(url, supabaseResponse);
-    }
-
-    // unassigned/pending → laisser accéder à /onboarding (AUTH-4.2)
-    return supabaseResponse;
+    return redirectWithCookies(url, supabaseResponse);
   }
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // 3. Redirection si déjà authentifié sur /login ou /register (AUTH-4.2)
-  //    - unassigned/pending → /onboarding (ne pas laisser bloquer sur /login)
-  //    - Complété → dashboard métier correspondant
-  // ─────────────────────────────────────────────────────────────────────────
-  if (
-    user &&
-    (pathname === "/login" ||
-      pathname === "/register" ||
-      pathname.startsWith("/register/"))
-  ) {
-    // AUTH-5.16 : Si l'utilisateur accède à /register avec l'erreur no_account_google,
-    // interdire formellement toute redirection vers /onboarding. Il doit consulter la page
-    // d'inscription et son message explicatif. Purge défensive des cookies de session résiduels.
-    if (pathname === "/register" && request.nextUrl.searchParams.get("error") === "no_account_google") {
-      request.cookies.getAll().forEach((cookie) => {
-        if (
-          cookie.name.startsWith("sb-") ||
-          cookie.name.includes("auth-token") ||
-          cookie.name.includes("supabase")
-        ) {
-          supabaseResponse.cookies.set(cookie.name, "", {
-            maxAge: 0,
-            expires: new Date(0),
-            path: "/",
-          });
-        }
-      });
-      return supabaseResponse;
-    }
-
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role, onboarding_status")
-      .eq("id", user.id)
-      .single();
-
-    if (profile) {
-      const url = request.nextUrl.clone();
-      const loginRole = profile.role as string;
-      const loginStatus = profile.onboarding_status as string | undefined;
-
-      // Onboarding incomplet → /onboarding
-      if (loginRole === "unassigned" || loginStatus !== "completed") {
-        url.pathname = "/onboarding";
-        return redirectWithCookies(url, supabaseResponse);
+  if (decision.kind === "purge-session") {
+    // AUTH-5.16 : retour de Google sans compte. La page d'inscription s'affiche avec son
+    // message, sans détour par /onboarding ; purge défensive des cookies de session résiduels.
+    request.cookies.getAll().forEach((cookie) => {
+      if (isSupabaseSessionCookie(cookie.name)) {
+        supabaseResponse.cookies.set(cookie.name, "", {
+          maxAge: 0,
+          expires: new Date(0),
+          path: "/",
+        });
       }
-
-      // Complété : aiguillage par rôle
-      if (loginRole === "company") url.pathname = "/dashboard/company";
-      else if (loginRole === "reseller") url.pathname = "/dashboard/reseller";
-      else if (loginRole === "admin") url.pathname = "/dashboard/admin";
-      else {
-        // Rôle inconnu → ne pas rediriger, laisser sur /login
-        return supabaseResponse;
-      }
-      return redirectWithCookies(url, supabaseResponse);
-    }
+    });
   }
 
   return supabaseResponse;

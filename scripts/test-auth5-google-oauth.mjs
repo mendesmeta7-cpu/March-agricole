@@ -1223,8 +1223,11 @@ runTest(
       path.resolve("src/lib/supabase/middleware.ts"),
       "utf8"
     );
+    // S-06 (ADR-103, 2026-12-15) : la règle d'aiguillage est dans src/lib/auth/routeGuard.ts.
+    const routeGuardCode = fs.readFileSync(path.resolve("src/lib/auth/routeGuard.ts"), "utf8");
     assert.ok(
-      middlewareCode.includes('request.nextUrl.searchParams.get("error") === "no_account_google"'),
+      routeGuardCode.includes('pathname === "/register" && new URLSearchParams(search).get("error") === "no_account_google"') &&
+        routeGuardCode.includes('if (isGoogleNoAccountReturn(pathname, search)) return { kind: "purge-session" };'),
       "Le middleware doit vérifier spécifiquement error=no_account_google sur /register"
     );
     assert.ok(

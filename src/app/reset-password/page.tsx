@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, Suspense } from "react";
 import SkipLink, { MAIN_CONTENT_ID } from "@/components/ui/SkipLink";
 import { resetPasswordAction } from "@/lib/actions/auth";
+import { PASSWORD_MIN_LENGTH } from "@/lib/auth/authErrors";
 import SubmitButton from "@/components/SubmitButton";
 import { AlertCircle, Eye, EyeOff, Lock, ArrowLeft, ShieldCheck } from "lucide-react";
 import BrandLogo from "@/components/ui/BrandLogo";
@@ -55,8 +56,8 @@ function ResetPasswordForm() {
               type={showPassword ? "text" : "password"}
               autoComplete="new-password"
               required
-              minLength={6}
-              placeholder="Minimum 6 caractères"
+              minLength={PASSWORD_MIN_LENGTH}
+              placeholder={`Minimum ${PASSWORD_MIN_LENGTH} caractères`}
               className="w-full pl-9 pr-10 py-3 text-sm rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-forest-400 focus:border-transparent bg-gray-50 transition-all"
             />
             <button
@@ -88,7 +89,7 @@ function ResetPasswordForm() {
               type={showConfirm ? "text" : "password"}
               autoComplete="new-password"
               required
-              minLength={6}
+              minLength={PASSWORD_MIN_LENGTH}
               placeholder="Répétez le mot de passe"
               className="w-full pl-9 pr-10 py-3 text-sm rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-forest-400 focus:border-transparent bg-gray-50 transition-all"
             />
