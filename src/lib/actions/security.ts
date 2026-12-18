@@ -3,6 +3,12 @@
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
+import {
+  authErrorMessage,
+  classifyAuthError,
+  isAuthRateLimited,
+  PASSWORD_MIN_LENGTH,
+} from "@/lib/auth/authErrors";
 
 export interface PasswordActionResult {
   success?: boolean;
@@ -121,7 +127,7 @@ export async function requestPasswordSetupOtpAction(): Promise<PasswordActionRes
 
     if (reauthError) {
       const msg = reauthError.message?.toLowerCase() || "";
-      if (msg.includes("rate") || msg.includes("limit") || msg.includes("too many")) {
+      if (isAuthRateLimited(reauthError) || msg.includes("rate") || msg.includes("limit") || msg.includes("too many")) {
         return { error: "Trop de tentatives d'envoi. Veuillez patienter avant de demander un nouveau code." };
       }
       return { error: "Échec de l'envoi du code de vérification. Veuillez réessayer." };
@@ -163,8 +169,8 @@ export async function changePasswordAction(
     return { error: "Veuillez renseigner et confirmer votre nouveau mot de passe." };
   }
 
-  if (newPassword.length < 6) {
-    return { error: "Le nouveau mot de passe doit contenir au moins 6 caractères." };
+  if (newPassword.length < PASSWORD_MIN_LENGTH) {
+    return { error: `Le nouveau mot de passe doit contenir au moins ${PASSWORD_MIN_LENGTH} caractères.` };
   }
 
   if (newPassword !== confirmPassword) {
@@ -234,6 +240,11 @@ export async function changePasswordAction(
 
     // ZÉRO log de signInError ou de tokens
     if (signInError) {
+      // ADR-103 : un refus 429 ou une panne du service n'est pas un mot de passe actuel faux.
+      const kind = classifyAuthError(signInError);
+      if (kind === "rate_limit_request" || kind === "rate_limit_email" || kind === "service_unavailable") {
+        return { error: authErrorMessage("login", signInError) };
+      }
       return { error: "Le mot de passe actuel renseigné est incorrect." };
     }
 
@@ -253,16 +264,8 @@ export async function changePasswordAction(
     });
 
     if (updateError) {
-      const errorMsg = updateError.message?.toLowerCase() || "";
-      if (
-        errorMsg.includes("same") ||
-        errorMsg.includes("identical") ||
-        errorMsg.includes("different") ||
-        errorMsg.includes("différent")
-      ) {
-        return { error: "Le nouveau mot de passe doit être différent de l'ancien." };
-      }
-      return { error: "La mise à jour du mot de passe a échoué. Veuillez réessayer." };
+      // ADR-103 : mot de passe identique ou trop faible, réauthentification exigée, refus 429.
+      return { error: authErrorMessage("password_update", updateError) };
     }
   } else {
     // -----------------------------------------------------------------
@@ -298,6 +301,18 @@ export async function changePasswordAction(
     });
 
     if (updateError) {
+      // ADR-103 : mot de passe trop faible ou identique, refus 429 et panne d'abord,
+      // puis code de vérification refusé.
+      const kind = classifyAuthError(updateError);
+      if (
+        kind === "weak_password" ||
+        kind === "same_password" ||
+        kind === "rate_limit_request" ||
+        kind === "rate_limit_email" ||
+        kind === "service_unavailable"
+      ) {
+        return { error: authErrorMessage("password_update", updateError) };
+      }
       const errorMsg = updateError.message?.toLowerCase() || "";
       if (
         errorMsg.includes("nonce") ||

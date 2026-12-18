@@ -1,7 +1,7 @@
 # Tableau de pilotage — Missions A (sauvegarde et sécurité Supabase) et B (intégration Web + Mobile)
 
 *Memory Bank — Plateforme Agricole V1 Expérimentale*
-*Créé le 2026-12-03, à la suite de la directive « Accélération parallèle des missions A et B ». Document unique de pilotage : il remplace les rapports intermédiaires. Les autres documents de la Memory Bank (`development-status.md`, `changelog.md`, feuille de route, audit) sont mis à jour une seule fois, de façon centralisée, après validation (§ 12). Mis à jour le 2026-12-03 après les décisions du propriétaire du même jour, puis le 2026-12-06 (décisions de référence du propriétaire, § 5.2 et § 5.3 ; travaux locaux, § 15 ; recentrage sur la mise en production, § 16), puis le 2026-12-07 (MP-4, W2 partie campagnes, dossier G0 et séance 1 préparée, § 17 ; consignation des décisions D-01, D-02, D-03 et D-06 de G0 dans ADR-088, complétée le même jour avec les décisions du propriétaire sur D-01 et D-06, et séance 1 rendue exécutable, § 18 ; séance 1 exécutée sur autorisation expresse, § 19 ; G0 clôturée, séance 2 préparée et répétée, mission B, checklist, § 20), puis le 2026-12-08 (séance 2 lancée : opérations préalables conformes, aucune migration, § 21), puis le 2026-12-09 (préalables renouvelés, C1-A puis C1-B appliquées par `execute_sql` et conformes, historique de 34 lignes, § 21.11 à § 21.14 ; 034 appliquée et finalisée, historique de 35 lignes, § 21.15 et § 21.16 ; 037 refusée par le connecteur, appliquée par le propriétaire dans le SQL Editor et finalisée, historique de 36 lignes, § 21.17 à § 21.19 ; fiche de la 035 préparée, § 21.20 ; questions du propriétaire et test d'accès ajouté, § 21.21 ; 035 autorisée à 23:57 UTC mais non exécutée, préalables périmés, § 21.22), puis le 2026-12-10 (préalables renouvelés, C2 sans référence à jour, exception accordée, § 21.23 ; 035 appliquée par `execute_sql` et contrôlée, test d'accès exécuté par le propriétaire dans le SQL Editor après refus du connecteur, recette Web validée par le propriétaire, 035 inscrite et finalisée, historique de 37 lignes pour 37 fichiers, séance 2 terminée, § 21.24 ; clôture : journal des sauvegardes, copie du conteneur sur D:, rapport, ADR-090, documents centralisés, G1 proposée, séance 3 préparée, lot mobile, § 22 ; G1 franchie, D-08 rendue, séance 3 ouverte, § 22.5), puis le 2026-12-12 (W1 publiée, contrôles après W1, recette Web, G2 autorisée, lot mobile G2 et `mobile/.env.local`, G2 en attente des essais réels, § 23 ; séance d'essai faite, journaux analysés, G2 validée, ADR-095, exécution de la phase 3 commencée, § 24), puis le 2026-12-13 (038 appliquée, ADR-096, § 24.3 ; validation fonctionnelle de la 038, § 24.4 ; quatre grands lots et dépendances, § 24.5 ; lot A, MP-6 préparée et vérifiée au banc v2, § 24.6 ; décisions sur le lot A, D-P3-5 rendue (option 2), lots B à D préparés, § 24.7 ; sauvegarde du jour faite par l'agent à la demande du porteur du projet, MP-6 appliquée, contrôlée et inscrite, S-12 fermé, historique de 39 lignes pour 39 fichiers, lot A terminé, ADR-097, § 24.8 ; lot B : inventaire des coordonnées lu en production en lecture seule, défaut de l'inventaire sur un créateur sans numéro corrigé en local et prouvé au banc v3 (29/29), comparaison de V1 et V2, V2 recommandée, MP-2, MP-5 et correction non autorisées, § 24.9), puis le 2026-12-14 (D-P3-4 rendue : V2 ; sauvegarde du jour `2026-12-14_014651Z` faite par l'agent ; MP-2 puis MP-5, sous sa forme sans DROP, appliquées, contrôlées et inscrites, historique de 41 lignes pour 41 fichiers ; inventaire corrigé relu en lecture seule, nombres attendus 5 / 5 / 6 ; correction V2 préparée, non autorisée ; ADR-098, § 24.10 ; banc des lots C et D sur l'image de la production après MP-5, 0 anomalie, contrôle des déclencheurs d'événements préparé, § 24.11 ; correction V2 appliquée sur autorisation, 0 copie restante, lot B terminé, § 24.12 ; lot C autorisé, nouvelle sauvegarde `2026-12-14_022501Z` faite par l'agent, MP-3a puis MP-4 appliquées, contrôlées et inscrites, historique de 43 lignes pour 43 fichiers, lot C terminé, ADR-099, § 24.13 ; messages gardés, lot D lancé, W2 vérifiée, MP-3b appliquée, contrôlée et inscrite, historique de 44 lignes pour 44 fichiers, lot D terminé, ADR-100, § 24.14 ; lot E réalisé en local : chemins directs des demandes retirés du Web, commentaires corrigés, signatures vérifiées contre la production, `security-rules.md` et audit à jour, Web 203 / 203 et mobile 360 / 360, plan d'exécution de G3, ADR-101, § 24.15 ; lot E validé, puis fusionné et déployé par le porteur du projet (`10b112f`), contrôles en ligne conformes ; G3-1 préparée sans activation : fonctions examinées, politique G3-1 préparée et non branchée, batterie SQL 39 / 39 et banc sans anomalie, banc sur copie restaurée préparé, 15 scénarios Expo Go, prérequis de l'environnement d'essai (aucune place gratuite libre), ADR-102, § 24.16 ; option A : CHARIS MINISTRIES en pause, `radiza-essai` créé, 44 migrations appliquées par `psql` sur l'essai seulement, empreinte identique à la production hors écarts connus, Web local et Expo Go branchés sur l'essai, contrôles G3-1 39 / 39 sur l'essai sans donnée résiduelle, G3-1 non activée, ADR-102 (suite), § 24.17).*
+*Créé le 2026-12-03, à la suite de la directive « Accélération parallèle des missions A et B ». Document unique de pilotage : il remplace les rapports intermédiaires. Les autres documents de la Memory Bank (`development-status.md`, `changelog.md`, feuille de route, audit) sont mis à jour une seule fois, de façon centralisée, après validation (§ 12). Mis à jour le 2026-12-03 après les décisions du propriétaire du même jour, puis le 2026-12-06 (décisions de référence du propriétaire, § 5.2 et § 5.3 ; travaux locaux, § 15 ; recentrage sur la mise en production, § 16), puis le 2026-12-07 (MP-4, W2 partie campagnes, dossier G0 et séance 1 préparée, § 17 ; consignation des décisions D-01, D-02, D-03 et D-06 de G0 dans ADR-088, complétée le même jour avec les décisions du propriétaire sur D-01 et D-06, et séance 1 rendue exécutable, § 18 ; séance 1 exécutée sur autorisation expresse, § 19 ; G0 clôturée, séance 2 préparée et répétée, mission B, checklist, § 20), puis le 2026-12-08 (séance 2 lancée : opérations préalables conformes, aucune migration, § 21), puis le 2026-12-09 (préalables renouvelés, C1-A puis C1-B appliquées par `execute_sql` et conformes, historique de 34 lignes, § 21.11 à § 21.14 ; 034 appliquée et finalisée, historique de 35 lignes, § 21.15 et § 21.16 ; 037 refusée par le connecteur, appliquée par le propriétaire dans le SQL Editor et finalisée, historique de 36 lignes, § 21.17 à § 21.19 ; fiche de la 035 préparée, § 21.20 ; questions du propriétaire et test d'accès ajouté, § 21.21 ; 035 autorisée à 23:57 UTC mais non exécutée, préalables périmés, § 21.22), puis le 2026-12-10 (préalables renouvelés, C2 sans référence à jour, exception accordée, § 21.23 ; 035 appliquée par `execute_sql` et contrôlée, test d'accès exécuté par le propriétaire dans le SQL Editor après refus du connecteur, recette Web validée par le propriétaire, 035 inscrite et finalisée, historique de 37 lignes pour 37 fichiers, séance 2 terminée, § 21.24 ; clôture : journal des sauvegardes, copie du conteneur sur D:, rapport, ADR-090, documents centralisés, G1 proposée, séance 3 préparée, lot mobile, § 22 ; G1 franchie, D-08 rendue, séance 3 ouverte, § 22.5), puis le 2026-12-12 (W1 publiée, contrôles après W1, recette Web, G2 autorisée, lot mobile G2 et `mobile/.env.local`, G2 en attente des essais réels, § 23 ; séance d'essai faite, journaux analysés, G2 validée, ADR-095, exécution de la phase 3 commencée, § 24), puis le 2026-12-13 (038 appliquée, ADR-096, § 24.3 ; validation fonctionnelle de la 038, § 24.4 ; quatre grands lots et dépendances, § 24.5 ; lot A, MP-6 préparée et vérifiée au banc v2, § 24.6 ; décisions sur le lot A, D-P3-5 rendue (option 2), lots B à D préparés, § 24.7 ; sauvegarde du jour faite par l'agent à la demande du porteur du projet, MP-6 appliquée, contrôlée et inscrite, S-12 fermé, historique de 39 lignes pour 39 fichiers, lot A terminé, ADR-097, § 24.8 ; lot B : inventaire des coordonnées lu en production en lecture seule, défaut de l'inventaire sur un créateur sans numéro corrigé en local et prouvé au banc v3 (29/29), comparaison de V1 et V2, V2 recommandée, MP-2, MP-5 et correction non autorisées, § 24.9), puis le 2026-12-14 (D-P3-4 rendue : V2 ; sauvegarde du jour `2026-12-14_014651Z` faite par l'agent ; MP-2 puis MP-5, sous sa forme sans DROP, appliquées, contrôlées et inscrites, historique de 41 lignes pour 41 fichiers ; inventaire corrigé relu en lecture seule, nombres attendus 5 / 5 / 6 ; correction V2 préparée, non autorisée ; ADR-098, § 24.10 ; banc des lots C et D sur l'image de la production après MP-5, 0 anomalie, contrôle des déclencheurs d'événements préparé, § 24.11 ; correction V2 appliquée sur autorisation, 0 copie restante, lot B terminé, § 24.12 ; lot C autorisé, nouvelle sauvegarde `2026-12-14_022501Z` faite par l'agent, MP-3a puis MP-4 appliquées, contrôlées et inscrites, historique de 43 lignes pour 43 fichiers, lot C terminé, ADR-099, § 24.13 ; messages gardés, lot D lancé, W2 vérifiée, MP-3b appliquée, contrôlée et inscrite, historique de 44 lignes pour 44 fichiers, lot D terminé, ADR-100, § 24.14 ; lot E réalisé en local : chemins directs des demandes retirés du Web, commentaires corrigés, signatures vérifiées contre la production, `security-rules.md` et audit à jour, Web 203 / 203 et mobile 360 / 360, plan d'exécution de G3, ADR-101, § 24.15 ; lot E validé, puis fusionné et déployé par le porteur du projet (`10b112f`), contrôles en ligne conformes ; G3-1 préparée sans activation : fonctions examinées, politique G3-1 préparée et non branchée, batterie SQL 39 / 39 et banc sans anomalie, banc sur copie restaurée préparé, 15 scénarios Expo Go, prérequis de l'environnement d'essai (aucune place gratuite libre), ADR-102, § 24.16 ; option A : CHARIS MINISTRIES en pause, `radiza-essai` créé, 44 migrations appliquées par `psql` sur l'essai seulement, empreinte identique à la production hors écarts connus, Web local et Expo Go branchés sur l'essai, contrôles G3-1 39 / 39 sur l'essai sans donnée résiduelle, G3-1 non activée, ADR-102 (suite), § 24.17), puis le 2026-12-15 (recette G3-1 sur l'essai, § 24.18 ; finalisation du Web, lot 1, en local, ADR-103, § 25), puis du 2026-12-16 au 2026-12-18 (recette connectée du lot 1 sur l'essai, S1 à S9 conformes, lot 1 validé par le porteur du projet, constat N-2, § 25.8).*
 
 Règles qui s'appliquent aux deux missions : aucune migration appliquée, aucune donnée de production modifiée, aucune politique RLS changée en production, aucun déploiement, aucun secret touché, aucune commande Git, aucune destruction de volume (R:, S:, `S:\r1`, `S:\r2`), pas de B4, aucun démontage par l'agent ; copies supplémentaires des sauvegardes **sur D: seulement**, autorisées par D-01 le 2026-12-07 (ADR-088), D: n'étant pas un support indépendant (même disque physique que R: et C:).
 
@@ -3316,3 +3316,168 @@ Propositions :
 * `radiza-essai` conservé, jamais supprimé ; la plateforme le met en pause après 7 jours sans activité.
 * Décisions à venir : propositions 1 à 3 ; annulation éventuelle du brouillon de 1 t par le porteur du projet ; R-1 (recette de W2 au premier usage réel), R-2 (décision G3), puis D-G3-2 pour la production, avec la procédure du § 9.3 de `docs/g3-1-preparation.md` à chaque activation ou retour ; commit par le porteur du projet.
 * Documentation de cette recette, par ajouts seulement, sur autorisation du porteur du projet : ce paragraphe ; ADR-102 (suite) ; `docs/development-status.md` ; `docs/changelog.md` ; `docs/g3-1-preparation.md` § 9.
+
+---
+
+## 25. Finalisation du Web, lot 1 : S-06, refus 429, part du code de S-15 (2026-12-15, ADR-103)
+
+### 25.1 Mandat
+
+Mission du porteur du projet, le 2026-12-15 : finaliser le Web avant le mobile.
+
+* Objectifs : S-06 ; message du refus 429 ; S-15 (Auth, SMTP, sécurité) ; autres anomalies Web ; vérification des parcours ; documentation des travaux réellement faits.
+* Corrections locales autorisées sans validation de chaque correction.
+* Développement et essais sur `radiza-essai` seulement.
+* Interdits : migration, SQL modificateur, nettoyage de données, commit, push, fusion, déploiement, configuration de production. Toute intervention extérieure est expliquée et attend l'accord du porteur du projet.
+
+### 25.2 Travaux réalisés (local, non déployé)
+
+| Sujet | Correction | Fichiers |
+| :--- | :--- | :--- |
+| S-06 | Middleware compilé : fichier déplacé dans `src/`. Règles d'aiguillage reprises sans changement de fond, en logique pure. URL de redirection propres ; `?redirect=` avec la page et sa requête ; actions serveur jamais redirigées | `src/middleware.ts` (déplacé), `src/lib/auth/routeGuard.ts` (nouveau), `src/lib/supabase/middleware.ts` |
+| Refus 429 et autres refus d'Auth | Messages lus d'après le code d'erreur. Le 429 n'est plus un « mot de passe incorrect » ni un « vérifiez vos informations » | `src/lib/auth/authErrors.ts` (nouveau), `src/lib/actions/auth.ts`, `src/lib/actions/security.ts` |
+| Demande de réinitialisation | Réponse unique conservée (anti-énumération) ; refus journalisé (code et statut) ; la page prévient que les envois sont limités | `src/lib/actions/auth.ts`, `src/app/forgot-password/page.tsx` |
+| Longueur minimale du mot de passe | Constante unique `PASSWORD_MIN_LENGTH` (6) dans les actions et les formulaires | `src/app/register/company/page.tsx`, `src/app/register/reseller/page.tsx`, `src/app/reset-password/page.tsx`, `src/components/security/SecurityPasswordDrawer.tsx` |
+| Tests | 26 tests unitaires nouveaux ; deux anciens scripts adaptés au nouvel emplacement des règles | `tests/unit/routeGuard.test.ts`, `tests/unit/authErrors.test.ts`, `scripts/test-auth4-38-account-type-lock.mjs`, `scripts/test-auth5-google-oauth.mjs` |
+
+Le contrôle préalable du diagnostic S-06 (§ 6, point 2) a été fait sans accès à la production :
+* sauvegarde scellée `2026-12-14_022501Z`, comptages seulement : admin 1, company 6, reseller 7, tous `completed` ; 3 `unassigned` / `pending` ;
+* essai, en lecture seule : 4 profils, tous `completed`.
+
+### 25.3 Vérifications
+
+| Contrôle | Résultat |
+| :--- | :--- |
+| Tests unitaires du Web | **229 / 229** (203 + 26) |
+| `tsc` ciblé (587 fichiers, tsconfig temporaire hors dépôt) | **Code 0**, deux fois |
+| Anciens scripts hors ligne | 13/14, 27/28, 39/39, 15/15 : identiques à avant le lot. Échecs antérieurs, attentes périmées : TEST-4.38-02 (ancien libellé « Revendeur Professionnel ») et SCENARIO-15 (message brut de la fonction, remplacé par un message traduit) |
+| Middleware, `next dev` sur l'essai (127.0.0.1:3005, garde de C: et de la mémoire, arrêté ensuite) | Compilé pour Edge (172 modules), sans avertissement |
+| Visiteur sur les espaces | 307 vers `/login?redirect=…` avec la page et sa requête (ex. `/dashboard/company/orders?statut=active`) : seul le middleware peut produire cette adresse |
+| Visiteur ailleurs | `/onboarding` : 307 vers `/login` ; `/`, `/login`, `/privacy`, `/register?error=no_account_google`, image publique : 200 |
+| Cookie de session invalide | Redirection propre, aucune erreur |
+| Action serveur sans session | Pas de redirection (404 « action inconnue » pour l'identifiant fictif envoyé) |
+| Formes réelles des erreurs d'Auth sur l'essai (adresse `example.com`, aucun compte créé, vérifié) | `invalid_credentials` 400 → « Email ou mot de passe incorrect. » ; `weak_password` 422, raison `length`, minimum 6 |
+| `next build` complet | **Non lancé** : marge de mémoire de 1,3 à 2,2 Go. À faire par Vercel au déploiement de W3 (ligne « Middleware » attendue dans le journal de build), ou en local avec une marge d'au moins 3 Go |
+| Mobile | Non concerné : aucun fichier mobile modifié |
+
+### 25.4 S-15 : fiche des réglages Auth et SMTP
+
+Aucun de ces réglages n'a été modifié. L'agent ne peut pas les lire : la fiche 16 de la sauvegarde les donne « À relever ». Ordre proposé : relever, puis régler l'essai, essayer, puis la production avec l'accord écrit du porteur du projet. Console Supabase, menu **Authentication**.
+
+| N° | Réglage | Valeur proposée | Remarque |
+| :---: | :--- | :--- | :--- |
+| 1 | SMTP personnalisé (Emails › SMTP Settings) | Fournisseur transactionnel et domaine d'envoi à choisir ; SPF, DKIM et DMARC publiés ; expéditeur « Radiza » | **Décision du porteur du projet.** Sans SMTP, 2 e-mails par heure et seulement vers les adresses de l'équipe : aucun utilisateur réel ne peut s'inscrire |
+| 2 | Limite d'envoi d'e-mails (Rate Limits) | Selon le volume attendu (30 par heure par défaut avec SMTP) | Modifiable seulement avec SMTP |
+| 3 | Modèles d'e-mail « Confirm signup », « Reset password », « Change email address » | Lien `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=signup` (`type=recovery`, `type=email_change` pour les deux autres) ; textes en français | Architecture W (§ 9.3) ; `/auth/confirm` est en ligne depuis W1. Réglage de production : accord écrit |
+| 4 | Site URL et Redirect URLs (URL Configuration) | Production : adresse publique du Web ; liste limitée à `<adresse>/auth/callback**`. Essai : `http://localhost:3000/**` | Relever d'abord |
+| 5 | Confirm email | Actif (décision maintenue par le porteur du projet le 14/12) | — |
+| 6 | Secure email change ; Secure password change | Actifs | Avec « Secure password change », une connexion de plus de 24 h doit se refaire avant un changement de mot de passe. Le Web l'explique désormais (`reauthentication_needed`) |
+| 7 | Longueur minimale et composition du mot de passe | 6 aujourd'hui (relevé sur l'essai). Proposition : 8, lettres et chiffres | **Décision.** Si elle change : modifier `PASSWORD_MIN_LENGTH` dans le même déploiement. Les messages de composition sont prêts |
+| 8 | Protection contre les mots de passe divulgués | Indisponible : réservée au plan Pro (documentation Supabase) | Avertissement du Security Advisor accepté tant que le plan est gratuit |
+| 9 | Jetons : durée (JWT expiry), rotation et délai de réutilisation des jetons de rafraîchissement | Valeurs par défaut : 3 600 s, rotation active, 10 s | Relever ; le middleware rafraîchit désormais la session à chaque requête |
+| 10 | CAPTCHA | **Ne pas activer** | L'application n'envoie aucun jeton CAPTCHA : inscriptions et connexions seraient toutes refusées |
+| 11 | Transmission de l'adresse IP (IP Address Forwarding) | Décision (N-1 ci-dessous) | Exige une clé secrète côté serveur : changement d'architecture |
+
+**Constat nouveau N-1 (limites par adresse IP partagées).** Les inscriptions, connexions et rafraîchissements du Web partent des serveurs de Vercel, non du navigateur. Les limites par adresse IP de Supabase (par exemple 1 800 rafraîchissements par heure, par rafales de 30) s'appliquent donc à l'ensemble des utilisateurs du Web à la fois. Sans gêne pour la V1 expérimentale. La parade documentée (en-tête `Sb-Forwarded-For`) exige une clé secrète côté serveur et l'activation du réglage n° 11. Décision à prendre avant un trafic réel.
+
+**Security Advisor de l'essai, relu le 2026-12-15 (lecture seule)** : même profil que la production. 1 erreur (vue `v_market_demands_aggregated`) ; 7 fonctions `SECURITY DEFINER` exécutables par `anon` ; 31 par `authenticated` ; protection contre les mots de passe divulgués désactivée. Ces points relèvent de la revue `SECURITY DEFINER` (G5, migration à autoriser).
+
+### 25.5 Recette connectée à faire par le porteur du projet sur l'essai (faite : § 25.8)
+
+Avec `next dev` (port 3000, `.env.development.local` : essai) et les comptes de l'essai (A, B : Société ; R1, R2 : Revendeur). Aucune écriture n'est nécessaire, sauf aux points 8 à 10.
+
+1. **Lien profond** : déconnecté, ouvrir `/dashboard/company/orders`. La connexion de A doit mener à cette page, pas à l'accueil de l'espace.
+2. **Déjà connecté** (A) : `/login`, `/register` et `/onboarding` mènent à `/dashboard/company`. `/dashboard` mène à `/dashboard/company` ; `/dashboard/notifications` aux notifications de la Société.
+3. **Cloisonnement** : A sur `/dashboard/reseller` ou `/dashboard/admin` → `/unauthorized`. Même essai avec R1 sur `/dashboard/company`.
+4. **Session longue (point central de S-06)** : rester connecté plus d'une heure, puis naviguer sans enregistrer de formulaire. Aucun renvoi vers `/login` ne doit se produire.
+5. **Action après une longue inactivité** : après le point 4, marquer une notification comme lue. L'action doit aboutir.
+6. **Déconnexion** : retour à `/login`. Rouvrir ensuite une page d'espace par son adresse doit mener à `/login?redirect=…`.
+7. **Mauvais mot de passe** : « Email ou mot de passe incorrect. »
+8. **Mot de passe oublié** (adresse d'un compte de l'essai) : page de confirmation avec la nouvelle phrase sur les envois limités. L'e-mail n'arrive que si l'adresse appartient à l'équipe Supabase.
+9. **Espace Sécurité** : nouveau mot de passe de 3 caractères → message de longueur ; mot de passe identique → « doit être différent ».
+10. **Facultatif, crée un compte non confirmé sur l'essai** : inscription avec une nouvelle adresse. Attendu : un message clair (429, ou « L'envoi d'e-mails vers cette adresse n'est pas encore ouvert »), jamais « vérifiez vos informations ».
+
+Non essayables sur l'essai : administrateur (aucun compte), Google (fournisseur non relevé sur l'essai). À voir en ligne après W3, en navigation seulement.
+
+### 25.6 Anomalies et décisions restantes du Web
+
+| Sujet | État | Il faut |
+| :--- | :--- | :--- |
+| S-06 | Corrigé en local ; recette connectée sur l'essai conforme, lot 1 validé le 2026-12-18 (§ 25.8) | W3 (commit et déploiement par le porteur du projet), recette en ligne |
+| S-15 | Code prêt ; réglages non faits | Choix du SMTP et du domaine ; réglages du § 25.4 sur l'essai puis en production (accord écrit) ; décisions n° 7 et N-1 |
+| N-2 (liens à usage unique consommés par les aperçus des messageries) | Constaté le 2026-12-16 pendant la recette (§ 25.8) ; non corrigé | Décision, avec les modèles d'e-mail de S-15 (§ 25.4, n° 3) |
+| Portée de « Se déconnecter » | Globale : toutes les sessions du compte sont fermées, mobile compris (§ 25.8) | Décision de produit : garder, ou ne fermer que l'appareil en cours |
+| D-26 | Insertion directe dans `campaigns` permise ; repli du Web si MP-4 manque | Décision, migration, puis retrait du repli |
+| A1 (date de livraison estimée) | Non commencé | D-12, MP-1 |
+| S-11 (chemins des photos) | Ouvert | D-14, MP-7a puis MP-7b (G4) |
+| Suppression de compte | Absente | D-23 (règle métier à définir par le porteur du projet) |
+| 036 | Préparée, non appliquée | Autorisation (G5) |
+| Revue `SECURITY DEFINER` | Ouverte | Migration à autoriser (G5) |
+| Accents des messages de report de date | Ouvert | Migration séparée à autoriser |
+| `productionDemandCountry` | Inutilisé par l'application | Garder ou retirer : décision |
+| Recette des lots P, 6B, 7, finitions, A5 ; profil et adresse publique de la Société | En ligne, non validés un à un | Validation du porteur du projet |
+| Documents | Écarts 1, 2 et 4 à 9 de l'audit du 2026-12-15 non traités dans ce lot (périmètre V1 de `PROJECT_CONTEXT.md` et `AGENTS.md`, alertes e-mail, statuts périmés, `data-model.md`, registre des décisions, ADR-093, `g3-1-preparation.md` § 9.5) | Décisions sur le périmètre ; mission documentaire |
+
+Pages publiques de campagne : elles affichent la « Quantité proposée » et ne lisent pas la disponibilité, fermée aux visiteurs par la 038. Ce n'est pas une anomalie visible.
+
+### 25.7 Interventions qui demandent l'accord du porteur du projet
+
+1. **Validation de ce lot** : faite le 2026-12-18, après la recette connectée (§ 25.8). Reste le **commit et le déploiement de W3** par le porteur du projet. Le commit doit inclure le déplacement (`middleware.ts` retiré de la racine, `src/middleware.ts` ajouté) et les 4 fichiers nouveaux.
+2. **Réglages Auth et SMTP** du § 25.4 : en production, réglage de configuration, donc accord écrit.
+3. **Facultatif** : relire en production, juste avant W3, la répartition des profils par rôle et statut (une requête en lecture seule). Utile seulement si des comptes ont été créés depuis le 14/12.
+4. **Recette en ligne après W3**, par le porteur du projet, avec lecture des journaux par l'agent si le porteur du projet l'autorise.
+5. **Build local complet**, si le porteur du projet le souhaite avant W3 : il faut fermer des applications pour dépasser 3 Go de marge de mémoire.
+
+### 25.8 Recette connectée sur l'essai et validation du lot 1 (2026-12-16 au 2026-12-18)
+
+Menée par le porteur du projet avec l'agent, pas à pas, sur `radiza-essai` seulement : `next dev`, port 3000, `.env.development.local` ; cookie `sb-ptbzpnizrjbsmehwhvby-auth-token` vérifié dès S1. Procédure remise le 2026-12-16 : neuf scénarios, S1 à S9, qui développent les dix points du § 25.5.
+
+* Chaque résultat annoncé par le porteur du projet a été contrôlé par l'agent en lecture seule : base de l'essai (comptes, sessions, jetons de rafraîchissement, notifications) et journaux de l'essai (Auth et API, dont l'identifiant de session des requêtes).
+* Aucun appel à la production.
+* Écritures de test acceptées à l'avance par le porteur du projet.
+
+État initial (2026-12-16, 01:55 UTC) : 4 comptes confirmés ; notifications non lues : société A 6 sur 6, R1 3 sur 3 ; 3 sessions.
+
+| Scénario | Résultat | Preuve relevée sur l'essai (heures UTC) |
+| :--- | :---: | :--- |
+| S1 · Lien profond sans session (A) | Conforme | `/login?redirect=%2Fdashboard%2Fcompany%2Forders`, puis retour sur la page demandée ; connexion de A le 16/12 à 22:56:39 |
+| S2 · Pages d'entrée avec une session (A) : `/login`, `/register`, `/register/company`, `/onboarding`, `/dashboard`, `/dashboard/notifications`, `/dashboard/reseller`, `/dashboard/admin`, `/` | Conforme | Navigation seulement |
+| S3 · Mauvais mot de passe ; `?redirect=https://example.com` ignoré ; Revendeur ramené à son espace ; `/dashboard/company` refusé à R1 | Conforme | 23:09:50 refus `invalid_credentials` ; 23:12:27 connexion de R1 ; 23:13:10 déconnexion ; 23:18:37 connexion de R1 |
+| S4 · Espace Sécurité avec une session valide : 3 caractères, mot de passe identique, mot de passe actuel faux | Conforme | 23:28:43 un refus `invalid_credentials` ; compte de A non modifié |
+| S5a · Session après l'expiration du jeton, onglet fermé (R1) | Conforme | Jeton émis à 23:18:37, expiré le 17/12 à 00:18:37. À 00:34:33, renouvellement par le middleware (agent « Next.js Middleware », code 200) ; rotation propre (un jeton retiré, un actif) ; aucune erreur de réutilisation |
+| S5b · Formulaire envoyé avec un jeton expiré (A) | Conforme au 2e essai | Le 17/12 à 23:03:54, jeton de A expiré depuis 01:18:15, soit environ 21 h 45 : renouvellement par le middleware, puis action « Marquer comme lue » (PATCH 204 à 23:03:58), sans page chargée avant. A passe à 5 non lues ; navigation et F5 ensuite sans erreur |
+| S6 · Réinitialisation complète du mot de passe (R2) | Conforme au 2e essai | Le 17/12 : 00:52:53 demande et envoi ; 00:53:15 lien ouvert par le navigateur ; 00:53:35 échange PKCE réussi, le vérificateur a traversé le middleware ; 00:54:14 mot de passe changé, puis toutes les sessions du compte fermées ; 00:54:31 connexion de R2 avec le nouveau mot de passe |
+| S7 · Refus 429 : demande de réinitialisation et inscription | Conforme | 16/12 23:59:05 demande refusée 429, page de confirmation inchangée (anti-énumération) ; 17/12 00:19:55 inscription refusée 429 `over_email_send_rate_limit`, message « Votre compte n'a pas été créé… » affiché, ligne du journal du serveur relevée ; aucun compte créé |
+| S8 · Session révoquée depuis une autre fenêtre (A) | Conforme | 18/12 00:08:49 déconnexion de A dans une autre fenêtre : toutes ses sessions fermées ; 00:09:57 renouvellement refusé (400) pour l'action de la fenêtre restée ouverte : « Utilisateur non authentifié. », notification restée non lue ; tiroir du mot de passe : message de session expirée ; lien du menu vers `/login?redirect=…` ; 00:11:26 reconnexion et retour sur la page demandée |
+| S8 · Variante : cookies effacés | Conforme | Plus aucun appel d'Auth ; « Utilisateur non authentifié. » ; `/login?redirect=…` pour un lien du menu et pour une adresse tapée |
+| S9 · Retour Google sans compte (`/register?error=no_account_google`) avec une session | Conforme | Page d'inscription affichée ; plus aucune session présentée ensuite ; `/dashboard/company` renvoyé vers `/login?redirect=%2Fdashboard%2Fcompany` |
+
+**Écarts de déroulement, sans défaut du code** :
+* **S6, 1re tentative** (16/12, de 23:50 à 23:59 UTC) : le lien collé dans Telegram a été ouvert par son aperçu automatique (« TelegramBot », 23:51:58), qui a consommé ce lien à usage unique. Les ouvertures suivantes par le navigateur, dont deux avec le lien du premier e-mail, ont été refusées (« Email link is invalid or has expired »), et une troisième demande a reçu un 429. Aucun mot de passe changé. Refait avec le lien copié depuis la boîte ouverte sur le PC.
+* **S5b, 1re annonce** : le geste avait été fait dans la fenêtre de R2, sans notification lue pour A. Refait dans la bonne fenêtre.
+* **S7, première demande** : adresse sans compte, donc réponse 200 sans envoi, comme prévu (anti-énumération). Le refus 429 de cette page était déjà relevé à 23:59:05.
+* **Le 17/12 à 00:18:15**, la session de A a été renouvelée par le middleware après un chargement de page dans sa fenêtre (rechargement probable de l'onglet par Chrome), 21 minutes après l'expiration du jeton. S5b a donc été décalé.
+* Affichage d'un lien expiré (1re tentative de S6) : non relevé.
+
+**Preuve supplémentaire** : la session de R2 a été reprise par le middleware après environ 22 heures d'inactivité (17/12, 22:55 et 22:59 UTC), sans erreur.
+
+**Écritures de test sur l'essai, acceptées** :
+* une notification de A marquée comme lue ;
+* mot de passe de R2 changé ; le porteur du projet connaît le nouveau ;
+* trois e-mails de réinitialisation envoyés à R2 ;
+* sessions des comptes fermées, dont celle de A ouverte sur le téléphone le 15/12.
+
+Aucun compte créé, aucune autre donnée modifiée.
+
+**État final** (18/12, 00:45 UTC), après rangement : aucune session ; 4 comptes et 4 profils ; société A 5 non lues sur 6 ; R1 3 sur 3 ; serveur arrêté.
+
+**Non essayé** : espace administrateur (aucun compte sur l'essai) ; connexion Google (non configurée sur l'essai) ; refus 429 à la connexion (couvert par les tests unitaires) ; version en ligne (après W3).
+
+**Constats** :
+* **N-2 (nouveau) : liens à usage unique consommés par les aperçus des messageries.**
+  * Un lien de réinitialisation ou de confirmation collé dans Telegram, WhatsApp ou une autre messagerie est ouvert par l'aperçu automatique, qui le consomme. L'utilisateur voit ensuite « lien expiré ».
+  * Risque réel pour des utilisateurs qui transfèrent leurs liens.
+  * Piste, à décider avec les modèles d'e-mail de S-15 (§ 25.4, n° 3) : faire pointer le lien vers une page Radiza qui n'utilise le code qu'après un clic. Rien de corrigé.
+* **Portée de « Se déconnecter ».** Le bouton appelle `supabase.auth.signOut()` dans le navigateur, de portée globale par défaut : il ferme toutes les sessions du compte, mobile compris (constaté en S8). À garder, ou à limiter à l'appareil en cours : décision de produit du porteur du projet.
+
+**Validation** : lot 1 validé par le porteur du projet le 2026-12-18. S-06 reste ouvert jusqu'au déploiement de W3 et à sa recette en ligne (critères du diagnostic S-06, § 8). Prochaine étape : commit et W3 par le porteur du projet (§ 25.7).

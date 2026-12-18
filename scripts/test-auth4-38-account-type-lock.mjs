@@ -58,7 +58,9 @@ const mig27Sql = fs.readFileSync(mig27Path, "utf8");
 const authActionsCode = fs.readFileSync(authActionsPath, "utf8");
 const onboardingPageCode = fs.readFileSync(onboardingPagePath, "utf8");
 const onboardingFormCode = fs.readFileSync(onboardingFormPath, "utf8");
-const middlewareCode = fs.readFileSync(middlewarePath, "utf8");
+// S-06 (ADR-103, 2026-12-15) : les règles d'aiguillage du middleware sont dans src/lib/auth/routeGuard.ts.
+const middlewareCode =
+  fs.readFileSync(middlewarePath, "utf8") + "\n" + fs.readFileSync(path.resolve("src/lib/auth/routeGuard.ts"), "utf8");
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 14 SCÉNARIOS OBLIGATOIRES AUTH-4.38
@@ -196,8 +198,8 @@ recordTest("TEST-4.38-12", "Parcours AUTH-2 préservé : confirmation e-mail -> 
   assert.ok(callbackCode.includes('signOut({ scope: "local" })'), "Session temporaire purgée après validation");
 
   // Middleware redirige unassigned/pending vers /onboarding
-  assert.ok(middlewareCode.includes('userRole === "unassigned" || onboardingStatus !== "completed"'), "Middleware doit intercepter les comptes non finalisés");
-  assert.ok(middlewareCode.includes('url.pathname = "/onboarding"'), "Middleware redirige vers /onboarding");
+  assert.ok(middlewareCode.includes('profile.role === "unassigned" || profile.onboardingStatus !== "completed"'), "Middleware doit intercepter les comptes non finalisés");
+  assert.ok(middlewareCode.includes('if (needsOnboarding(profile)) return redirectTo("/onboarding");'), "Middleware redirige vers /onboarding");
 });
 
 // SCÉNARIO 13 : Accès croisé aux tableaux de bord refusé

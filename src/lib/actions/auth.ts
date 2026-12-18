@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { getAppUrl, sanitizeRedirectPath } from "@/lib/utils/url";
 import { RECOVERY_PROOF_COOKIE } from "@/lib/auth/recoveryProof";
+import { authErrorMessage, PASSWORD_MIN_LENGTH } from "@/lib/auth/authErrors";
 import { parseResellerType } from "@/lib/utils/resellerType";
 
 export interface AuthActionResult {
@@ -33,17 +34,9 @@ export async function loginAction(
   });
 
   if (error) {
-    if (
-      error.message.includes("Email not confirmed") ||
-      error.message.includes("email_not_confirmed") ||
-      error.message.toLowerCase().includes("not confirmed")
-    ) {
-      return {
-        error:
-          "Votre adresse email n'a pas encore été confirmée. Veuillez vérifier votre boîte de réception ou vos spams pour activer votre compte.",
-      };
-    }
-    return { error: "Email ou mot de passe incorrect." };
+    // ADR-103 : un refus 429 ou une panne du service n'est plus présenté comme
+    // un mot de passe faux (src/lib/auth/authErrors.ts).
+    return { error: authErrorMessage("login", error) };
   }
 
   if (!data.user) {
@@ -107,8 +100,8 @@ export async function registerCompanyAction(
     return { error: "Veuillez renseigner votre nom complet, votre adresse email et votre mot de passe." };
   }
 
-  if (password.length < 6) {
-    return { error: "Le mot de passe doit contenir au moins 6 caractères." };
+  if (password.length < PASSWORD_MIN_LENGTH) {
+    return { error: `Le mot de passe doit contenir au moins ${PASSWORD_MIN_LENGTH} caractères.` };
   }
 
   const supabase = await createClient();
@@ -130,17 +123,10 @@ export async function registerCompanyAction(
   });
 
   if (authError) {
-    if (authError.message.includes("already registered") || authError.message.includes("already been registered")) {
-      return { error: "Cette adresse email est déjà associée à un compte Radiza. Veuillez vous connecter ou réinitialiser votre mot de passe si vous l'avez oublié." };
-    }
-    if (authError.message.includes("Password") || authError.message.includes("password")) {
-      return { error: "Le mot de passe doit comporter au moins 6 caractères." };
-    }
-    if (authError.message.includes("Invalid email") || authError.message.includes("invalid email")) {
-      return { error: "L'adresse email saisie n'est pas valide." };
-    }
-    console.error("Erreur création de compte :", authError);
-    return { error: "La création du compte a échoué. Veuillez vérifier vos informations et réessayer." };
+    // ADR-103 : code et statut seulement dans les journaux (ni adresse ni mot de passe).
+    // Un refus 429 dit désormais que le compte n'a pas été créé et qu'il faut réessayer plus tard.
+    console.error("Inscription refusée par Supabase Auth :", { code: authError.code ?? null, status: authError.status ?? null });
+    return { error: authErrorMessage("signup", authError) };
   }
 
   if (!authData.user) {
@@ -177,8 +163,8 @@ export async function registerResellerAction(
     return { error: "Veuillez renseigner votre nom et prénom, votre adresse email et votre mot de passe." };
   }
 
-  if (password.length < 6) {
-    return { error: "Le mot de passe doit contenir au moins 6 caractères." };
+  if (password.length < PASSWORD_MIN_LENGTH) {
+    return { error: `Le mot de passe doit contenir au moins ${PASSWORD_MIN_LENGTH} caractères.` };
   }
 
   const supabase = await createClient();
@@ -200,17 +186,10 @@ export async function registerResellerAction(
   });
 
   if (authError) {
-    if (authError.message.includes("already registered") || authError.message.includes("already been registered")) {
-      return { error: "Cette adresse email est déjà associée à un compte Radiza. Veuillez vous connecter ou réinitialiser votre mot de passe si vous l'avez oublié." };
-    }
-    if (authError.message.includes("Password") || authError.message.includes("password")) {
-      return { error: "Le mot de passe doit comporter au moins 6 caractères." };
-    }
-    if (authError.message.includes("Invalid email") || authError.message.includes("invalid email")) {
-      return { error: "L'adresse email saisie n'est pas valide." };
-    }
-    console.error("Erreur création de compte :", authError);
-    return { error: "La création du compte a échoué. Veuillez vérifier vos informations et réessayer." };
+    // ADR-103 : code et statut seulement dans les journaux (ni adresse ni mot de passe).
+    // Un refus 429 dit désormais que le compte n'a pas été créé et qu'il faut réessayer plus tard.
+    console.error("Inscription refusée par Supabase Auth :", { code: authError.code ?? null, status: authError.status ?? null });
+    return { error: authErrorMessage("signup", authError) };
   }
 
   if (!authData.user) {
@@ -292,9 +271,18 @@ export async function requestPasswordResetAction(
   // URL de callback explicitement marquée pour le flux recovery
   const emailRedirectTo = getAppUrl("/auth/callback?flow=recovery&type=recovery&next=/reset-password");
 
-  await supabase.auth.resetPasswordForEmail(email, { redirectTo: emailRedirectTo });
+  const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: emailRedirectTo });
   // Quel que soit le résultat (compte existant ou non), on renvoie
   // toujours le même message pour ne pas révéler si l'adresse existe.
+  // ADR-103 : un refus 429 n'est pas affiché non plus. Supabase Auth n'envoie (et ne limite)
+  // que pour une adresse connue : l'afficher révélerait l'existence du compte. Il est journalisé
+  // (code et statut seulement) et la page de confirmation prévient que les envois sont limités.
+  if (resetError) {
+    console.warn("Demande de réinitialisation refusée par Supabase Auth :", {
+      code: resetError.code ?? null,
+      status: resetError.status ?? null,
+    });
+  }
 
   return {
     success: true,
@@ -320,8 +308,8 @@ export async function resetPasswordAction(
     return { error: "Veuillez saisir un nouveau mot de passe." };
   }
 
-  if (password.length < 6) {
-    return { error: "Le mot de passe doit contenir au moins 6 caractères." };
+  if (password.length < PASSWORD_MIN_LENGTH) {
+    return { error: `Le mot de passe doit contenir au moins ${PASSWORD_MIN_LENGTH} caractères.` };
   }
 
   if (password !== confirmPassword) {
@@ -352,14 +340,8 @@ export async function resetPasswordAction(
   const { error: updateError } = await supabase.auth.updateUser({ password });
 
   if (updateError) {
-    if (
-      updateError.message.toLowerCase().includes("same") ||
-      updateError.message.toLowerCase().includes("identical") ||
-      updateError.message.toLowerCase().includes("différent")
-    ) {
-      return { error: "Le nouveau mot de passe doit être différent de l'ancien." };
-    }
-    return { error: "La mise à jour du mot de passe a échoué. Veuillez réessayer." };
+    // ADR-103 : mot de passe identique, trop faible (longueur, composition) ou refus 429.
+    return { error: authErrorMessage("password_update", updateError) };
   }
 
   // Preuve de récupération à usage unique

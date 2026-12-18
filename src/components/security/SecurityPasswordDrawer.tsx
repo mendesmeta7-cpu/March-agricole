@@ -7,6 +7,7 @@ import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
 import Alert from "@/components/ui/Alert";
 import { useToast } from "@/components/ui/Toast";
+import { PASSWORD_MIN_LENGTH } from "@/lib/auth/authErrors";
 import {
   changePasswordAction,
   getUserSecurityStatusAction,
@@ -159,8 +160,8 @@ export default function SecurityPasswordDrawer({
       return;
     }
 
-    if (newPassword.length < 6) {
-      setErrorMessage("Le nouveau mot de passe doit comporter au moins 6 caractères.");
+    if (newPassword.length < PASSWORD_MIN_LENGTH) {
+      setErrorMessage(`Le nouveau mot de passe doit comporter au moins ${PASSWORD_MIN_LENGTH} caractères.`);
       return;
     }
 
@@ -360,7 +361,7 @@ export default function SecurityPasswordDrawer({
               <Lock className="w-4 h-4 text-forest-700 shrink-0 mt-0.5" />
               <p className="text-xs text-gray-600 leading-relaxed">
                 Pour garantir la sécurité de vos transactions agricoles, choisissez un mot de passe unique
-                d&apos;au moins 6 caractères associant lettres et chiffres.
+                d&apos;au moins {PASSWORD_MIN_LENGTH} caractères associant lettres et chiffres.
               </p>
             </div>
           )}
@@ -481,7 +482,7 @@ export default function SecurityPasswordDrawer({
               {/* Champ : Nouveau mot de passe */}
               <FormField
                 label={hasPassword ? "Nouveau mot de passe" : "Définir le mot de passe"}
-                description="Minimum 6 caractères."
+                description={`Minimum ${PASSWORD_MIN_LENGTH} caractères.`}
                 required
               >
                 <div className="relative">
@@ -489,7 +490,7 @@ export default function SecurityPasswordDrawer({
                     type={showNewPassword ? "text" : "password"}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Nouveau mot de passe (min. 6 caractères)"
+                    placeholder={`Nouveau mot de passe (min. ${PASSWORD_MIN_LENGTH} caractères)`}
                     autoComplete="new-password"
                     disabled={isSubmitting}
                     className="pr-10"
@@ -549,10 +550,10 @@ export default function SecurityPasswordDrawer({
               {/* Indicateur visuel de conformité */}
               {newPassword && confirmPassword && (
                 <div className="text-xs space-y-1 pt-1">
-                  {newPassword.length < 6 ? (
+                  {newPassword.length < PASSWORD_MIN_LENGTH ? (
                     <div className="text-rose-600 flex items-center gap-1.5">
                       <AlertCircle className="w-3.5 h-3.5" />
-                      <span>Le mot de passe doit comporter au moins 6 caractères.</span>
+                      <span>Le mot de passe doit comporter au moins {PASSWORD_MIN_LENGTH} caractères.</span>
                     </div>
                   ) : newPassword !== confirmPassword ? (
                     <div className="text-amber-600 flex items-center gap-1.5">

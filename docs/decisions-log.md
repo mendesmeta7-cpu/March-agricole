@@ -2787,3 +2787,73 @@ Ce document recense l'intégralité des décisions d'architecture, de conception
   * **Propositions, aucune appliquée** : message explicite pour le 429 des inscriptions Web ; accents dans les messages de `update_destination_arrival_date` (migration séparée) ; titre « … non envoyée » au lieu de « Erreur » pour les refus du verrou ; procédure renforcée de retour à G2 (consignée, sans changement de code) ; SMTP de production avant la publication (S-15).
   * **Leçon retenue** : restaurer le fichier ne suffit pas. Tout retour à G2, comme toute activation, exige un arrêt forcé d'Expo Go, un chargement du bundle constaté, une écriture refusée vérifiée en base et les tests du verrou (`docs/g3-1-preparation.md` § 9.3).
 * **Documentation (suite du 2026-12-15)** : `docs/decisions-log.md` (cette suite) ; `docs/pilotage-missions-A-B.md` (§ 24.18) ; `docs/development-status.md` ; `docs/changelog.md` ; `docs/g3-1-preparation.md` (§ 9). Ajouts seulement, autorisés par le porteur du projet ; en-têtes et contenus existants non modifiés. Rapport complet hors dépôt : `D:\radiza-mission-a\essai\sorties\rapport-recette-g3-1-2026-12-15.md`.
+
+### ADR-103 : Finalisation du Web, Lot 1 : S-06 Corrigé (Middleware Compilé), Messages des Refus de Supabase Auth (429), Part du Code de S-15 ; Local, Non Déployé
+* **Date** : 2026-12-15 | **Statut** : Réalisé en local et vérifié sur `radiza-essai`. En attente de la validation du porteur du projet, de sa recette connectée sur l'essai (pilotage § 25.5), puis du commit et du déploiement (W3), qu'il fait lui-même. **Mise à jour du 2026-12-18** : recette connectée conforme (S1 à S9) et **lot validé par le porteur du projet** ; commit et déploiement (W3) toujours en attente (suite ci-dessous).
+* **Contexte** :
+  * Mission du porteur du projet (2026-12-15) : finaliser le Web avant le mobile.
+    * Corrections locales autorisées sans validation de chaque correction.
+    * Tout développement et tout essai sur `radiza-essai`.
+    * Interdits : migration, SQL modificateur, nettoyage de données, commit, push, fusion, déploiement, configuration de production. Production intacte.
+  * Diagnostic S-06 du 2026-12-11 et option A (ADR-092). Audit global du 2026-12-15 : S-06 et S-15 en P0, message du refus 429 en P2. Proposition 1 de la recette G3-1 (ADR-102, suite).
+* **Décision 1 — S-06 : le middleware est compilé.**
+  * `middleware.ts` est déplacé de la racine vers `src/middleware.ts`, contenu inchangé (un commentaire ajouté). Next 15 ne le cherche que dans `src/`, parent de `src/app`.
+  * Les règles d'aiguillage sont extraites, sans changement de fond, dans `src/lib/auth/routeGuard.ts` (logique pure, testée). `src/lib/supabase/middleware.ts` lit la session, puis le profil seulement quand la décision en dépend, et applique la décision.
+  * Trois changements de comportement, voulus :
+    * les URL de redirection ne reprennent aucun paramètre de la requête d'origine ;
+    * `?redirect=` garde la page demandée avec sa requête (FUN-16). La connexion la revérifie (`sanitizeRedirectPath` et espace du rôle) ;
+    * les appels d'actions serveur (en-tête `next-action`) ne sont jamais redirigés. La session est rafraîchie, mais aucune redirection n'est faite : le client Next aurait rejoué le POST sur `/login`, d'où un écran d'erreur au lieu du message de l'action. Chaque action vérifie elle-même la session.
+  * Préalable du diagnostic (§ 6, point 2), établi **sans accès à la production** :
+    * sauvegarde scellée `2026-12-14_022501Z` lue sur R:, comptages seulement : admin 1, company 6, reseller 7, tous `completed` ; 3 comptes `unassigned` / `pending` ;
+    * essai, en lecture seule : 4 profils, tous `completed` ;
+    * aucun compte doté d'un rôle n'est donc renvoyé vers `/onboarding`.
+  * auth-js 2.116.0 (une seule copie installée) : sans session, `getUser()` n'efface rien. Le vérificateur PKCE attendu par `/auth/callback` (Google) est donc préservé.
+  * Retour arrière : remettre le fichier à la racine (ou retirer `src/middleware.ts`) et redéployer.
+* **Décision 2 — messages des refus de Supabase Auth.**
+  * `src/lib/auth/authErrors.ts` (logique pure, testée) lit le code d'erreur, puis le statut HTTP, puis le texte. Il sert à la connexion, aux deux inscriptions, au nouveau mot de passe (`/reset-password`) et au changement de mot de passe (espace Sécurité).
+  * Refus 429 : plus jamais « mot de passe incorrect » ni « vérifiez vos informations ». À l'inscription : « Votre compte n'a pas été créé… Veuillez réessayer un peu plus tard. » Constat sur l'essai : les inscriptions refusées le 14/12 n'ont laissé aucun compte (4 comptes Auth = 4 profils).
+  * Autres cas traités : service injoignable ou en panne ; mot de passe trop faible (longueur lue dans la réponse, composition, mot de passe divulgué) ; mot de passe identique ; réauthentification exigée ; adresse refusée par le service d'e-mail intégré ; CAPTCHA ; inscriptions fermées.
+  * Demande de réinitialisation : réponse toujours identique (anti-énumération, AUTH-3). Un refus n'y est pas affiché : Supabase n'envoie, et ne limite, que pour une adresse connue, si bien que l'afficher révélerait l'existence du compte. Il est journalisé (code et statut seulement). La page de confirmation prévient que les envois sont limités.
+  * Journal des inscriptions refusées : code et statut seulement, au lieu de l'objet d'erreur entier.
+  * Longueur minimale du mot de passe : constante unique `PASSWORD_MIN_LENGTH = 6` (actions, formulaires, espace Sécurité). Elle est égale au réglage relevé sur l'essai (« Password should be at least 6 characters »).
+* **Décision 3 — S-15 : la part du code est faite ; les réglages reviennent au porteur du projet.** Fiche des réglages Auth et SMTP au pilotage § 25.4. Aucun réglage n'a été modifié, ni sur l'essai, ni en production.
+* **Vérifications** :
+  * tests unitaires du Web : 229 / 229 (203 + 26 nouveaux). Tests mobiles non concernés : aucun fichier mobile modifié ;
+  * vérification de types ciblée (`tsc`, 587 fichiers, tsconfig temporaire hors dépôt) : code 0 ;
+  * anciens scripts hors ligne : `test-auth4-38` et `test-auth5-google-oauth` adaptés au nouvel emplacement des règles. Résultats identiques à ceux d'avant le lot : 13/14, 27/28, 39/39, 15/15. Les 2 échecs restants sont antérieurs et sans lien (attentes périmées) ;
+  * `next dev` temporaire (127.0.0.1:3005, `radiza-essai`, sous garde de C: et de la mémoire, arrêté ensuite) :
+    * middleware compilé pour Edge (172 modules), sans avertissement ;
+    * espaces : 307 vers `/login?redirect=<page et requête>` ; `/onboarding` : 307 vers `/login` ;
+    * pages publiques, `/login` et `/register?error=no_account_google` : 200 ;
+    * cookie de session invalide : redirection propre, aucune erreur ;
+    * action serveur sans session : pas de redirection ;
+  * formes réelles des erreurs sur l'essai, avec une adresse du domaine réservé `example.com` : `invalid_credentials` 400 ; `weak_password` 422, raison `length`, minimum 6. Aucun compte créé (vérifié en lecture seule).
+* **Non fait, et pourquoi** :
+  * `next build` complet : la marge de mémoire n'était que de 1,3 à 2,2 Go (VS Code, Notion et Chrome ouverts). Il reste à faire, au déploiement de W3 (Vercel) ou en local avec une marge suffisante. Critère : ligne « Middleware » dans le tableau des routes et `middleware-manifest.json` non vide.
+  * Parcours connectés (session de plus d'une heure, lien profond après connexion, cloisonnement, réinitialisation, espace Sécurité) : l'agent ne dispose pas des comptes de l'essai. Liste d'essai au pilotage § 25.5.
+* **Conséquences** :
+  * W3 = ce lot. Déploiement par le porteur du projet, puis recette en ligne (y compris R-1 si les demandes ont un usage réel).
+  * S-06 ne sera fermé qu'après W3 et sa recette en ligne.
+  * Constat nouveau N-1 (pilotage § 25.4) : les appels d'Auth du Web partent des serveurs de Vercel, donc les limites par adresse IP de Supabase s'appliquent à l'ensemble des utilisateurs du Web. Décision à prendre avant un trafic réel.
+  * Incidents de l'agent, sans conséquence : `sed -i` a retiré les fins de ligne CRLF de trois pages, rétablies aussitôt (Node) ; une commande `git diff --stat` en lecture seule a été lancée sans autorisation.
+* **Documentation** : ce registre ; `docs/changelog.md` ; `docs/development-status.md` ; `docs/pilotage-missions-A-B.md` (§ 25) ; `docs/supabase-integration-audit.md` (S-06, S-15) ; `docs/security-rules.md` (S-06, session Web) ; `docs/s06-middleware-diagnostic.md` (§ 8).
+* **Suite du 2026-12-18 : recette connectée sur `radiza-essai` et validation du lot**. Statut : recette conforme ; lot 1 validé par le porteur du projet le 2026-12-18 ; W3 non fait. Rien en production.
+  * **Déroulement** : du 2026-12-16 au 2026-12-18, le porteur du projet a exécuté pas à pas la procédure remise par l'agent (scénarios S1 à S9, qui développent le pilotage § 25.5), avec `next dev` branché sur l'essai (cookie `sb-ptbzpnizrjbsmehwhvby-auth-token` vérifié). L'agent a contrôlé chaque résultat en lecture seule : base de l'essai (comptes, sessions, jetons de rafraîchissement, notifications) et journaux de l'essai (Auth, API, identifiant de session des requêtes). Aucun appel à la production.
+  * **Résultats** : S1 à S9 conformes (tableau au pilotage § 25.8). Preuves principales :
+    * S5a : session de R1 renouvelée par le middleware 16 minutes après l'expiration du jeton, onglet fermé ; rotation propre, aucune erreur de réutilisation ;
+    * S5b : formulaire « Marquer comme lue » envoyé avec un jeton de A expiré depuis environ 21 h 45 : renouvellement par le middleware, puis écriture, dans la même seconde, sans page chargée avant ;
+    * S6 : échange PKCE réussi à travers le middleware ; après le changement du mot de passe, toutes les sessions du compte sont fermées ;
+    * S7 : refus 429 de l'inscription affiché « Votre compte n'a pas été créé… » ; aucun compte créé ;
+    * S8 : après la déconnexion de A dans une autre fenêtre, renouvellement refusé, action refusée par « Utilisateur non authentifié. », renvoi vers `/login?redirect=…`, retour à la page après reconnexion ;
+    * S9 : session effacée sur `/register?error=no_account_google`.
+  * **Écarts de déroulement, sans défaut du code** :
+    * 1re tentative de S6 perdue : le lien collé dans Telegram a été consommé par son aperçu automatique ;
+    * 1re annonce de S5b faite dans la fenêtre de R2 ; refaite dans la bonne fenêtre ;
+    * une demande de réinitialisation pour une adresse sans compte : réponse 200 sans envoi, attendue.
+  * **Écritures de test, acceptées à l'avance** : une notification de A marquée comme lue ; mot de passe de R2 changé ; trois e-mails de réinitialisation à R2 ; sessions fermées, dont celle de A sur le téléphone (15/12). Aucun compte créé. État final : aucune session, 4 comptes, A 5 non lues sur 6.
+  * **Constats** :
+    * **N-2 (nouveau)** : un lien à usage unique (réinitialisation, confirmation) collé dans une messagerie est ouvert et consommé par l'aperçu automatique ; l'utilisateur voit ensuite « lien expiré ». Piste à décider avec les modèles d'e-mail de S-15 : un lien vers une page Radiza qui n'utilise le code qu'après un clic. Non corrigé ;
+    * **portée de « Se déconnecter »** : `supabase.auth.signOut()` dans le navigateur, de portée globale par défaut, ferme toutes les sessions du compte, mobile compris. Décision de produit du porteur du projet.
+  * **Non essayé** : espace administrateur (aucun compte sur l'essai), connexion Google (non configurée sur l'essai), refus 429 à la connexion (tests unitaires), version en ligne (après W3).
+  * **Conséquences** : S-06 reste ouvert jusqu'au déploiement de W3 et à sa recette en ligne. Prochaine étape : commit et W3 par le porteur du projet.
+* **Documentation (suite du 2026-12-18)** : `docs/decisions-log.md` (cette suite) ; `docs/pilotage-missions-A-B.md` (en-tête, § 25.5 à § 25.8) ; `docs/development-status.md` ; `docs/changelog.md` ; `docs/s06-middleware-diagnostic.md` (§ 8.1) ; `docs/supabase-integration-audit.md` (S-06, S-15) ; `docs/security-rules.md` (S-06).

@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import Link from "next/link";
 import { registerResellerAction } from "@/lib/actions/auth";
+import { PASSWORD_MIN_LENGTH } from "@/lib/auth/authErrors";
 import SubmitButton from "@/components/SubmitButton";
 import PasswordField from "@/components/ui/PasswordField";
 import GoogleSignInButton from "@/components/auth/GoogleSignInButton";
@@ -161,8 +162,8 @@ export default function RegisterResellerPage() {
                 name="password"
                 autoComplete="new-password"
                 required
-                minLength={6}
-                placeholder="Au moins 6 caractères"
+                minLength={PASSWORD_MIN_LENGTH}
+                placeholder={`Au moins ${PASSWORD_MIN_LENGTH} caractères`}
                 className="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 bg-white text-gray-900 placeholder:text-gray-500 focus:ring-2 focus:ring-earth-600 focus:border-transparent transition-all outline-none"
               />
             </div>
