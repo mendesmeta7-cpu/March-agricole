@@ -1,3 +1,4 @@
+import type { PhotoFile } from "./photo";
 /**
  * Profil de la Société connectée (lot M6.1), calqué sur la page « Profil de la société » du Web
  * (src/app/dashboard/company/profile/page.tsx, components/company/profile/CompanyProfileView.tsx
@@ -46,6 +47,10 @@ export interface UpdateCompanyProfileInput {
   email: string | null;
   city: string | null;
   address: string | null;
+  /** Nouveau logo (facultatif), ignoré si `removeLogo` est demandé. */
+  logo?: PhotoFile | null;
+  /** Retirer le logo actuel (prioritaire, comme sur le Web). */
+  removeLogo?: boolean;
 }
 
 export const isCompanyVerified = (profile: Pick<CompanyProfile, "verificationStatus">): boolean =>
@@ -131,9 +136,9 @@ export const COMPANY_PROFILE_TEXTS = {
   notSpecified: "Non spécifiée",
   provinceMissing: "Province non renseignée",
   dateMissing: "Non renseignée",
-  /** Propre au mobile : logo et mot de passe restent sur le Web, sans bouton factice. */
+  /** Propre au mobile : où se trouvent le mot de passe et les sessions (aucun bouton factice). */
   webOnly:
-    "Logo de la société et mot de passe : à gérer depuis Radiza Web pour le moment (Profil de la société). Ces réglages arriveront dans l'application avec le branchement des données.",
+    "Mot de passe, sessions et suppression du compte : dans la section « Sécurité et session », en bas de cette page.",
   /** Propre au mobile : rappel du contrôle du serveur (SEC-15), au lieu d'un rôle supposé. */
   editRights:
     "Seuls le propriétaire, un administrateur ou le créateur de la société peuvent modifier ces informations : le serveur le vérifie à l'enregistrement.",
@@ -142,6 +147,11 @@ export const COMPANY_PROFILE_TEXTS = {
 export const COMPANY_PROFILE_EDIT_TEXTS = {
   title: "Modifier le profil de la société",
   description: "Renseignements légaux, coordonnées et identité visuelle",
+  // Logo (textes du Web, CompanyEditProfileDrawer).
+  logo: "Logo officiel de la société",
+  logoHelper: "Image affichée sur votre profil et vos documents officiels",
+  logoFormats: "Formats acceptés : JPG, PNG, WebP (Max 5 Mo).",
+  logoRemove: "Supprimer",
   name: "Raison sociale / Nom de la société",
   nameHelper: "Le nom officiel sous lequel votre société est enregistrée",
   namePlaceholder: "Ex: Ferme Agro-Pastorale de Maluku",

@@ -61,6 +61,7 @@ test("les écrans d'accès du lot M1 sont tous présents dans le groupe (auth)",
     "register",
     "register/company",
     "register/reseller",
+    "resend-confirmation",
     "welcome",
   ]);
 });

@@ -34,6 +34,8 @@ export interface DbQuery<T = unknown> extends PromiseLike<DbResponse<T>> {
   update(values: Record<string, unknown>): DbQuery<T>;
   /** Insertion ou mise à jour sur conflit (`onConflict` : colonnes de la contrainte unique), comme le Web. */
   upsert(values: Record<string, unknown>, options?: { onConflict?: string }): DbQuery<T>;
+  /** Suppression, toujours filtrée ensuite (`eq`), comme le Web (retrait d'un produit, d'une production). */
+  delete(): DbQuery<T>;
   eq(column: string, value: unknown): DbQuery<T>;
   neq(column: string, value: unknown): DbQuery<T>;
   is(column: string, value: null | boolean): DbQuery<T>;
@@ -83,7 +85,13 @@ export interface AuthClientLike {
     options?: { emailRedirectTo?: string; data?: Record<string, unknown> };
   }): Promise<{ data: { user: AuthUserLike | null; session: AuthSessionLike | null }; error: DbError | null }>;
   resetPasswordForEmail(email: string, options?: { redirectTo?: string }): Promise<{ error: DbError | null }>;
+  /** Renvoi de l'e-mail de confirmation d'une inscription (même appel que le Web). */
+  resend(params: { type: "signup"; email: string; options?: { emailRedirectTo?: string } }): Promise<{ error: DbError | null }>;
   signOut(options?: { scope?: "global" | "local" | "others" }): Promise<{ error: DbError | null }>;
+  /** Changement du mot de passe de la session en cours (avec `nonce` : code de réauthentification). */
+  updateUser(attributes: { password: string; nonce?: string }): Promise<{ data: { user: AuthUserLike | null }; error: DbError | null }>;
+  /** Envoi du code de réauthentification par e-mail (compte sans mot de passe, ex. Google). */
+  reauthenticate(): Promise<{ error: DbError | null }>;
   onAuthStateChange(callback: (event: AuthChangeEvent, session: AuthSessionLike | null) => void): {
     data: { subscription: { unsubscribe(): void } };
   };
@@ -91,8 +99,28 @@ export interface AuthClientLike {
   stopAutoRefresh(): Promise<void>;
 }
 
+/** Options d'envoi d'un fichier (sous-ensemble de supabase-js Storage). */
+export interface StorageUploadOptions {
+  contentType: string;
+  cacheControl?: string;
+  upsert: boolean;
+}
+
+/** Compartiment de Storage (sous-ensemble de supabase-js : envoi et adresse publique). */
+export interface StorageBucketLike {
+  upload(path: string, body: ArrayBuffer | Uint8Array, options: StorageUploadOptions): Promise<{ data: { path: string } | null; error: DbError | null }>;
+  /** Calcul local de l'adresse publique : aucun appel réseau. */
+  getPublicUrl(path: string): { data: { publicUrl: string } };
+}
+
+/** Storage (photos des produits, des productions et logo de la société, lot photos du 2026-12-19). */
+export interface StorageClientLike {
+  from(bucket: string): StorageBucketLike;
+}
+
 export interface DbClient {
   from(table: string): DbQuery;
   rpc(fn: string, args?: Record<string, unknown>): DbQuery;
   auth: AuthClientLike;
+  storage: StorageClientLike;
 }

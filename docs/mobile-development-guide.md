@@ -1089,6 +1089,39 @@ Hors de cette fiche :
 
 Résultats à transmettre à l'agent : essai, heure, attendu, obtenu, et une capture du message en cas d'écart. L'agent relit ensuite les journaux Supabase de la fenêtre de la séance. Il y attend des lectures, les 3 fonctions de lecture, la connexion, le rafraîchissement et la déconnexion, mais aucune écriture de table et aucune erreur 5xx. Il remet enfin le rapport de recette G2 (pilotage § 23). G2 n'est « validée » (état 3) qu'après ce rapport et sa validation.
 
+### 7.18 Phase Mobile : lots M7 et M8 (2026-12-19, ADR-107 ; code local, non essayé sur Expo Go)
+
+Détail et preuves : pilotage § 29.
+
+* **Lot M7, accès et compte (parité avec le Web)** :
+  * mot de passe de 8 caractères ; refus de Supabase Auth traduits comme sur le Web (`src/domain/authErrors.ts`) ;
+  * écran « Renvoyer l'e-mail de confirmation » (`app/(auth)/resend-confirmation.tsx`) ;
+  * « Se déconnecter » ferme l'appareil seul ; « Fermer toutes les sessions » est une action distincte ;
+  * onglet « Sécurité et session » dans les deux profils (`src/components/account/AccountSecuritySection.tsx`), avec la demande de suppression de compte (D-23) ;
+  * contrat `onboarding` branché sur Supabase, écriture verrouillée par G2.
+* **Lot M8, écritures de la Société** :
+  * modification de campagne (MP-5) ;
+  * catalogue et productions, sans photo (photos : `expo-image-picker` non installé) ;
+  * date de livraison estimée des propositions (MP-1, D-12), contrôlée avec `company_local_today`, affichée des deux côtés ;
+  * `delete()` ajouté au client et au verrou.
+* **Politique de recette « essai seulement »** : `RECETTE_ESSAI_WRITE_POLICY` (préparée, non branchée) et garde-fou `effectiveWritePolicy` dans `bootstrap.ts`, qui la remplace par G2 hors de radiza-essai.
+* **Dépendance** : aucune version visant la production avant la 045 en production.
+* **Vérifications** : suite mobile 399 / 399 ; TypeScript 0 erreur.
+* **Reste** : dépendances à autoriser (rendu du QR, `expo-camera`, `expo-image-picker`, `expo-crypto`) ; recette complète sur Expo Go, politique de recette activée temporairement sur autorisation.
+
+### 7.19 Phase Mobile, suite : photos, QR, scanner, mot de passe (2026-12-19, ADR-107 suite ; code local, recette Expo Go à venir)
+
+* **Dépendances (D-M6), autorisées et installées une par une** : `react-native-qrcode-svg` ^6.3.59 (JavaScript, sur `react-native-svg` 15.16.0), `expo-camera` ~58.0.15, `expo-image-picker` ~58.0.10, `expo-crypto` ~58.0.9. Toutes incluses dans Expo Go du SDK 58 : aucun build natif nécessaire pour la recette. Plugins `expo-camera` et `expo-image-picker` dans `app.json`, avec les textes d'autorisation en français et le micro désactivé.
+* **PKCE natif** : `src/services/supabase/nativeCrypto.ts` adapte `expo-crypto` ; `bootstrap.ts` le pose avant la porte PKCE.
+* **QR de retrait** (`app/reseller/orders/pickup/[id].tsx`) dessiné, correction d'erreur H ; **scanner de livraison** (`src/components/company/QrScannerModal.tsx`) : autorisation demandée à l'ouverture, refus définitif → réglages, aucune image enregistrée.
+* **Photos** : `src/domain/photo.ts` (contrôles du Web : signature binaire, 5 Mo, JPEG, PNG ou WebP ; messages du Web), `src/services/supabase/photoUpload.ts` (chemin `{dossier}/{société}/{uuid}.{ext}`, envoi sans écrasement dans `public-assets`), `src/components/company/PhotoPickerField.tsx` (galerie ou appareil photo, recadrage, compression à 70 %, sans EXIF). Branchées dans l'ajout et la modification d'un produit, le formulaire de production et la modification du profil de la société (logo).
+* **Verrou** : le client mobile expose `storage` ; `createWriteGatedClient` refuse l'envoi hors politique (G2 : aucun envoi), l'adresse publique reste calculée localement.
+* **Mot de passe** : `src/domain/passwordChange.ts`, `createSupabaseAuthService` (`getPasswordStatus`, `requestPasswordSetupCode`, `changePassword`), `createPasswordVerifier` dans `realClient.ts` (client temporaire sans session persistée, refermé aussitôt), carte `src/components/account/PasswordChangeCard.tsx`. `updateUser` et `reauthenticate` ajoutés au client et au verrou ; `auth_user_has_password` ajoutée aux lectures transmises. Le vérificateur n'est créé que si la politique effective ouvre `updateUser`.
+* **Hors parité** : photo de profil du Revendeur et notes internes du catalogue, sur le Web seulement.
+* **Tests** : `tests/photos.test.mjs` (14), `tests/crypto-natif.test.mjs` (3), `tests/mot-de-passe.test.mjs` (9) ; suite **425 / 425**, TypeScript 0 erreur.
+* **Recette Expo Go** : procédure et écritures de test au pilotage § 29.9, à accepter avant de commencer ; `MOBILE_WRITE_POLICY` reste G2 jusque-là.
+* **Recette faite le 2026-12-19 au 2026-12-20** (pilotage § 29.10) : W1 à W15 prouvées dans l'essai ; renvoi réussi et fin d'inscription depuis l'application non prouvés ; G2 rétablie et contrôlée sur le téléphone (écriture refusée sans requête). Dans Expo Go, les demandes d'autorisation (caméra, photos) portent les textes d'Expo Go ; ceux de `app.json` n'apparaîtront qu'avec un build.
+
 ## 8. JOURNAL DU DOCUMENT
 * **2026-11-19** — Création. Étapes A et B réalisées en lecture seule. Aucun fichier mobile, aucune installation, aucune modification du Web, de Supabase, de Vercel ni des variables d'environnement ; aucune commande Git. Seul ce document a été créé.
 * **2026-11-20** — Décisions D-M1 à D-M8 consignées (§1.3, ADR-067). Node 24 portable et cache npm sur D: (§6.1), exclusion de `mobile` dans le `tsconfig.json` racine (§6.2), Expo Go du SDK 58 (§6.3). Socle créé dans `mobile/` (§5.2, §5.7). Contrôles : §7.1 ; incident Git : §7.2. Aucune modification de Supabase, de Vercel, des variables d'environnement ni des données de production ; aucune commande Git ; build du Web non exécuté.
@@ -1120,3 +1153,6 @@ Résultats à transmettre à l'agent : essai, heure, attendu, obtenu, et une cap
 
   Aucune dépendance modifiée ; Expo non lancé par l'agent ; aucune opération en base ; aucun commit.
 * **2026-12-12 (G2 validée)** — séance d'essai faite par le porteur du projet (Société et Revendeur, « Tout fonctionne comme prévu »). Journaux Supabase analysés en lecture seule : lectures, connexions, déconnexions de portée locale et 2 des 3 fonctions autorisées seulement ; aucune écriture ; aucune erreur. G2 à l'état 3 sur 3 (ADR-095, pilotage § 24.1). `lookup_order_for_delivery` reste à essayer en réel (O-2). Verrou des écritures maintenu ; aucun fichier mobile modifié.
+* **2026-12-19 (lots M7 et M8, ADR-107)** — §7.18 ajouté : accès et compte alignés sur le Web, écritures de la Société (campagnes, catalogue, productions, date de livraison estimée), politique de recette « essai seulement » préparée avec son garde-fou ; suite mobile 399 / 399, TypeScript 0 erreur. Aucune dépendance modifiée ; Expo non lancé par l'agent ; aucune opération en base ; aucun commit.
+* **2026-12-19 (suite, ADR-107)** — §7.19 ajouté : dépendances QR, caméra, photos et `expo-crypto` installées sur autorisation ; photos, QR de retrait, scanner de livraison et changement du mot de passe ; suite mobile 425 / 425, TypeScript 0 erreur. Expo non lancé par l'agent ; recette Expo Go préparée (pilotage § 29.9) ; aucun commit.
+* **2026-12-20 (recette Expo Go, ADR-107 suite)** — §7.19 complété : résultats de la recette sur radiza-essai (pilotage § 29.10), retour à G2 ; aucun commit.

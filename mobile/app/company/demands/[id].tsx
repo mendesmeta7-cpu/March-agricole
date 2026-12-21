@@ -30,6 +30,7 @@ import {
   type MarketDemand,
   type MarketDemandDetail,
 } from "@/domain/marketDemands";
+import { formatEstimatedDeliveryDate } from "@/domain/estimatedDeliveryDate";
 import { statusLabel } from "@/domain/status";
 import { useMarketDemand } from "@/hooks/company";
 import { formatDate, formatMoney, formatQuantity, formatQuantityWithUnit, unitLabel } from "@/lib/format";
@@ -310,6 +311,9 @@ function ResponseCard({ response, demand }: { response: CompanyDemandResponse; d
           />
           {response.productionTitle ? (
             <InfoRow label={DEMAND_DETAIL_TEXTS.termsProduction} value={response.productionTitle} layout="stacked" />
+          ) : null}
+          {formatEstimatedDeliveryDate(response.estimatedDeliveryDate) ? (
+            <InfoRow label="Livraison estimée" value={formatEstimatedDeliveryDate(response.estimatedDeliveryDate) ?? ""} />
           ) : null}
         </>
       ) : (

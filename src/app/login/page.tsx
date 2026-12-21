@@ -41,6 +41,7 @@ function LoginForm() {
   const urlError = searchParams.get("error");
   const urlVerified = searchParams.get("verified") === "true";
   const urlPasswordUpdated = searchParams.get("password_updated") === "true";
+  const urlSessionsClosed = searchParams.get("sessions") === "closed";
   // FUN-16 : chemin demandé par le middleware (?redirect=). Transmis tel quel,
   // la Server Action le valide via sanitizeRedirectPath (jamais de confiance côté client).
   const redirectParam = searchParams.get("redirect") ?? "";
@@ -68,10 +69,29 @@ function LoginForm() {
         </div>
       )}
 
+      {urlSessionsClosed && !state?.error && !urlError && (
+        <div className="mb-5 rounded-xl bg-forest-50 p-3.5 border border-forest-200 flex items-start gap-2.5 text-forest-900 text-xs sm:text-sm">
+          <CheckCircle2 className="w-4 h-4 text-forest-700 flex-shrink-0 mt-0.5" />
+          <div>
+            Toutes vos sessions ont été fermées, sur tous vos appareils. Reconnectez-vous pour continuer.
+          </div>
+        </div>
+      )}
+
       {(state?.error || urlError) && (
         <div role="alert" className="mb-5 rounded-xl bg-red-50 p-3.5 border border-red-200 flex items-start gap-2.5 text-red-800 text-xs sm:text-sm">
           <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
-          <div>{state?.error || getUrlErrorMessage(urlError)}</div>
+          <div>
+            {state?.error || getUrlErrorMessage(urlError)}
+            {(urlError === "confirmation_expired" || state?.unconfirmed) && (
+              <>
+                {" "}
+                <Link href="/resend-confirmation" className="font-semibold underline">
+                  Recevoir un nouvel e-mail de confirmation
+                </Link>
+              </>
+            )}
+          </div>
         </div>
       )}
 
@@ -136,7 +156,13 @@ function LoginForm() {
           />
         </div>
 
-        <div className="flex justify-end -mt-1 mb-1">
+        <div className="flex flex-wrap justify-between gap-2 -mt-1 mb-1">
+          <Link
+            href="/resend-confirmation"
+            className="text-xs text-gray-500 hover:text-forest-800 hover:underline transition-colors"
+          >
+            Renvoyer l&apos;e-mail de confirmation
+          </Link>
           <Link
             href="/forgot-password"
             className="text-xs text-forest-700 hover:text-forest-800 hover:underline transition-colors"

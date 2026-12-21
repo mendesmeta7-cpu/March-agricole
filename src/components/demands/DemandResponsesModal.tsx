@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { formatMoney, formatQuantity, formatQuantityWithUnit } from "@/lib/utils/numberFormat";
+import { formatEstimatedDeliveryDate } from "@/lib/demands/estimatedDeliveryDate";
 import { DEMAND_PROVINCE_HINT, PROVINCE_PLACEHOLDER, savedSelection } from "@/lib/utils/territorySelection";
 
 interface DemandResponsesModalProps {
@@ -375,6 +376,14 @@ export default function DemandResponsesModal({
                       <Calendar className="w-3.5 h-3.5 text-gray-400" />
                       Proposé le : <strong>{new Date(resp.created_at).toLocaleDateString("fr-FR")}</strong>
                     </p>
+
+                    {/* MP-1 : date de livraison estimée par la société (facultative) */}
+                    {formatEstimatedDeliveryDate(resp.estimated_delivery_date) && (
+                      <p className="text-xs text-gray-500 flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-gray-400" />
+                        Livraison estimée : <strong>{formatEstimatedDeliveryDate(resp.estimated_delivery_date)}</strong>
+                      </p>
+                    )}
 
                     {resp.message && (
                       <p className="text-[11px] text-gray-600 bg-gray-50/80 p-2 rounded-lg border border-gray-100 italic">

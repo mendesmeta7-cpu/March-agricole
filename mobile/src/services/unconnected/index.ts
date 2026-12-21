@@ -20,7 +20,12 @@ export function createUnconnectedServices(): Services {
       signInWithPassword: notConnected,
       signUp: notConnected,
       requestPasswordReset: notConnected,
+      resendConfirmation: notConnected,
       signOut: async () => ok(undefined),
+      signOutEverywhere: async () => ok(undefined),
+      getPasswordStatus: notConnected,
+      requestPasswordSetupCode: notConnected,
+      changePassword: notConnected,
     },
     onboarding: {
       getContext: notConnected,
@@ -117,6 +122,12 @@ export function createUnconnectedServices(): Services {
       setVisibility: notConnected,
       archive: notConnected,
       remove: notConnected,
+    },
+    // Phase Mobile (D-23) : demande de suppression de compte.
+    accountDeletion: {
+      getStatus: notConnected,
+      request: notConnected,
+      cancel: notConnected,
     },
     // Lot M6.3 : campagnes de la Société.
     companyCampaigns: {

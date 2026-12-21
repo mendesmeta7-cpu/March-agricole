@@ -24,6 +24,7 @@ import {
   validateProposal,
   type ProposalErrors,
 } from "@/domain/validation/proposal";
+import { formatEstimatedDeliveryDate } from "@/domain/estimatedDeliveryDate";
 import { useMarketDemand } from "@/hooks/company";
 import { formatMoney, formatQuantityWithUnit } from "@/lib/format";
 import { UNEXPECTED_ERROR } from "@/lib/resource";
@@ -39,8 +40,9 @@ import { amber, colors, earth, emerald, gray, radius, spacing } from "@/theme";
  * vérifie la production, la demande et l'absence de proposition convertie, enregistre la réponse,
  * prévient le revendeur et répond par un message affiché en tête de la fiche de la demande.
  *
- * La date de livraison estimée du formulaire Web n'est pas reprise : l'action du Web ne l'enregistre
- * pas (anomalie relevée au lot M6.1).
+ * Date de livraison estimée (MP-1, D-12, 2026-12-19) : facultative, à partir de la date du jour de la
+ * société dans le fuseau de sa province (company_local_today) ; fuseau inconnu → champ indisponible,
+ * la proposition reste possible sans date (EstimatedDeliveryDateField du Web).
  */
 export default function ProposeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -139,6 +141,7 @@ function ProposalForm({ detail, productions }: { detail: MarketDemandDetail; pro
   const [unitPriceText, setUnitPriceText] = useState("");
   const [currency, setCurrency] = useState<string>(DEFAULT_PROPOSAL_CURRENCY);
   const [message, setMessage] = useState("");
+  const [deliveryText, setDeliveryText] = useState("");
   const [errors, setErrors] = useState<ProposalErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<ServiceError | null>(null);
@@ -163,6 +166,7 @@ function ProposalForm({ detail, productions }: { detail: MarketDemandDetail; pro
     ]);
   });
 
+  const companyToday = detail.companyToday ?? null;
   const selected = productions.find((p) => p.id === productionId);
   const unit = selected?.unit || demand.unit;
   const total = proposalPreviewTotal(quantityText, unitPriceText);
@@ -178,7 +182,16 @@ function ProposalForm({ detail, productions }: { detail: MarketDemandDetail; pro
   const submit = async () => {
     if (submitting) return;
     setSubmitError(null);
-    const check = validateProposal({ demandId: demand.id, productionId, quantityText, unitPriceText, currency, message });
+    const check = validateProposal({
+      demandId: demand.id,
+      productionId,
+      quantityText,
+      unitPriceText,
+      currency,
+      message,
+      deliveryText: companyToday ? deliveryText : "",
+      companyToday,
+    });
     if (!check.ok) {
       setErrors(check.errors);
       haptics.warning();
@@ -328,6 +341,25 @@ function ProposalForm({ detail, productions }: { detail: MarketDemandDetail; pro
             </AppText>
           )}
         </View>
+
+        <TextField
+          label="Date de livraison estimée"
+          optional
+          value={companyToday ? deliveryText : ""}
+          onChangeText={(value) => {
+            touch();
+            setDeliveryText(value);
+          }}
+          placeholder="JJ/MM/AAAA"
+          keyboardType="numbers-and-punctuation"
+          error={errors.delivery}
+          helper={
+            companyToday
+              ? `À partir d'aujourd'hui (${formatEstimatedDeliveryDate(companyToday)}), selon la date locale de votre société.`
+              : "Indisponible : le fuseau horaire de la province de votre société n'est pas renseigné ou n'a pas pu être lu. Vous pouvez envoyer la proposition sans date."
+          }
+          editable={!submitting && Boolean(companyToday)}
+        />
 
         <TextField
           label={PROPOSAL_TEXTS.message}

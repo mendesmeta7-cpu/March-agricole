@@ -35,6 +35,8 @@ export interface DemandProposal {
   currency: string;
   message: string | null;
   createdAt: string;
+  /** MP-1 (D-12) : date de livraison estimée annoncée par la société, AAAA-MM-JJ. */
+  estimatedDeliveryDate?: string | null;
 }
 
 export interface DemandProduction {

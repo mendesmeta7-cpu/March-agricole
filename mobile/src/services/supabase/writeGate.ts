@@ -22,8 +22,11 @@
  * `G3_1_WRITE_POLICY` est PRÉPARÉE (2026-12-14, pilotage § 24.16), NON BRANCHÉE : l'activer demande
  * l'accord explicite du propriétaire ; ce sera la seule ligne `MOBILE_WRITE_POLICY = …` à changer
  * (avec son test), et le retour à G2 la ligne inverse.
+ * `RECETTE_ESSAI_WRITE_POLICY` (2026-12-19) est PRÉPARÉE, NON BRANCHÉE, sur le même principe : toutes
+ * les écritures du mobile, pour la recette complète sur radiza-essai. Marquée « essai seulement » :
+ * `effectiveWritePolicy` la remplace par G2 dès que l'application vise un autre projet que l'essai.
  */
-import type { AuthClientLike, DbClient, DbError, DbQuery, DbResponse } from "./client";
+import type { AuthClientLike, DbClient, DbError, DbQuery, DbResponse, StorageClientLike } from "./client";
 import { READ_ONLY_CODE, READ_ONLY_MESSAGE } from "./errors";
 
 /**
@@ -32,13 +35,19 @@ import { READ_ONLY_CODE, READ_ONLY_MESSAGE } from "./errors";
  * déclarées STABLE. Toute autre fonction est traitée comme une écriture.
  */
 export const READ_ONLY_RPCS = [
+  // 045 (MP-1, D-12) : LANGUAGE sql STABLE, un seul SELECT (date du jour de la société) ; lu le 2026-12-19.
+  "company_local_today",
   "get_campaigns_available_quantity",
   "get_productions_campaign_availability",
   "lookup_order_for_delivery",
+  // AUTH-6 (20261030112554) : LANGUAGE sql STABLE, un seul SELECT EXISTS limité à auth.uid() ; lu le
+  // 2026-12-19. Indique si le compte connecté a un mot de passe (changement du mot de passe, ADR-107).
+  "auth_user_has_password",
 ] as const;
 
 export type TableWrite = "insert" | "update" | "upsert" | "delete";
-export type AuthWrite = "signUp" | "resetPasswordForEmail";
+export type StorageWrite = "upload";
+export type AuthWrite = "signUp" | "resetPasswordForEmail" | "resend" | "updateUser" | "reauthenticate";
 
 export interface WritePolicy {
   /** Porte et étendue, pour les tests et le rapport de lot. */
@@ -55,7 +64,20 @@ export interface WritePolicy {
    * côté téléphone (la base reste l'autorité).
    */
   updateColumns?: Readonly<Record<string, readonly string[]>>;
+  /** Facultatif : envois de fichiers ouverts, compartiment par compartiment (sinon aucun). */
+  storage?: Readonly<Record<string, readonly StorageWrite[]>>;
+  /**
+   * Facultatif : politique réservée à l'environnement d'essai. Hors de `ESSAI_PROJECT_ORIGIN`,
+   * `effectiveWritePolicy` la remplace par la consultation seule (G2), quelle que soit la ligne branchée.
+   */
+  essaiOnly?: true;
 }
+
+/**
+ * Adresse du projet d'essai (radiza-essai, option A du 2026-12-14). Seule adresse où une politique
+ * « essai seulement » s'applique ; comparée à l'adresse normalisée de config.ts (https, sans « / » final).
+ */
+export const ESSAI_PROJECT_ORIGIN = "https://ptbzpnizrjbsmehwhvby.supabase.co";
 
 /** Porte G2 : consultation seulement. Aucune écriture ouverte. */
 export const G2_WRITE_POLICY: WritePolicy = Object.freeze({
@@ -91,6 +113,70 @@ export const G3_1_WRITE_POLICY: WritePolicy = Object.freeze({
   updateColumns: Object.freeze({ campaigns: Object.freeze(["status"]) }),
 });
 
+/**
+ * Recette complète du mobile sur radiza-essai (2026-12-19) : PRÉPARÉE, NON BRANCHÉE. Ouvre toutes
+ * les écritures que font les services (fonctions et tables relevées dans src/services/supabase,
+ * contrôlées par tests/supabase-verrou-recette-essai.test.mjs), y compris la création de compte, le
+ * mot de passe oublié et le renvoi de l'e-mail (qui exigent encore un fournisseur PKCE natif).
+ * Colonnes limitées là où l'écriture est simple ; catalogue et productions : la base reste juge
+ * (RLS *_manage, gardes trg_guard_production_*). Jamais en production : voir `essaiOnly`.
+ */
+export const RECETTE_ESSAI_WRITE_POLICY: WritePolicy = Object.freeze({
+  phase: "Recette complète du mobile sur radiza-essai (essai seulement)",
+  essaiOnly: true,
+  rpc: Object.freeze([
+    "cancel_account_deletion_request",
+    "cancel_demand",
+    "cancel_order_and_release_reservation",
+    "complete_user_onboarding",
+    "confirm_order_delivery",
+    "create_campaign_with_destinations",
+    "create_custom_product_and_associate",
+    "create_general_demand",
+    "create_order_from_demand_response",
+    "create_order_with_reservation",
+    "create_production_demand",
+    "notify_reseller_of_demand_response",
+    "notify_resellers_on_campaign_opened",
+    "reopen_campaign",
+    "request_account_deletion",
+    "update_campaign_with_destinations",
+    "update_demand",
+    "update_destination_arrival_date",
+    "update_order_status",
+  ]),
+  tables: Object.freeze({
+    campaigns: Object.freeze(["update"] as const),
+    companies: Object.freeze(["update"] as const),
+    company_products: Object.freeze(["insert", "update", "delete"] as const),
+    demand_responses: Object.freeze(["upsert"] as const),
+    notifications: Object.freeze(["update"] as const),
+    productions: Object.freeze(["insert", "update", "delete"] as const),
+    profiles: Object.freeze(["update"] as const),
+    resellers: Object.freeze(["update"] as const),
+  }),
+  // Changement du mot de passe (ADR-107) : mise à jour et code de réauthentification (compte Google).
+  auth: Object.freeze(["signUp", "resetPasswordForEmail", "resend", "updateUser", "reauthenticate"] as const),
+  // Photos (produits, productions, logo) : chemins {dossier}/{société}/…, contrôlés par la base (052).
+  storage: Object.freeze({ "public-assets": Object.freeze(["upload"] as const) }),
+  updateColumns: Object.freeze({
+    campaigns: Object.freeze(["status"]),
+    companies: Object.freeze(["name", "description", "address", "phone", "email", "city", "logo_url", "updated_at"]),
+    notifications: Object.freeze(["read_at"]),
+    profiles: Object.freeze(["full_name", "phone", "updated_at"]),
+    resellers: Object.freeze(["business_name", "reseller_type", "province_id", "city", "delivery_address", "updated_at"]),
+  }),
+});
+
+/**
+ * Politique réellement appliquée pour le projet visé : une politique « essai seulement » ne vaut que
+ * pour `ESSAI_PROJECT_ORIGIN` ; partout ailleurs (production comprise), consultation seule (G2).
+ */
+export function effectiveWritePolicy(policy: WritePolicy, projectUrl: string): WritePolicy {
+  if (policy.essaiOnly !== true) return policy;
+  return projectUrl === ESSAI_PROJECT_ORIGIN ? policy : G2_WRITE_POLICY;
+}
+
 /** Politique remise à l'amorçage (bootstrap.ts). EN VIGUEUR : G2. */
 export const MOBILE_WRITE_POLICY: WritePolicy = G2_WRITE_POLICY;
 
@@ -106,6 +192,7 @@ function blockedQuery<T = unknown>(): DbQuery<T> {
     insert: () => self,
     update: () => self,
     upsert: () => self,
+    delete: () => self,
     eq: () => self,
     neq: () => self,
     is: () => self,
@@ -133,10 +220,28 @@ function gatedAuth(auth: AuthClientLike, open: ReadonlySet<AuthWrite>): AuthClie
       open.has("signUp") ? auth.signUp(credentials) : Promise.resolve({ data: { user: null, session: null }, error: readOnlyError() }),
     resetPasswordForEmail: (email, options) =>
       open.has("resetPasswordForEmail") ? auth.resetPasswordForEmail(email, options) : Promise.resolve({ error: readOnlyError() }),
+    resend: (params) => (open.has("resend") ? auth.resend(params) : Promise.resolve({ error: readOnlyError() })),
+    updateUser: (attributes) =>
+      open.has("updateUser") ? auth.updateUser(attributes) : Promise.resolve({ data: { user: null }, error: readOnlyError() }),
+    reauthenticate: () => (open.has("reauthenticate") ? auth.reauthenticate() : Promise.resolve({ error: readOnlyError() })),
     signOut: (options) => auth.signOut(options),
     onAuthStateChange: (callback) => auth.onAuthStateChange(callback),
     startAutoRefresh: () => auth.startAutoRefresh(),
     stopAutoRefresh: () => auth.stopAutoRefresh(),
+  };
+}
+
+/** Storage verrouillé : l'adresse publique (calcul local) reste lisible, l'envoi suit la politique. */
+function gatedStorage(storage: StorageClientLike, policy: WritePolicy): StorageClientLike {
+  return {
+    from: (bucket) => {
+      const open = (policy.storage?.[bucket] ?? []).includes("upload");
+      return {
+        upload: (path, body, options) =>
+          open ? storage.from(bucket).upload(path, body, options) : Promise.resolve({ data: null, error: readOnlyError() }),
+        getPublicUrl: (path) => storage.from(bucket).getPublicUrl(path),
+      };
+    },
   };
 }
 
@@ -148,6 +253,7 @@ export function createWriteGatedClient(db: DbClient, policy: WritePolicy): DbCli
   const openRpcs = new Set<string>([...READ_ONLY_RPCS, ...policy.rpc]);
   return {
     auth: gatedAuth(db.auth, new Set(policy.auth)),
+    storage: gatedStorage(db.storage, policy),
     rpc: (fn, args) => (openRpcs.has(fn) ? db.rpc(fn, args) : blockedQuery()),
     from: (table) => {
       const open = new Set(policy.tables[table] ?? []);
@@ -173,6 +279,7 @@ export function createWriteGatedClient(db: DbClient, policy: WritePolicy): DbCli
         insert: write("insert"),
         update: write("update"),
         upsert: write("upsert"),
+        delete: write("delete"),
         eq: (column, value) => target().eq(column, value),
         neq: (column, value) => target().neq(column, value),
         is: (column, value) => target().is(column, value),
@@ -188,8 +295,7 @@ export function createWriteGatedClient(db: DbClient, policy: WritePolicy): DbCli
         single: () => target().single(),
         then: (onFulfilled, onRejected) => target().then(onFulfilled, onRejected),
       };
-      // `delete` n'est pas dans DbQuery (aucun service ne supprime) ; refusé aussi, par précaution.
-      return Object.assign(entry, { delete: write("delete") });
+      return entry;
     },
   };
 }

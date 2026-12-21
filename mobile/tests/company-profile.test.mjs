@@ -53,7 +53,9 @@ test("textes du profil et du formulaire repris du Web, mot pour mot (hors textes
 });
 
 test("textes propres au mobile : ni bouton factice, ni rôle supposé", () => {
-  assert.match(COMPANY_PROFILE_TEXTS.webOnly, /Radiza Web/);
+  // Mot de passe, sessions et suppression du compte : dans l'application depuis l'ADR-107.
+  assert.match(COMPANY_PROFILE_TEXTS.webOnly, /« Sécurité et session »/);
+  assert.ok(!/Radiza Web/.test(COMPANY_PROFILE_TEXTS.webOnly), "plus rien n'est renvoyé vers le Web");
   assert.match(COMPANY_PROFILE_TEXTS.editRights, /le serveur le vérifie/);
   // Le Web écrit « Propriétaire du compte » en dur ; le mobile ne l'affirme pas.
   for (const value of Object.values(COMPANY_PROFILE_TEXTS)) assert.ok(!/Propriétaire du compte/.test(value), value);

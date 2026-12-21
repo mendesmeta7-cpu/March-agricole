@@ -7,6 +7,7 @@ import {
   Package,
   Tractor,
   TrendingUp,
+  UserX,
   Megaphone,
   ShoppingBag,
   Building2,
@@ -182,6 +183,12 @@ export default function AppSidebar({
       href: "/dashboard/admin/demands",
       icon: <TrendingUp className="w-5 h-5" />,
     },
+    {
+      // D-23 (ADR-106) : demandes de suppression de compte
+      label: "Suppressions de compte",
+      href: "/dashboard/admin/account-deletions",
+      icon: <UserX className="w-5 h-5" />,
+    },
   ];
 
   const navItems =
@@ -200,6 +207,7 @@ export default function AppSidebar({
   const roleColors = {
     company: "bg-forest-100 text-forest-800 border-forest-200",
     reseller: "bg-earth-100 text-earth-800 border-earth-200",
+    // Lot UX 8 (ADM-01) : navigation au vert Radiza ; l'espace se distingue par ce seul badge.
     admin: "bg-purple-100 text-purple-800 border-purple-200",
   };
 
@@ -232,7 +240,7 @@ export default function AppSidebar({
             ) : role === "reseller" ? (
               <Store className="w-5 h-5 text-earth-700" />
             ) : (
-              <ShieldCheck className="w-5 h-5 text-purple-700" />
+              <ShieldCheck className="w-5 h-5 text-forest-700" />
             )}
           </div>
           <div className="min-w-0 flex-1">
@@ -266,7 +274,7 @@ export default function AppSidebar({
                     ? "bg-forest-50 text-forest-800 font-semibold shadow-2xs"
                     : role === "reseller"
                     ? "bg-earth-50 text-earth-800 font-semibold shadow-2xs"
-                    : "bg-purple-50 text-purple-800 font-semibold shadow-2xs"
+                    : "bg-forest-50 text-forest-800 font-semibold shadow-2xs"
                   : "text-gray-600 hover:text-gray-900 hover:bg-gray-50"
               }`}
             >
@@ -278,7 +286,7 @@ export default function AppSidebar({
                         ? "text-forest-700"
                         : role === "reseller"
                         ? "text-earth-700"
-                        : "text-purple-700"
+                        : "text-forest-700"
                       : "text-gray-400 group-hover:text-gray-600"
                   }
                 >

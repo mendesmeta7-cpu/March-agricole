@@ -133,7 +133,7 @@ export default function CompanySidebar({
       }
       try {
         const supabase = createClient();
-        await supabase.auth.signOut();
+        await supabase.auth.signOut({ scope: "local" });
       } catch {
         // Ignorer si non disponible côté client
       }

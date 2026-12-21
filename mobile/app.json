@@ -23,7 +23,23 @@
     "plugins": [
       "expo-router",
       "expo-image",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Radiza utilise l'appareil photo pour lire le QR code présenté par le revendeur lors de la livraison. Aucune image n'est enregistrée.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Radiza accède à vos photos pour illustrer vos produits, vos productions et le logo de votre société, seulement quand vous choisissez une image.",
+          "cameraPermission": "Radiza utilise l'appareil photo pour prendre une photo de vos produits, de vos productions ou du logo de votre société.",
+          "microphonePermission": false
+        }
+      ]
     ]
   }
 }

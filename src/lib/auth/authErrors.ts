@@ -9,8 +9,12 @@
  * Constat sur radiza-essai (14/12) : une inscription refusée par 429 ne crée aucun compte.
  */
 
-/** Doit rester égal au réglage Auth « Minimum password length » de chaque projet (S-15). */
-export const PASSWORD_MIN_LENGTH = 6;
+/**
+ * Doit rester égal au réglage Auth « Minimum password length » de chaque projet (S-15).
+ * 8 caractères depuis le 2026-12-18 (décision du propriétaire, lot Web 2), sans règle de
+ * composition imposée. Le mobile garde 6 jusqu'à la phase Mobile.
+ */
+export const PASSWORD_MIN_LENGTH = 8;
 
 export type AuthErrorLike =
   | {

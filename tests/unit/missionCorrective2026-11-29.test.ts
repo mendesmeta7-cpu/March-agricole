@@ -36,20 +36,24 @@ function sources(dossier = "src"): string[] {
 
 // ─── A1 : date de livraison estimée ─────────────────────────────────────────
 
-test("A1 : le formulaire de proposition ne demande plus une date jamais enregistrée", () => {
-  // Code seul : le commentaire qui explique le retrait cite l'ancien libellé.
+test("A1 : la date de proposition ne revient qu'avec sa colonne (MP-1, migration 045, ADR-106)", () => {
+  // Code seul : le commentaire qui explique l'historique cite l'ancien libellé.
   const modal = lire("src/components/demands/CompanyDemandProposalModal.tsx")
     .split("\n")
     .filter((ligne) => !ligne.trim().startsWith("//"))
     .join("\n");
-  assert.ok(!/name="estimated_delivery_date"/.test(modal), "champ retiré");
-  assert.ok(!/Délai estimé de disponibilité/.test(modal), "libellé retiré");
-  // Toujours aucune colonne en base : le champ ne doit revenir qu'avec une migration.
-  const migrations = readdirSync(new URL("supabase/migrations/", RACINE))
-    .map((f) => lire(`supabase/migrations/${f}`))
-    .join("\n");
-  assert.ok(!/estimated_delivery/i.test(migrations), "aucune colonne de date dans demand_responses");
-  assert.ok(!/estimated_delivery/.test(lire("src/lib/actions/demands.ts")));
+  assert.ok(!/Délai estimé de disponibilité/.test(modal), "ancien libellé toujours retiré");
+  assert.match(modal, /EstimatedDeliveryDateField/, "champ commun de la date de livraison estimée");
+  assert.match(lire("src/components/demands/EstimatedDeliveryDateField.tsx"), /name="estimated_delivery_date"/);
+  // Règle de la mission corrective : le champ ne revient qu'avec une migration qui crée la colonne.
+  const lireDossier = (dossier: string) =>
+    readdirSync(new URL(`${dossier}/`, RACINE))
+      .filter((f) => f.endsWith(".sql") && !f.endsWith(".rollback.sql"))
+      .map((f) => lire(`${dossier}/${f}`))
+      .join("\n");
+  const colonne = /ALTER TABLE public\.demand_responses ADD COLUMN IF NOT EXISTS estimated_delivery_date DATE NULL/;
+  assert.ok(colonne.test(lireDossier("supabase/migrations")) || colonne.test(lireDossier("supabase/pending")), "colonne créée par une migration");
+  assert.match(lire("src/lib/actions/demands.ts"), /estimated_delivery_date: estimatedDeliveryDate/);
 });
 
 // ─── A2 : refus d'une demande ───────────────────────────────────────────────
@@ -120,11 +124,9 @@ test("A5 : aucun pays ni province supposés « RDC » dans l'affichage du Web", 
     /\|\| "République Démocratique du Congo"/,
     /\|\| "COD"/,
   ];
-  // Exceptions documentées : objet interne non affiché du tableau de bord, et composant non monté.
-  const exceptions = new Set([
-    "src/app/dashboard/company/page.tsx",
-    "src/components/reseller/ResellerProfileTerritoryCard.tsx",
-  ]);
+  // Exception documentée : objet interne non affiché du tableau de bord (le composant non monté
+  // ResellerProfileTerritoryCard a été retiré au Lot UX 8, SYS-06).
+  const exceptions = new Set(["src/app/dashboard/company/page.tsx"]);
   const fautifs = sources()
     .filter((f) => !exceptions.has(f))
     .filter((f) => motifs.some((m) => m.test(lire(f))));

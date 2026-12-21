@@ -1559,6 +1559,7 @@ export const DEMO_PRODUCTION_PRODUCT_OPTIONS: readonly ProductionProductOption[]
   category: p.product.category,
   unit: p.unit,
   defaultUnit: p.product.defaultUnit,
+  imageUrl: p.imageUrl ?? p.product.imageUrl,
 }));
 
 /** Analyse des demandes de démonstration, écrite telle quelle (deux demandes sur la production récoltée). */

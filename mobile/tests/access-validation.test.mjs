@@ -60,16 +60,17 @@ test("inscription : champs obligatoires, message propre à chaque type de compte
 });
 
 test("inscription : longueur du mot de passe puis format de l'e-mail, dans l'ordre du Web", () => {
-  assert.equal(PASSWORD_MIN_LENGTH, 6);
+  // 8 caractères depuis le 2026-12-18 (décision du propriétaire), alignés sur le mobile le 2026-12-19.
+  assert.equal(PASSWORD_MIN_LENGTH, 8);
   assert.equal(
-    validateSignUp("company", { fullName: "Nom", email: "pas-un-email", password: "12345" }),
-    "Le mot de passe doit contenir au moins 6 caractères."
+    validateSignUp("company", { fullName: "Nom", email: "pas-un-email", password: "1234567" }),
+    "Le mot de passe doit contenir au moins 8 caractères."
   );
   assert.equal(
-    validateSignUp("reseller", { fullName: "Nom", email: "pas-un-email", password: "123456" }),
+    validateSignUp("reseller", { fullName: "Nom", email: "pas-un-email", password: "12345678" }),
     "L'adresse email saisie n'est pas valide."
   );
-  assert.equal(validateSignUp("reseller", { fullName: "Nom", email: "a@b.cd", password: "123456" }), null);
+  assert.equal(validateSignUp("reseller", { fullName: "Nom", email: "a@b.cd", password: "12345678" }), null);
 });
 
 test("mot de passe oublié : e-mail obligatoire et valide", () => {

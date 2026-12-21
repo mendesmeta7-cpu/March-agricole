@@ -100,6 +100,8 @@ export async function updateSession(request: NextRequest) {
   if (decision.kind === "purge-session") {
     // AUTH-5.16 : retour de Google sans compte. La page d'inscription s'affiche avec son
     // message, sans détour par /onboarding ; purge défensive des cookies de session résiduels.
+    // N-3 (2026-12-19) : même traitement pour /login après un lien d'e-mail en échec, afin de
+    // ne jamais afficher l'espace d'un autre compte resté connecté dans ce navigateur.
     request.cookies.getAll().forEach((cookie) => {
       if (isSupabaseSessionCookie(cookie.name)) {
         supabaseResponse.cookies.set(cookie.name, "", {

@@ -24,6 +24,7 @@ import {
 } from "lucide-react-native";
 
 import { Chip, DetailSection, DetailState, ProfileAvatar } from "@/components/reseller";
+import { AccountSecuritySection } from "@/components/account/AccountSecuritySection";
 import { AppText, Button, Card, InfoRow, PressableScale, Screen, StatusNotice } from "@/components/ui";
 import {
   COMPANY_PROFILE_TEXTS as T,
@@ -74,6 +75,7 @@ export default function CompanyProfileScreen() {
       >
         {(profile) => <ProfileContent profile={profile} />}
       </DetailState>
+      <AccountSecuritySection />
       <SignOutBlock />
     </Screen>
   );

@@ -1,3 +1,4 @@
+import type { AccountDeletionService } from "./account";
 import type { AuthService } from "./auth";
 import type { CompanyDashboardService, CompanyOrderService } from "./company";
 import type { CompanyCampaignService } from "./companyCampaigns";
@@ -10,7 +11,8 @@ import type { OnboardingService } from "./onboarding";
 import type { ProfileService } from "./profile";
 import type { CampaignService, CompanyService, FeedService, OrderService } from "./reseller";
 
-export type { AuthService, SignInInput, SignUpInput, SignUpOutcome } from "./auth";
+export type { AccountDeletionService, AccountDeletionStatus } from "./account";
+export type { AuthService, ChangePasswordInput, ChangePasswordOutcome, SignInInput, SignUpInput, SignUpOutcome } from "./auth";
 export type { CompanyDashboardService, CompanyOrderService } from "./company";
 export type { CompanyCampaignService } from "./companyCampaigns";
 export type { CompanyProductionService, CompanyProductService, ServerMessage } from "./companyProductions";
@@ -49,4 +51,6 @@ export interface Services {
   companyProductions: CompanyProductionService;
   /** Espace Société, lot M6.3 : campagnes. */
   companyCampaigns: CompanyCampaignService;
+  /** Société et Revendeur (phase Mobile, D-23) : demande de suppression du compte. */
+  accountDeletion: AccountDeletionService;
 }

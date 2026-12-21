@@ -6,6 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import { settleRead } from "@/lib/utils/settleRead";
 import { readOptionalRow, readRows } from "@/lib/utils/readErrors";
 import CompanyDemandDetailView from "@/components/demands/CompanyDemandDetailView";
+import { getCompanyLocalToday } from "@/lib/queries/companyLocalToday";
 import type { Metadata } from "next";
 
 // Lot UX/UI 6B (NAV-04) : titre d'onglet propre à la page.
@@ -69,6 +70,7 @@ export default async function CompanyDemandDetailPage(props: CompanyDemandDetail
       unit_price,
       currency,
       message,
+      estimated_delivery_date,
       created_at,
       updated_at,
       production:productions (
@@ -83,7 +85,7 @@ export default async function CompanyDemandDetailPage(props: CompanyDemandDetail
     .eq("company_id", companyId)
     .maybeSingle();
 
-  const [productionsRead, proposalRead, resellerRes] = await Promise.all([
+  const [productionsRead, proposalRead, resellerRes, deliveryDateToday] = await Promise.all([
     settleRead(readRows(productionsQuery, "productions de la société"), []),
     settleRead(readOptionalRow(proposalQuery, "proposition existante"), null),
     supabase
@@ -91,6 +93,8 @@ export default async function CompanyDemandDetailPage(props: CompanyDemandDetail
       .select("business_name, reseller_type, city")
       .eq("id", demand.reseller_id)
       .maybeSingle(),
+    // MP-1 / D-12 (Z1) : date minimale du champ « date de livraison estimée »
+    getCompanyLocalToday(supabase, companyId),
   ]);
 
   const companyProductions = productionsRead.data;
@@ -118,6 +122,7 @@ export default async function CompanyDemandDetailPage(props: CompanyDemandDetail
       productionsUnavailable={productionsRead.failed}
       companyName={company?.name || "Société"}
       resellerInfo={resellerRes.data}
+      deliveryDateToday={deliveryDateToday}
     />
   );
 }

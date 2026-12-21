@@ -18,7 +18,7 @@
  *    que `verifySecurePkce` n'a pas réussi. La connexion par mot de passe (`grant_type=password`)
  *    n'emploie pas PKCE et n'est pas concernée.
  * 2. Sur le téléphone (`requireNativeProvider`), seul un `crypto` posé par `installWebCrypto` à
- *    partir d'un fournisseur natif (prévu : expo-crypto, installation non autorisée à ce jour) est
+ *    partir d'un fournisseur natif (expo-crypto, installé le 2026-12-19 : nativeCrypto.ts, bootstrap.ts) est
  *    accepté : un polyfill tiers, éventuellement fondé sur `Math.random`, ne suffit jamais.
  * 3. `verifySecurePkce` refait le calcul d'auth-js sur le vecteur de l'annexe B de la RFC 7636
  *    (mêmes primitives globales : TextEncoder, crypto.subtle.digest, btoa) et contrôle l'aléa.

@@ -7,9 +7,6 @@ import {
   ArrowRight,
 } from "lucide-react";
 import LandingStorytelling from "@/components/landing/LandingStorytelling";
-import DemandTrendChart from "@/components/landing/DemandTrendChart";
-import DemandGeoChart from "@/components/landing/DemandGeoChart";
-import MarketDistributionChart from "@/components/landing/MarketDistributionChart";
 import WorkflowJourney from "@/components/landing/WorkflowJourney";
 import PlatformBenefits from "@/components/landing/PlatformBenefits";
 import ScrollRevealObserver from "@/components/landing/ScrollRevealObserver";
@@ -100,20 +97,8 @@ export default function HomePage() {
         </svg>
       </div>
 
-      {/* 5. Section interactive : « LA DEMANDE ÉVOLUE » (Line / Area Chart animé avec sélecteur de produit) */}
-      <section className="bg-gradient-to-b from-white via-forest-50/20 to-white reveal">
-        <DemandTrendChart />
-      </section>
-
-      {/* 6. Section interactive : « OÙ SE TROUVE LA DEMANDE ? » (Horizontal Bar Chart géographique) */}
-      <section className="bg-gradient-to-b from-white via-[#f4f8f5] to-white reveal reveal-delay-1">
-        <DemandGeoChart />
-      </section>
-
-      {/* 7. Section interactive : « COMPRENDRE LE MARCHÉ » (Ring Chart / Donut compact sectoriel) */}
-      <section className="bg-gradient-to-b from-white via-forest-50/20 to-white reveal reveal-delay-2">
-        <MarketDistributionChart />
-      </section>
+      {/* Sections 5 à 7 retirées (lot UX 8, LAN-02 et LAN-03, décision du 2026-12-18, ADR-106) : leurs
+          graphiques montraient des chiffres écrits en dur (règle d'or 2) et allongeaient l'accueil. */}
 
       {/* 8. Section interactive : « DE LA PRODUCTION À LA LIVRAISON » (Parcours visuel humain & étapes connectées) */}
       <section className="bg-white reveal">

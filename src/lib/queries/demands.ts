@@ -54,6 +54,8 @@ export interface DemandResponseItem {
   unit_price: number;
   currency: string;
   message: string | null;
+  /** MP-1 (A1) : date de livraison estimée, facultative (AAAA-MM-JJ, sans fuseau). */
+  estimated_delivery_date: string | null;
   created_at: string;
   updated_at: string;
   company?: {
@@ -191,6 +193,7 @@ export async function getResellerDemands(resellerId: string): Promise<DemandItem
         unit_price,
         currency,
         message,
+        estimated_delivery_date,
         created_at,
         updated_at,
         company:companies (
@@ -291,6 +294,7 @@ export async function getCompanyGeneralDemands(companyId: string): Promise<Deman
         unit_price,
         currency,
         message,
+        estimated_delivery_date,
         created_at,
         updated_at,
         production:productions (
@@ -494,6 +498,7 @@ export async function getDemandById(
         unit_price,
         currency,
         message,
+        estimated_delivery_date,
         created_at,
         updated_at,
         company:companies (

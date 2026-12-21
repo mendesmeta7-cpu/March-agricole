@@ -27,7 +27,7 @@ export function fakeDb({ responses = {}, auth = {} } = {}) {
         }
       },
     };
-    for (const name of ["select", "insert", "update", "upsert", "eq", "neq", "is", "in", "gte", "lte", "ilike", "or", "order", "range", "limit"]) {
+    for (const name of ["select", "insert", "update", "upsert", "delete", "eq", "neq", "is", "in", "gte", "lte", "ilike", "or", "order", "range", "limit"]) {
       self[name] = (...args) => {
         ops.push([name, ...args]);
         return self;
@@ -56,7 +56,10 @@ export function fakeDb({ responses = {}, auth = {} } = {}) {
       if (auth.resetPasswordForEmail instanceof Error) throw auth.resetPasswordForEmail;
       return auth.resetPasswordForEmail ?? { error: null };
     },
+    resend: async (p) => (authCalls.push(["resend", p]), auth.resend ?? { error: null }),
     signOut: async (o) => (authCalls.push(["signOut", o]), auth.signOut ?? { error: null }),
+    updateUser: async (attrs) => (authCalls.push(["updateUser", attrs]), auth.updateUser ?? { data: { user: null }, error: null }),
+    reauthenticate: async () => (authCalls.push(["reauthenticate"]), auth.reauthenticate ?? { error: null }),
     onAuthStateChange: (cb) => {
       listeners.push(cb);
       return { data: { subscription: { unsubscribe: () => listeners.splice(listeners.indexOf(cb), 1) } } };
@@ -65,11 +68,27 @@ export function fakeDb({ responses = {}, auth = {} } = {}) {
     stopAutoRefresh: async () => void authCalls.push(["stopAutoRefresh"]),
   };
 
+  // Storage : chaque envoi est enregistré (clé « storage:<compartiment> ») et consomme une réponse
+  // préparée ; l'adresse publique est calculée localement, comme supabase-js.
+  const storage = {
+    from: (bucket) => ({
+      upload: async (path, body, options) => {
+        const key = `storage:${bucket}`;
+        calls.push({ key, ops: [["upload", path, body?.byteLength ?? null, options]] });
+        const r = next(key);
+        if (r instanceof Error) throw r;
+        return r;
+      },
+      getPublicUrl: (path) => ({ data: { publicUrl: `https://essai.invalid/storage/v1/object/public/${bucket}/${path}` } }),
+    }),
+  };
+
   return {
     client: {
       from: (table) => builder(table, ["from", table]),
       rpc: (fn, args) => builder(`rpc:${fn}`, ["rpc", fn, args]),
       auth: authApi,
+      storage,
     },
     calls,
     authCalls,

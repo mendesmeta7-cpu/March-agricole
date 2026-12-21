@@ -20,7 +20,7 @@
  *   rafraîchissement du jeton.
  */
 import { createClient } from "@supabase/supabase-js";
-import type { DbClient } from "./client";
+import type { DbClient, DbError } from "./client";
 import type { SupabasePublicConfig } from "./config";
 import type { AuthStorage } from "./sessionStorage";
 
@@ -30,6 +30,39 @@ export const SESSION_STORAGE_KEY = "radiza.auth";
 export interface RealClientOptions {
   /** `fetch` à employer (tests) ; par défaut celui de React Native. */
   fetch?: typeof fetch;
+}
+
+/** Vérifie un mot de passe sans toucher à la session de l'appareil (changement du mot de passe). */
+export type PasswordVerifier = (email: string, password: string) => Promise<{ error: DbError | null }>;
+
+/**
+ * Vérificateur du mot de passe actuel, comme le « client temporaire non persistant » de
+ * changePasswordAction du Web : session en mémoire seulement (jamais dans le stockage chiffré, jamais
+ * rafraîchie), puis refermée aussitôt sur le serveur (`scope: "local"`, propre à ce client). La
+ * session de l'appareil n'est ni lue ni remplacée. Créé par l'amorçage seulement si la politique
+ * d'écriture en cours ouvre le changement du mot de passe.
+ */
+export function createPasswordVerifier(config: Pick<SupabasePublicConfig, "url" | "anonKey">, options: RealClientOptions = {}): PasswordVerifier {
+  return async (email, password) => {
+    const client = createClient(config.url, config.anonKey, {
+      auth: {
+        storageKey: "radiza.verification",
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+      global: options.fetch ? { fetch: options.fetch } : undefined,
+    });
+    const { error } = await client.auth.signInWithPassword({ email, password });
+    if (error) return { error: error as unknown as DbError };
+    // Session de vérification refermée tout de suite (le Web la laisse à la révocation des autres sessions).
+    try {
+      await client.auth.signOut({ scope: "local" });
+    } catch {
+      // Sans effet sur le résultat : la révocation des autres sessions la fermera aussi.
+    }
+    return { error: null };
+  };
 }
 
 export function createRadizaSupabaseClient(

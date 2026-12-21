@@ -96,7 +96,8 @@ recordTest("TEST-4.38-02", "Inscription Revendeur : capture preferred_role, init
 
   // B. Formulaire affiche le bandeau Revendeur
   assert.ok(onboardingFormCode.includes('selectedRole === "reseller"'), "OnboardingForm doit gérer le mode revendeur");
-  assert.ok(onboardingFormCode.includes("Revendeur Professionnel"), "OnboardingForm doit afficher le libellé Revendeur Professionnel");
+  // Libellé raccourci en « Revendeur » (type de compte affiché) ; attente mise à jour le 2026-12-18 (lot Web 2).
+  assert.ok(/: "Revendeur"\}/.test(onboardingFormCode), "OnboardingForm doit afficher le libellé Revendeur");
 
   // C. Validation serveur et RPC acceptent reseller si intended_role = reseller
   assert.ok(authActionsCode.includes("lockedRole === \"reseller\""), "Validation serveur gère le rôle reseller");

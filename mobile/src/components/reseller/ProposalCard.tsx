@@ -2,6 +2,7 @@ import { StyleSheet, View } from "react-native";
 import { Building2, Calendar, CheckCircle, Clock, ShoppingBag, XCircle } from "lucide-react-native";
 
 import { AppText, Button, Card } from "@/components/ui";
+import { formatEstimatedDeliveryDate } from "@/domain/estimatedDeliveryDate";
 import {
   canOrderProposal,
   proposalBadge,
@@ -122,6 +123,12 @@ export function ProposalCard({
             </AppText>
           </AppText>
         </View>
+
+        {formatEstimatedDeliveryDate(proposal.estimatedDeliveryDate) ? (
+          <AppText variant="caption" tone="secondary">
+            Livraison estimée : <AppText variant="caption" weight="bold">{formatEstimatedDeliveryDate(proposal.estimatedDeliveryDate)}</AppText>
+          </AppText>
+        ) : null}
 
         {proposal.message ? (
           <View style={styles.message}>

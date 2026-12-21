@@ -16,16 +16,29 @@ import {
   resolveSelectedUnit,
 } from "@/lib/utils/unitSeries";
 
+/**
+ * Lot UX 4B (ADR-106) : agrégat mensuel calculé par company_demand_trend (migration 050), dans le
+ * fuseau de la province de la société ; aucune limite de 500 demandes, aucune donnée individuelle.
+ */
 export interface DemandTrendPoint {
-  date: string; // ISO date string
+  monthKey: string; // AAAA-MM, mois local de la société
   quantity: number;
+  /** Nombre de demandes agrégées dans ce point. */
+  count: number;
   unit: string;
   productId: string;
   productName: string;
 }
 
+export type DemandTrendPerimeter = "actives" | "historique";
+
 export interface CompanyDemandTrendChartProps {
-  demands: DemandTrendPoint[];
+  /** Demandes ouvertes dont la période n'est pas dépassée (D2). */
+  actives: DemandTrendPoint[];
+  /** Toutes les demandes de la fenêtre, quel que soit leur statut. */
+  historique: DemandTrendPoint[];
+  /** Les 6 mois de l'axe (AAAA-MM), calculés dans le fuseau de la société. */
+  monthKeys: string[];
   availableProducts: { id: string; name: string }[];
   /** La lecture a échoué : à distinguer d'une absence réelle de demande. */
   unavailable?: boolean;
@@ -46,6 +59,15 @@ const TOOLTIP_GAP = 12;
 const TOOLTIP_MARGIN = 4;
 
 const TITLE = "Évolution de la demande exprimée";
+
+// Lot UX 4B (D3) : périmètre = demandes générales du marché, demandes adressées à la société et
+// demandes sur ses productions ; il remplace l'ancien badge « Données réelles ».
+const PERIMETER_DESCRIPTIONS: Record<DemandTrendPerimeter, string> = {
+  actives:
+    "Demandes encore ouvertes, dont la période souhaitée n'est pas dépassée, exprimées sur les 6 derniers mois : marché général, demandes adressées à votre société et demandes sur vos productions.",
+  historique:
+    "Toutes les demandes exprimées sur les 6 derniers mois, quel que soit leur statut (ouvertes, converties en commande, annulées…), dans le même périmètre.",
+};
 
 function monthLabel(monthKey: string, format: "short" | "long" = "short"): string {
   const [year, month] = monthKey.split("-").map(Number);
@@ -101,7 +123,9 @@ function placeTooltip(node: HTMLDivElement, pointX: number, pointY: number, char
 }
 
 export default function CompanyDemandTrendChart({
-  demands,
+  actives,
+  historique,
+  monthKeys: monthKeysProp,
   availableProducts,
   unavailable = false,
 }: CompanyDemandTrendChartProps) {
@@ -109,6 +133,8 @@ export default function CompanyDemandTrendChart({
   const summaryId = useId();
   const [chartRef, chartWidth] = useElementWidth();
   const [selectedProductId, setSelectedProductId] = useState<string>("all");
+  const [perimeter, setPerimeter] = useState<DemandTrendPerimeter>("actives");
+  const demands = perimeter === "actives" ? actives : historique;
   const [displayMode, setDisplayMode] = useState<"volume" | "count">("volume");
   const [selectedUnitKey, setSelectedUnitKey] = useState<string | null>(null);
   const [activeMonth, setActiveMonth] = useState<number | null>(null);
@@ -123,12 +149,17 @@ export default function CompanyDemandTrendChart({
 
   // 1. Filtrage selon le produit sélectionné
   const filteredDemands = useMemo(() => {
-    if (selectedProductId === "all") return demands;
-    return demands.filter((d) => d.productId === selectedProductId);
+    const selected =
+      selectedProductId === "all" ? demands : demands.filter((d) => d.productId === selectedProductId);
+    // Un point agrégé compte pour `count` demandes (séries et décomptes).
+    return selected.map((d) => ({ ...d, weight: d.count }));
   }, [demands, selectedProductId]);
 
   // 2. Les 6 derniers mois calendaires (axe X)
-  const monthKeys = useMemo(() => lastMonthKeys(new Date(), MONTHS_WINDOW), []);
+  const monthKeys = useMemo(
+    () => (monthKeysProp.length === MONTHS_WINDOW ? monthKeysProp : lastMonthKeys(new Date(), MONTHS_WINDOW)),
+    [monthKeysProp]
+  );
   const monthLabels = useMemo(() => monthKeys.map((key) => monthLabel(key)), [monthKeys]);
   const monthLongLabels = useMemo(
     () => monthKeys.map((key) => monthLabel(key, "long")),
@@ -204,12 +235,40 @@ export default function CompanyDemandTrendChart({
       title={TITLE}
       badge={
         <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-forest-100 text-forest-900 border border-forest-200">
-          Données réelles
+          Marché et votre société
         </span>
       }
-      description="Tendances d'achat exprimées par les revendeurs sur les 6 derniers mois."
+      description={PERIMETER_DESCRIPTIONS[perimeter]}
       filters={
         <>
+          {/* Lot UX 4B : deux représentations (décision du 2026-11-07) */}
+          <div className="inline-flex rounded-xl p-1 bg-gray-100 border border-gray-200/70 text-xs" role="group" aria-label="Demandes représentées">
+            <button
+              type="button"
+              onClick={() => setPerimeter("actives")}
+              aria-pressed={perimeter === "actives"}
+              className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
+                perimeter === "actives"
+                  ? "bg-white text-forest-900 shadow-2xs"
+                  : "text-gray-600 hover:text-gray-900"
+              }`}
+            >
+              Demandes actives
+            </button>
+            <button
+              type="button"
+              onClick={() => setPerimeter("historique")}
+              aria-pressed={perimeter === "historique"}
+              className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
+                perimeter === "historique"
+                  ? "bg-white text-forest-900 shadow-2xs"
+                  : "text-gray-600 hover:text-gray-900"
+              }`}
+            >
+              Historique
+            </button>
+          </div>
+
           {/* Bascule Volume / Nombre */}
           <div className="inline-flex rounded-xl p-1 bg-gray-100 border border-gray-200/70 text-xs">
             <button
@@ -265,8 +324,12 @@ export default function CompanyDemandTrendChart({
       {/* Affichage du graphique ou de l'état vide */}
       {!hasData ? (
         <EmptyState
-          title="Aucune demande exprimée sur la période"
-          description="Les intentions d'achat et les demandes d'approvisionnement des revendeurs sur le marché national s'afficheront ici chronologiquement."
+          title={perimeter === "actives" ? "Aucune demande ouverte sur la période" : "Aucune demande exprimée sur la période"}
+          description={
+            perimeter === "actives"
+              ? "Aucune demande encore ouverte n'a été exprimée sur les 6 derniers mois. L'onglet « Historique » montre aussi les demandes clôturées."
+              : "Les demandes des revendeurs du marché et celles adressées à votre société s'afficheront ici, mois par mois."
+          }
           icon={<Calendar className="w-6 h-6 text-forest-600" />}
           className="py-10 bg-forest-50/20"
         />

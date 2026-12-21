@@ -2,11 +2,13 @@ import { useState } from "react";
 import { Alert, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { usePreventRemove, useRouter } from "expo-router";
-import { CheckCircle2, ImageOff } from "lucide-react-native";
+import { CheckCircle2 } from "lucide-react-native";
 
+import { PhotoPickerField } from "@/components/company";
 import { DetailState } from "@/components/reseller";
 import { AppText, Button, StatusNotice, TextField } from "@/components/ui";
 import { COMPANY_PROFILE_EDIT_TEXTS as T, COMPANY_PROFILE_TEXTS, type CompanyProfile } from "@/domain/companyProfile";
+import { PHOTO_MESSAGES, type PhotoFile } from "@/domain/photo";
 import { validateCompanyProfile } from "@/domain/validation/companyProfile";
 import { haptics } from "@/haptics";
 import { useMyCompanyProfile } from "@/hooks/company";
@@ -18,8 +20,8 @@ import { colors, gray, radius, spacing } from "@/theme";
 
 /**
  * Modifier le profil de la société (CompanyEditProfileDrawer du Web), en plein écran : raison
- * sociale (obligatoire), présentation, téléphone, e-mail, ville, adresse. Le logo reste sur le Web
- * (envoi de fichier, hors lot). Le serveur (updateCompanyProfileAction) vérifie les droits
+ * sociale (obligatoire), présentation, téléphone, e-mail, ville, adresse, logo (nouveau ou retiré,
+ * ADR-107 ; « Supprimer » l'emporte, comme sur le Web). Le serveur vérifie les droits
  * (propriétaire, administrateur ou créateur de la société) et reste seul juge.
  */
 export default function EditCompanyProfileScreen() {
@@ -49,6 +51,8 @@ function EditForm({ profile }: { profile: CompanyProfile }) {
   const [email, setEmail] = useState(profile.email ?? "");
   const [city, setCity] = useState(profile.city ?? "");
   const [address, setAddress] = useState(profile.address ?? "");
+  const [logo, setLogo] = useState<PhotoFile | null>(null);
+  const [removeLogo, setRemoveLogo] = useState(false);
   const [nameError, setNameError] = useState<string | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<ServiceError | null>(null);
@@ -88,7 +92,7 @@ function EditForm({ profile }: { profile: CompanyProfile }) {
     setSubmitting(true);
     let result;
     try {
-      result = await services.profile.updateCompanyProfile(check.value);
+      result = await services.profile.updateCompanyProfile({ ...check.value, logo, removeLogo: !logo && removeLogo });
     } catch {
       result = { ok: false as const, error: UNEXPECTED_ERROR };
     }
@@ -118,12 +122,26 @@ function EditForm({ profile }: { profile: CompanyProfile }) {
           </AppText>
         </View>
 
-        <View style={styles.note}>
-          <ImageOff size={16} color={gray[500]} />
-          <AppText variant="caption" tone="muted" style={styles.flex}>
-            {COMPANY_PROFILE_TEXTS.webOnly}
-          </AppText>
-        </View>
+        <PhotoPickerField
+          label={T.logo}
+          helper={`${T.logoHelper}. ${T.logoFormats}`}
+          currentUrl={profile.logoUrl}
+          value={logo}
+          onChange={(next) => {
+            if (!dirty) setDirty(true);
+            setLogo(next);
+          }}
+          sizeMessage={PHOTO_MESSAGES.logoTooLarge}
+          kind="logo"
+          aspect={[1, 1]}
+          removeLabel={T.logoRemove}
+          removed={removeLogo}
+          onRemovedChange={(next) => {
+            if (!dirty) setDirty(true);
+            setRemoveLogo(next);
+          }}
+          disabled={submitting}
+        />
 
         <TextField
           label={T.name}

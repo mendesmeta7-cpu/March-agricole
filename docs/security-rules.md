@@ -174,14 +174,14 @@ Détail, preuves et corrections : `docs/supabase-integration-audit.md` (état de
 * **Fermé en partie** : **S-07** (MP-4, 2026-12-14) : la création transactionnelle existe et le Web l'emploie ; l'insertion directe dans `campaigns` reste permise aux membres de la société (D-26 non tranchée) ; le Web garde son chemin direct seulement si la fonction manque.
 * **Fermé pour le processus, avec risque résiduel accepté** : **S-13** : sauvegardes complètes scellées sur R: (dernière : `2026-12-14_022501Z`), restauration prouvée (R1, B3) ; aucun support indépendant (E-01, ADR-088).
 * **Ouverts** :
-  * **S-06** (middleware non compilé ; option A décidée, lot dédié avant G5, ADR-092 ; **corrigé en local le 2026-12-15, ADR-103** ; recette connectée sur l'essai conforme et lot validé le 2026-12-18 ; fermé après le déploiement de W3 et sa recette en ligne) ;
+  * **S-06** (middleware non compilé ; option A décidée, lot dédié avant G5, ADR-092 ; **corrigé le 2026-12-15, ADR-103** ; recette connectée sur l'essai conforme et lot validé le 2026-12-18 ; **déployé le 2026-12-18 (W3)** ; fermé après la recette en ligne, reportée aux recettes finales) ;
   * **S-11** (envois Storage `public-assets` non rattachés à la société ; MP-7, attend D-14) ;
   * **S-15** (réglages Auth « À relever », SMTP de production, protection contre les mots de passe divulgués désactivée) ;
   * revue `SECURITY DEFINER` à clore (G5), dont les 7 fonctions exécutables par `anon` (§ 11) ;
   * vue `v_market_demands_aggregated`, seule erreur du Security Advisor (décision § 5.3 n° 4 et n° 10 du pilotage) ;
   * droits d'écriture de l'administrateur sur les campagnes (§ 8, risque non corrigé).
 * **Security Advisor** (2026-12-14, après MP-3b) : 1 erreur, 41 avertissements, 1 information. Les 4 avertissements ajoutés par MP-3a sont voulus (fonctions `SECURITY DEFINER` exécutables par `authenticated` seulement).
-* **Session Web** : middleware non compilé (S-06) ; protection assurée par les layouts et par RLS. Correction locale du 2026-12-15 (ADR-103, non déployée) : `src/middleware.ts` rafraîchit la session à chaque requête et aiguille les espaces (`src/lib/auth/routeGuard.ts`). Les layouts, les contrôles des actions serveur et la RLS restent les protections de fond ; les actions serveur ne sont jamais redirigées par le middleware.
+* **Session Web** : middleware non compilé (S-06) ; protection assurée par les layouts et par RLS. Correction du 2026-12-15 (ADR-103), déployée le 2026-12-18 (W3) : `src/middleware.ts` rafraîchit la session à chaque requête et aiguille les espaces (`src/lib/auth/routeGuard.ts`). Les layouts, les contrôles des actions serveur et la RLS restent les protections de fond ; les actions serveur ne sont jamais redirigées par le middleware.
 * **Règle pour le mobile** : clé publique seulement ; aucune route serveur appelée par le mobile n'utilise `service_role` ; toute route `/api/mobile/v1` crée son client Supabase avec le jeton de l'utilisateur, pour que RLS s'applique. Les écritures du mobile restent refusées sur le téléphone par le verrou `mobile/src/services/supabase/writeGate.ts` (G2 : consultation seulement) ; ce verrou s'ajoute aux droits de la base sans les remplacer, et un risque n'est jamais considéré comme résolu parce que le mobile est verrouillé.
 
 ---
@@ -195,3 +195,35 @@ Détail, preuves et corrections : `docs/supabase-integration-audit.md` (état de
 * **Fermée au visiteur** : `get_campaigns_available_quantity` (038) : une page visiteur affiche la disponibilité comme inconnue, jamais 0.
 * **`lookup_order_for_delivery`** : marquée VOLATILE (valeur par défaut, jamais déclarée) mais ne fait que lire ; le verrou mobile la traite comme une lecture.
 * **`notify_company_on_demand_received`** : plus appelée par le Web depuis le lot E (la notification est faite dans les fonctions de MP-3a) ; reste exécutable par `authenticated`. Elle est encore appelée en interne par les fonctions de MP-3a (propriétaire `postgres`) : retirer le droit de `authenticated` ne les gênerait pas. Candidate de la revue `SECURITY DEFINER` (G5), par une migration à autoriser.
+
+---
+
+## 12. CONTRÔLES PRÉPARÉS PAR LES MIGRATIONS 045 À 052 (2026-12-18 — APPLIQUÉS SUR L'ESSAI, PAS EN PRODUCTION, ADR-106)
+
+| Objet | Contrôle | Qui |
+| :--- | :--- | :--- |
+| `demand_responses.estimated_delivery_date` (045) | Refus d'une date antérieure à la date locale du jour de la société ; fuseau inconnu → refus | Appels clients (`anon`, `authenticated`) ; aucun droit nouveau |
+| Insertion dans `campaigns` (047) | Refus hors de la fonction MP-4 (réglage local de transaction posé par MP-4 seulement) | Appels clients ; fonctions serveur non concernées |
+| Ouverture d'une campagne (047) | Notification dans la même transaction ; échec → ouverture annulée | Tout appel avec un utilisateur |
+| `company_demand_trend` (050) | `SECURITY DEFINER`, `search_path` vide ; compte Société membre ou créateur de la société ; sinon 42501 ; `anon` sans droit d'exécution ; totaux seulement, aucun identifiant | `authenticated` |
+| `account_deletion_requests` (051) | RLS : lecture par l'auteur et par l'administration ; aucune écriture directe | Fonctions seulement |
+| `request_account_deletion`, `cancel_account_deletion_request` (051) | Utilisateur connecté (Société ou Revendeur), sur son propre compte | `authenticated` |
+| `process_account_deletion` (051) | Administration seulement ; note obligatoire pour un refus ; exécution refusée pendant une activité commerciale en cours | `authenticated` (rôle admin vérifié) |
+| `process_account_deletion` (053, **préparée, non appliquée**) | Mêmes droits ; efface en plus le téléphone, l'e-mail et l'adresse de la société dont l'utilisateur était le dernier membre, et l'adresse de livraison et la note du revendeur dans ses commandes passées | `authenticated` (rôle admin vérifié) |
+| `public_assets_insert_auth` (052) | Dossiers `logos`, `productions`, `company-products` : deuxième segment = société de l'appelant ; `catalog` : administration | `authenticated` |
+
+**Constat à décider (ADR-106)** : la politique `demands_select` laisse une société lire une demande générale adressée à une autre société (`demand_type = 'general'` avec `target_company_id` renseigné). Aucun cas réel connu (MP-3a écrit toujours `target_company_id` nul pour une demande générale). La tendance 4B exclut ces demandes.
+
+**Revue des fonctions `SECURITY DEFINER` (2026-12-18)** : aucune migration ; les fonctions d'aide appelées par les politiques de lecture publique doivent rester exécutables par `anon`.
+
+## 13. LIENS D'E-MAIL ET SESSION DÉJÀ OUVERTE (N-3, 2026-12-19 — CODE LOCAL, NON DÉPLOYÉ)
+
+Cas : un lien de confirmation ou de récupération est ouvert dans un navigateur où **un autre compte** est déjà connecté (navigateur partagé, lien transféré). Exigence du porteur du projet (2026-12-19) : aucune session existante n'est utilisée à tort, et aucun espace ni aucune donnée d'un autre compte n'est accessible à la personne qui suit le lien.
+
+| Étape | Contrôle |
+| :--- | :--- |
+| Page `/auth/confirm` (N-2) | Ne vérifie rien ; si un cookie de session est présent, elle avertit qu'une session ouverte sera fermée, **sans lire ni afficher l'identité** du compte connecté |
+| Route `/auth/confirm/verify` (N-2) | Ferme la session déjà ouverte (`signOut({ scope: "local" })` et purge des cookies) **avant** `verifyOtp` ; un échec renvoie vers `/login?error=…` sans aucune session ; une confirmation d'inscription réussie ferme aussi la nouvelle session (connexion explicite) ; une récupération réussie n'ouvre que la session du compte qui a suivi le lien |
+| Middleware, `/login?error=confirmation_expired \| recovery_expired \| invalid_link \| access_denied` | Si une session est ouverte : effacement de ses cookies et affichage de la page de connexion avec son message, **jamais de renvoi vers l'espace** du compte connecté (couvre aussi l'ancienne route `/auth/callback` des modèles d'e-mail d'origine) |
+
+Effet voulu : la personne qui suit le lien dans un navigateur partagé déconnecte le compte qui y était ouvert. Tests : `tests/unit/routeGuard.test.ts` et `tests/unit/authConfirm.test.ts`. Essai réel avec une session ouverte : pendant la recette N-2.

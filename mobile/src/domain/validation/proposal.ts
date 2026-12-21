@@ -1,4 +1,6 @@
+import { checkEstimatedDeliveryDate, ESTIMATED_DELIVERY_INVALID_MESSAGE } from "../estimatedDeliveryDate";
 import type { ProposalInput } from "../marketDemands";
+import { parseDateInput } from "./demand";
 
 /**
  * Contrôles de saisie d'une proposition de la Société (lot M6.1), avec les messages de
@@ -6,7 +8,8 @@ import type { ProposalInput } from "../marketDemands";
  * l'échec ; le serveur refait tous les contrôles (production de la société, même produit que la
  * demande, demande encore ouverte, proposition non convertie) et reste seul juge.
  *
- * Module sans dépendance d'exécution : testé par tests/market-demands.test.mjs.
+ * Dépend de la règle de date (../estimatedDeliveryDate, copie du Web) et de ./demand ; testé par
+ * tests/market-demands.test.mjs et tests/proposition-date-livraison.test.mjs (crochet d'alias).
  */
 export const PROPOSAL_MESSAGES = {
   productionRequired: "Veuillez sélectionner une production réelle de votre exploitation.",
@@ -38,9 +41,13 @@ export interface ProposalDraft {
   unitPriceText: string;
   currency: string;
   message: string;
+  /** MP-1 (D-12) : date saisie (JJ/MM/AAAA), facultative. */
+  deliveryText?: string;
+  /** Date du jour de la société (company_local_today) ; null : fuseau inconnu. */
+  companyToday?: string | null;
 }
 
-export type ProposalErrors = { production?: string; quantity?: string; unitPrice?: string; currency?: string };
+export type ProposalErrors = { production?: string; quantity?: string; unitPrice?: string; currency?: string; delivery?: string };
 
 export type ProposalCheck = { ok: true; value: ProposalInput } | { ok: false; errors: ProposalErrors };
 
@@ -59,7 +66,16 @@ export function validateProposal(draft: ProposalDraft): ProposalCheck {
   const currency = draft.currency.trim().toUpperCase();
   if (currency !== "CDF" && currency !== "USD") errors.currency = PROPOSAL_MESSAGES.currencyInvalid;
 
-  if (errors.production || errors.quantity || errors.unitPrice || errors.currency || quantity === null || unitPrice === null) {
+  // MP-1 / D-12 : même règle que la base (jour même accepté, veille refusée, fuseau inconnu refusé).
+  const delivery = parseDateInput(draft.deliveryText ?? "");
+  const estimatedDeliveryDate = delivery.ok ? delivery.value : null;
+  if (!delivery.ok) errors.delivery = ESTIMATED_DELIVERY_INVALID_MESSAGE;
+  else {
+    const deliveryError = checkEstimatedDeliveryDate(estimatedDeliveryDate, draft.companyToday ?? null);
+    if (deliveryError) errors.delivery = deliveryError;
+  }
+
+  if (errors.production || errors.quantity || errors.unitPrice || errors.currency || errors.delivery || quantity === null || unitPrice === null) {
     return { ok: false, errors };
   }
   return {
@@ -71,6 +87,7 @@ export function validateProposal(draft: ProposalDraft): ProposalCheck {
       unitPrice,
       currency: currency as "CDF" | "USD",
       message: draft.message.trim() || null,
+      estimatedDeliveryDate,
     },
   };
 }

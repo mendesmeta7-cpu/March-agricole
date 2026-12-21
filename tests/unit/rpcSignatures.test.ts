@@ -174,15 +174,59 @@ test("signatures : la référence de production est complète et lisible", () =>
   }
 });
 
+/**
+ * Lot Web 3b-3c (ADR-106, 2026-12-18) : fonctions créées par les migrations en attente
+ * (supabase/pending), pas encore appliquées en production. Le Web qui les appelle ne se déploie
+ * qu'après leur application ; la référence de production sera alors relevée de nouveau.
+ */
+function signaturesEnAttente(): Map<string, Signature> {
+  const dossier = "supabase/pending";
+  const fichiers = existsSync(new URL(`${dossier}/`, RACINE))
+    ? readdirSync(new URL(`${dossier}/`, RACINE)).filter((n) => /^\d+_.*\.sql$/.test(n) && !/\.rollback\.sql$/.test(n))
+    : [];
+  const sql = fichiers.map((f) => lire(`${dossier}/${f}`)).join("\n");
+  const noms = new Set([...sql.matchAll(/CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.(\w+)\s*\(/gi)].map((m) => m[1]));
+  const resultat = new Map<string, Signature>();
+  for (const nom of noms) {
+    if (SIGNATURES.has(nom)) continue;
+    const def = derniereDefinition(nom, dossier);
+    if (!def) continue;
+    resultat.set(nom, {
+      name: nom,
+      args: def.args,
+      defaults: def.defauts,
+      securityDefiner: false,
+      anon: false,
+      authenticated: new RegExp(`GRANT EXECUTE ON FUNCTION public\\.${nom}\\([^)]*\\) TO authenticated`).test(sql),
+      volatility: "inconnue",
+    });
+  }
+  return resultat;
+}
+
+test("signatures : les fonctions des migrations en attente appelées par le Web sont exactement celles prévues", () => {
+  const enAttente = signaturesEnAttente();
+  const appelees = [...new Set(appels().trouves.map((a) => a.fonction).filter((n) => enAttente.has(n)))].sort();
+  assert.deepEqual(appelees, [
+    "cancel_account_deletion_request",
+    "company_demand_trend",
+    "company_local_today",
+    "process_account_deletion",
+    "request_account_deletion",
+  ]);
+  for (const nom of appelees) assert.ok(enAttente.get(nom)?.authenticated, `${nom} : exécutable par un compte connecté`);
+});
+
 test("signatures : chaque appel du Web et du mobile correspond à une fonction réelle et à ses paramètres", () => {
   const { trouves, illisibles } = appels();
+  const enAttente = signaturesEnAttente();
   assert.deepEqual(illisibles, [], "appels dont les paramètres ne sont pas lisibles");
   // 50 appels nommés, 25 fonctions distinctes au lot E : le seuil prouve seulement que la lecture marche.
   assert.ok(trouves.length >= 40, `appels trouvés : ${trouves.length}`);
   for (const a of trouves) {
     const lieu = `${a.fichier}:${a.ligne} → ${a.fonction}`;
-    const sig = SIGNATURES.get(a.fonction);
-    assert.ok(sig, `${lieu} : fonction absente de la production`);
+    const sig = SIGNATURES.get(a.fonction) ?? enAttente.get(a.fonction);
+    assert.ok(sig, `${lieu} : fonction absente de la production et des migrations en attente`);
     assert.ok(sig.authenticated, `${lieu} : non exécutable par un compte connecté`);
     const inconnues = a.cles.filter((c) => !sig.args.includes(c));
     assert.deepEqual(inconnues, [], `${lieu} : paramètres inconnus`);
@@ -223,12 +267,14 @@ test("signatures : les fonctions appelées sont exécutables par un visiteur seu
 });
 
 /** Paramètres d'entrée de la DERNIÈRE définition d'une fonction dans supabase/migrations. */
-function derniereDefinition(nom: string): { args: string[]; corps: string } | null {
-  const dossier = "supabase/migrations";
+function derniereDefinition(
+  nom: string,
+  dossier = "supabase/migrations"
+): { args: string[]; corps: string; defauts: number } | null {
   const fichiers = readdirSync(new URL(`${dossier}/`, RACINE))
     .filter((n) => /^\d+_.*\.sql$/.test(n) && !/\.rollback\.sql$/.test(n))
     .sort();
-  let resultat: { args: string[]; corps: string } | null = null;
+  let resultat: { args: string[]; corps: string; defauts: number } | null = null;
   const motif = new RegExp(`CREATE\\s+(?:OR\\s+REPLACE\\s+)?FUNCTION\\s+(?:public\\.|"public"\\.)"?${nom}"?\\s*\\(`, "gi");
   for (const f of fichiers) {
     const sql = lire(`${dossier}/${f}`);
@@ -237,6 +283,7 @@ function derniereDefinition(nom: string): { args: string[]; corps: string } | nu
       const fin = finDeGroupe(sql, ouverture);
       const parametres = sql.slice(ouverture + 1, fin);
       const args: string[] = [];
+      let defauts = 0;
       let courant = "";
       let profondeur = 0;
       for (const c of parametres + ",") {
@@ -246,7 +293,10 @@ function derniereDefinition(nom: string): { args: string[]; corps: string } | nu
           const mots = courant.replace(/--[^\n]*/g, "").trim().split(/\s+/);
           if (mots[0] !== "") {
             const mode = mots[0].toUpperCase();
-            if (mode !== "OUT") args.push((["IN", "INOUT", "VARIADIC"].includes(mode) ? mots[1] : mots[0]).toLowerCase());
+            if (mode !== "OUT") {
+              args.push((["IN", "INOUT", "VARIADIC"].includes(mode) ? mots[1] : mots[0]).toLowerCase());
+              if (/\bDEFAULT\b|=/i.test(courant)) defauts++;
+            }
           }
           courant = "";
         } else courant += c;
@@ -258,7 +308,7 @@ function derniereDefinition(nom: string): { args: string[]; corps: string } | nu
         const d = reste.indexOf(delimiteur[1], delimiteur.index) + delimiteur[1].length;
         corps = reste.slice(d, reste.indexOf(delimiteur[1], d));
       }
-      resultat = { args, corps };
+      resultat = { args, corps, defauts };
     }
   }
   return resultat;
@@ -277,15 +327,23 @@ test("signatures : les lectures ouvertes par le verrou mobile existent et n'écr
   const bloc = /export const READ_ONLY_RPCS\s*=\s*\[([^\]]*)\]/.exec(verrou);
   assert.ok(bloc, "READ_ONLY_RPCS lisible");
   const lectures = [...bloc[1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
+  // company_local_today (045, MP-1) ouverte le 2026-12-19 pour la date de livraison estimée du mobile :
+  // migration en attente, appliquée sur l'essai seulement. Aucune version du mobile visant la
+  // production avant l'application de la 045 en production (dépendance consignée au pilotage).
+  // auth_user_has_password (AUTH-6, en production) ouverte le 2026-12-19 : changement du mot de passe du mobile.
   assert.deepEqual(lectures.sort(), [
+    "auth_user_has_password",
+    "company_local_today",
     "get_campaigns_available_quantity",
     "get_productions_campaign_availability",
     "lookup_order_for_delivery",
   ]);
+  const enAttente = signaturesEnAttente();
+  assert.deepEqual(lectures.filter((nom) => !SIGNATURES.has(nom)), ["company_local_today"], "seule lecture hors production");
   for (const nom of lectures) {
-    const sig = SIGNATURES.get(nom);
+    const sig = SIGNATURES.get(nom) ?? enAttente.get(nom);
     assert.ok(sig?.authenticated, `${nom} : exécutable par un compte connecté`);
-    const def = derniereDefinition(nom);
+    const def = SIGNATURES.has(nom) ? derniereDefinition(nom) : derniereDefinition(nom, "supabase/pending");
     assert.ok(def && def.corps.length > 0, `${nom} : corps lu`);
     assert.ok(!/\b(INSERT\s+INTO|UPDATE\s+public\.|DELETE\s+FROM|PERFORM\s+public\.notify)/i.test(def.corps), `${nom} : aucune écriture`);
   }

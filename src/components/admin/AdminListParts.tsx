@@ -1,9 +1,13 @@
 import React from "react";
 import Link from "next/link";
-import { ArrowLeft, ChevronLeft, ChevronRight, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import EmptyState from "@/components/ui/EmptyState";
 import { Alert } from "@/components/ui/Alert";
 import { cn } from "@/lib/utils";
+import AdminListFiltersBar from "./AdminListFiltersBar";
+import { buildAdminListHref, type AdminFilterOption } from "./adminListHref";
+
+export { buildAdminListHref, type AdminFilterOption };
 
 // ============================================================
 // Briques partagées des listes d'administration (Server Components)
@@ -21,13 +25,8 @@ export function AdminBackLink() {
 }
 
 // ------------------------------------------------------------
-// Filtres (formulaire GET : ?q=&status=, retour à la page 1)
+// Filtres (?q=&status=, retour à la page 1) — Lot UX 8 (ADM-02) : filtres directs, Select commun
 // ------------------------------------------------------------
-
-export interface AdminFilterOption {
-  value: string;
-  label: string;
-}
 
 interface AdminListFiltersProps {
   basePath: string;
@@ -50,96 +49,23 @@ export function AdminListFilters({
   statusOptions,
   allStatusesLabel = "Tous les statuts",
 }: AdminListFiltersProps) {
-  const hasFilters = Boolean(q || status);
-
   return (
-    <form
-      method="get"
-      action={basePath}
-      role="search"
-      className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200/90 shadow-2xs"
-    >
-      <div className="flex flex-col md:flex-row gap-3 md:items-end">
-        <div className="flex-1 w-full">
-          <label htmlFor="admin-list-q" className="block text-xs font-semibold text-gray-600 mb-1">
-            {searchLabel}
-          </label>
-          <div className="relative">
-            <Search
-              className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              id="admin-list-q"
-              type="search"
-              name="q"
-              defaultValue={q}
-              maxLength={100}
-              placeholder={searchPlaceholder}
-              className="w-full pl-10 pr-4 py-2 rounded-xl border border-gray-300 text-sm focus:ring-2 focus:ring-slate-900 focus:border-transparent outline-none transition-all"
-            />
-          </div>
-        </div>
-
-        {statusOptions && statusOptions.length > 0 && (
-          <div className="w-full md:w-60">
-            <label htmlFor="admin-list-status" className="block text-xs font-semibold text-gray-600 mb-1">
-              {statusLabel}
-            </label>
-            <select
-              id="admin-list-status"
-              name="status"
-              defaultValue={status ?? ""}
-              className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white text-sm text-gray-800 focus:ring-2 focus:ring-slate-900 focus:border-transparent outline-none transition-all"
-            >
-              <option value="">{allStatusesLabel}</option>
-              {statusOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-
-        <div className="flex items-center gap-2 w-full md:w-auto">
-          <button
-            type="submit"
-            className="flex-1 md:flex-none px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm inline-flex items-center justify-center gap-2 shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-slate-900"
-          >
-            <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
-            Filtrer
-          </button>
-          {hasFilters && (
-            <Link
-              href={basePath}
-              className="flex-1 md:flex-none px-4 py-2 rounded-xl border border-gray-300 text-gray-700 font-medium text-sm hover:bg-gray-50 transition-all inline-flex items-center justify-center gap-1.5"
-            >
-              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-              Réinitialiser
-            </Link>
-          )}
-        </div>
-      </div>
-    </form>
+    <AdminListFiltersBar
+      basePath={basePath}
+      q={q}
+      status={status}
+      searchLabel={searchLabel}
+      searchPlaceholder={searchPlaceholder}
+      statusLabel={statusLabel}
+      statusOptions={statusOptions}
+      allStatusesLabel={allStatusesLabel}
+    />
   );
 }
 
 // ------------------------------------------------------------
 // Pagination (« Précédent / Suivant », « X–Y sur N »)
 // ------------------------------------------------------------
-
-export function buildAdminListHref(
-  basePath: string,
-  params: { q?: string; status?: string | null; page?: number }
-): string {
-  const search = new URLSearchParams();
-  if (params.q) search.set("q", params.q);
-  if (params.status) search.set("status", params.status);
-  if (params.page && params.page > 1) search.set("page", String(params.page));
-  const query = search.toString();
-  return query ? `${basePath}?${query}` : basePath;
-}
 
 interface AdminPaginationProps {
   basePath: string;

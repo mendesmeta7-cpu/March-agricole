@@ -4,7 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { usePreventRemove, useRouter } from "expo-router";
 import { ArrowLeft, ChevronRight, Lock, Package, Plus } from "lucide-react-native";
 
-import { ChipTabs } from "@/components/company";
+import { ChipTabs, PhotoPickerField } from "@/components/company";
 import { Chip, DetailState } from "@/components/reseller";
 import { AppText, Button, SearchField, SelectField, StatusNotice, TextField } from "@/components/ui";
 import {
@@ -20,6 +20,7 @@ import {
   productUnitOptions,
   type CatalogReference,
 } from "@/domain/companyCatalog";
+import { PHOTO_MESSAGES, type PhotoFile } from "@/domain/photo";
 import { haptics } from "@/haptics";
 import { useProductCatalog } from "@/hooks/company";
 import { UNEXPECTED_ERROR } from "@/lib/resource";
@@ -35,7 +36,8 @@ type Step = "search" | "configure" | "custom";
  * Ajout d'un produit à la société (AddProductDrawer du Web), en plein écran et en deux étapes :
  * recherche dans le référentiel national, puis configuration (dénomination, unité, description) ;
  * ou création d'un produit personnalisé strictement privé. Le serveur décide : un produit déjà
- * actif est refusé, un produit archivé est réactivé. Photo et notes internes : non disponibles.
+ * actif est refusé, un produit archivé est réactivé. Photo propre facultative (galerie ou appareil
+ * photo, envoyée à l'enregistrement, ADR-107) ; notes internes : non disponibles sur le mobile.
  */
 export default function AddProductScreen() {
   const { state, reload } = useProductCatalog();
@@ -78,6 +80,8 @@ function AddProductFlow({ catalog }: { catalog: CatalogReference[] }) {
   const [defaultUnit, setDefaultUnit] = useState(DEFAULT_PRODUCT_UNIT);
   const [companyName, setCompanyName] = useState("");
   const [productDescription, setProductDescription] = useState("");
+  // Photo choisie (une seule à la fois : elle est oubliée au retour à la recherche).
+  const [photo, setPhoto] = useState<PhotoFile | null>(null);
 
   const [error, setError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<ServiceError | null>(null);
@@ -120,6 +124,7 @@ function AddProductFlow({ catalog }: { catalog: CatalogReference[] }) {
   const backToSearch = () => {
     setError(null);
     setSubmitError(null);
+    setPhoto(null);
     setStep("search");
   };
 
@@ -150,7 +155,7 @@ function AddProductFlow({ catalog }: { catalog: CatalogReference[] }) {
     setSubmitting(true);
     let result: Result<ServerMessage>;
     try {
-      result = await services.companyProducts.associate(check.value);
+      result = await services.companyProducts.associate({ ...check.value, photo });
     } catch {
       result = { ok: false, error: UNEXPECTED_ERROR };
     }
@@ -178,7 +183,7 @@ function AddProductFlow({ catalog }: { catalog: CatalogReference[] }) {
     setSubmitting(true);
     let result: Result<ServerMessage>;
     try {
-      result = await services.companyProducts.createCustom(check.value);
+      result = await services.companyProducts.createCustom({ ...check.value, photo });
     } catch {
       result = { ok: false, error: UNEXPECTED_ERROR };
     }
@@ -272,6 +277,7 @@ function AddProductFlow({ catalog }: { catalog: CatalogReference[] }) {
           onPress={() => {
             setError(null);
             setSubmitError(null);
+            setPhoto(null);
             setStep("custom");
           }}
         />
@@ -337,6 +343,18 @@ function AddProductFlow({ catalog }: { catalog: CatalogReference[] }) {
               touch();
             }}
             editable={!submitting}
+          />
+          <PhotoPickerField
+            label={ADD_PRODUCT_TEXTS.photo}
+            helper={ADD_PRODUCT_TEXTS.photoHelper}
+            currentUrl={selected.imageUrl}
+            value={photo}
+            onChange={(next) => {
+              setPhoto(next);
+              touch();
+            }}
+            sizeMessage={PHOTO_MESSAGES.customPhotoTooLarge}
+            disabled={submitting}
           />
           {unavailable}
           {feedback}
@@ -442,6 +460,18 @@ function AddProductFlow({ catalog }: { catalog: CatalogReference[] }) {
             touch();
           }}
           editable={!submitting}
+        />
+        <PhotoPickerField
+          label={ADD_PRODUCT_TEXTS.photo}
+          helper={ADD_PRODUCT_TEXTS.photoHelper}
+          currentUrl={null}
+          value={photo}
+          onChange={(next) => {
+            setPhoto(next);
+            touch();
+          }}
+          sizeMessage={PHOTO_MESSAGES.productImageTooLarge}
+          disabled={submitting}
         />
         {unavailable}
         {feedback}

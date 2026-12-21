@@ -1,7 +1,7 @@
 // Campagnes de la Société sur Supabase (W2, 2026-12-07) : formulaire de création (lectures de la page du
 // Web), création SEULEMENT par create_campaign_with_destinations (MP-4, préparée, NON APPLIQUÉE en
 // production : fonction absente → NOT_CONNECTED, rien n'est écrit), statut, réouverture et report comme
-// les actions du Web en production. La modification attend MP-5. Double du client
+// les actions du Web en production. Modification par MP-5 (2026-12-19). Double du client
 // (helpers/fakeSupabase.mjs) : aucun réseau. Valeurs d'essai seulement (Règle 2). Le comportement en base
 // est prouvé à part, sur banc PostgreSQL (supabase/tests/mp4_creation_campagne_test.sql).
 import "./helpers/aliases.mjs";
@@ -308,12 +308,148 @@ test("report d'une destination : update_destination_arrival_date, message du ser
   assert.equal(f.calls.length, calls);
 });
 
-test("modification : toujours NOT_CONNECTED (MP-5), aucune requête", async () => {
-  const f = fakeDb({ auth: { getSession: session } });
+// ─── Modification (MP-5), branchée le 2026-12-19 (phase Mobile) ───────────────
+
+const D1 = "00000000-0000-4000-d000-0000000000d1";
+const D2 = "00000000-0000-4000-d000-0000000000d2";
+const DP1 = "00000000-0000-4000-e000-0000000000e1";
+const current = (over = {}) => ok({
+  id: CAMP, company_id: COMPANY, production_id: PROD, status: "active", end_date: inDays(30), marketable_quantity: "30",
+  campaign_destinations: [{ order_deadline_date: inDays(5) }, { order_deadline_date: null }], ...over,
+});
+const editInput = (over = {}) => input({
+  status: "active",
+  destinations: [
+    { id: D1, provinceId: "pv-1", cityName: "Ville A", expectedArrivalDate: inDays(10), orderDeadlineDate: inDays(6),
+      depots: [{ id: DP1, name: "Dépôt A", commune: "Commune A", quartier: null, address: "Adresse A", complement: null }] },
+    { id: null, provinceId: "pv-2", cityName: "Ville C", expectedArrivalDate: inDays(14), orderDeadlineDate: null,
+      depots: [{ id: null, name: "Dépôt C", commune: "Commune C", quartier: "Q", address: "Adresse C", complement: null }] },
+  ],
+  ...over,
+});
+const existingDests = ok([
+  { id: D1, city_name: "Ville A", order_deadline_date: inDays(5) },
+  { id: D2, city_name: "Ville B", order_deadline_date: null },
+]);
+const existingDepots = ok([{ id: DP1, campaign_destination_id: D1 }, { id: "dp-b", campaign_destination_id: D2 }]);
+
+test("modification : plan des destinations du Web, une seule écriture par MP-5 (champs, zones, plan)", async () => {
+  const f = fakeDb({ auth: { getSession: session }, responses: {
+    company_members: [member], campaigns: [current()],
+    campaign_destinations: [existingDests], campaign_depots: [existingDepots],
+    orders: [ok([]), ok([])],
+    "rpc:update_campaign_with_destinations": [ok(null)],
+  } });
   const svc = mod.createSupabaseCompanyCampaignService(f.client);
-  for (const r of [await svc.update(CAMP, input()), await svc.getEditContext(CAMP)]) {
-    assert.equal(r.error.code, "NOT_CONNECTED");
-    assert.match(r.error.message, /modification de campagne : migration MP-5 non appliquée/);
-  }
-  assert.equal(f.calls.length, 0);
+  const r = await svc.update(CAMP, editInput());
+  assert.deepEqual(r, { ok: true, data: { message: "Campagne commerciale mise à jour avec succès !" } });
+  // Même quantité, campagne déjà ouverte : pas de lecture du volume (comme le Web).
+  assert.equal(rpcCalls(f).filter((c) => c.key === "rpc:get_productions_campaign_availability").length, 0);
+  // Lecture de la campagne limitée à la société courante.
+  assert.deepEqual(opsOf(f, "campaigns").filter((o) => o[0] === "eq"), [["eq", "id", CAMP], ["eq", "company_id", COMPANY]]);
+  // Ville B retirée : destination supprimée, son dépôt vérifié avec elle (cascade).
+  assert.deepEqual(opsOf(f, "orders", 0).find((o) => o[0] === "in"), ["in", "destination_id", [D2]]);
+  assert.deepEqual(opsOf(f, "orders", 1).find((o) => o[0] === "in"), ["in", "depot_id", ["dp-b"]]);
+  const args = opsOf(f, "rpc:update_campaign_with_destinations")[0][2];
+  assert.equal(args.p_campaign_id, CAMP);
+  assert.deepEqual(args.p_province_ids, ["pv-1", "pv-2"]);
+  assert.deepEqual(Object.keys(args.p_fields).sort(), ["availability_period", "currency", "description", "end_date", "marketable_quantity", "min_order_quantity", "start_date", "title", "unit_price"]);
+  assert.equal("status" in args.p_fields, false, "le statut ne passe jamais par la modification");
+  assert.deepEqual(args.p_destination_plan.deletes, [D2]);
+  assert.deepEqual(args.p_destination_plan.early_deletes, []);
+  assert.deepEqual(args.p_destination_plan.updates_open.map((d) => d.id), [D1]);
+  assert.deepEqual(args.p_destination_plan.inserts, [{ id: null, province_id: "pv-2", city_name: "Ville C", expected_arrival_date: inDays(14), order_deadline_date: null }]);
+  assert.deepEqual(args.p_destination_plan.depot_deletes, []);
+  assert.deepEqual(args.p_destination_plan.depots, [
+    { city_name: "Ville A", id: DP1, name: "Dépôt A", commune: "Commune A", quartier: null, address: "Adresse A", complement: null },
+    { city_name: "Ville C", id: null, name: "Dépôt C", commune: "Commune C", quartier: "Q", address: "Adresse C", complement: null },
+  ]);
+  assert.equal(writes(f).length, 0, "aucune écriture directe : tout passe par la fonction");
+});
+
+test("modification : quantité accrue → volume relu SANS la campagne ; dépassement refusé avec le message du Web", async () => {
+  const availability = ok([{ production_id: PROD, production_status: "harvested", unit: "tonne", expected_quantity: "100", committed_quantity: "80", available_quantity: "20" }]);
+  const f = fakeDb({ auth: { getSession: session }, responses: {
+    company_members: [member], campaigns: [current()], "rpc:get_productions_campaign_availability": [availability],
+  } });
+  const r = await mod.createSupabaseCompanyCampaignService(f.client).update(CAMP, editInput({ marketableQuantity: 45 }));
+  assert.equal(r.error.code, "CONFLICT");
+  assert.equal(r.error.message, `Volume insuffisant sur la production : ${(80).toLocaleString("fr-FR")} tonne déjà engagé(s) sur ${(100).toLocaleString("fr-FR")} tonne ; disponible pour cette campagne : ${(20).toLocaleString("fr-FR")} tonne.`);
+  assert.deepEqual(opsOf(f, "rpc:get_productions_campaign_availability")[0][2], { p_production_ids: [PROD], p_exclude_campaign_id: CAMP });
+  assert.equal(rpcCalls(f).filter((c) => c.key === "rpc:update_campaign_with_destinations").length, 0);
+});
+
+test("modification : refus avant toute écriture (contrôles du serveur, C3, commandes liées, campagne d'une autre société)", async () => {
+  const run = async (responses, value) => {
+    const f = fakeDb({ auth: { getSession: session }, responses: { company_members: [member], ...responses } });
+    const r = await mod.createSupabaseCompanyCampaignService(f.client).update(CAMP, value);
+    assert.equal(rpcCalls(f).filter((c) => c.key === "rpc:update_campaign_with_destinations").length, 0);
+    return r.error;
+  };
+  assert.deepEqual(await run({ campaigns: [nobody] }, editInput()), { code: "NOT_FOUND", message: "Campagne introuvable ou non autorisée." });
+  assert.equal((await run({ campaigns: [current()] }, editInput({ title: "ab" }))).message, "Le titre doit comporter au moins 3 caractères.");
+  assert.equal((await run({ campaigns: [current()] }, editInput({ endDate: inDays(-1) }))).message, "La date de clôture ne peut pas être dans le passé.");
+  const twice = editInput();
+  twice.destinations[1].cityName = "Ville A";
+  assert.equal((await run({ campaigns: [current()] }, twice)).message, "La ville Ville A figure plusieurs fois parmi les destinations.");
+  // Campagne fermée par ses destinations : un ajout seul ne la rouvre pas.
+  const closed = current({ campaign_destinations: [{ order_deadline_date: inDays(-3) }] });
+  const onlyAdd = editInput({ destinations: [editInput().destinations[1]] });
+  const c3 = await run({
+    campaigns: [closed],
+    "rpc:get_productions_campaign_availability": [ok([{ production_id: PROD, production_status: "harvested", unit: "tonne", expected_quantity: 100, committed_quantity: 0, available_quantity: 100 }])],
+    campaign_destinations: [ok([{ id: D1, city_name: "Ville A", order_deadline_date: inDays(-3) }])], campaign_depots: [ok([])],
+  }, onlyAdd);
+  assert.equal(c3.code, "CONFLICT");
+  assert.match(c3.message, /^Toutes les destinations de cette campagne sont expirées/);
+  const linked = await run({ campaigns: [current()], campaign_destinations: [existingDests], campaign_depots: [existingDepots], orders: [ok([{ id: "o-1" }]), ok([])] }, editInput());
+  assert.equal(linked.message, "Une destination que vous avez retirée est liée à des commandes existantes. Conservez-la dans la campagne (vous pouvez avancer sa date limite de commande) puis réessayez.");
+});
+
+test("modification : erreurs de la base traduites comme le Web ; MP-5 absente → NOT_CONNECTED", async () => {
+  const run = async (error) => {
+    const f = fakeDb({ auth: { getSession: session }, responses: {
+      company_members: [member], campaigns: [current()], campaign_destinations: [existingDests], campaign_depots: [existingDepots],
+      orders: [ok([]), ok([])], "rpc:update_campaign_with_destinations": [{ data: null, error }],
+    } });
+    return (await mod.createSupabaseCompanyCampaignService(f.client).update(CAMP, editInput())).error;
+  };
+  assert.equal((await run({ code: "P0001", message: "Refus rédigé par la base." })).message, "Refus rédigé par la base.");
+  assert.equal((await run({ code: "23505", message: "duplicate key uq_campaign_destinations_city" })).message, "Une même ville ne peut figurer qu'une seule fois parmi les destinations d'une campagne.");
+  assert.equal((await run({ code: "42501", message: "denied" })).message, "Action non autorisée sur cette campagne.");
+  assert.equal((await run({ code: "XX000", message: "interne" })).message, "La mise à jour de la campagne a échoué. Aucune modification n'a été enregistrée. Veuillez réessayer.");
+  const missing = await run({ code: "PGRST202", message: "Could not find the function public.update_campaign_with_destinations" });
+  assert.equal(missing.code, "NOT_CONNECTED");
+  assert.match(missing.message, /migration MP-5 non appliquée/);
+});
+
+test("formulaire de modification : campagne de la société, contexte du formulaire et volume SANS la campagne", async () => {
+  const campaignRow = {
+    id: CAMP, company_id: COMPANY, production_id: PROD, product_id: "p-1", title: "Campagne d'essai", description: null, marketable_quantity: 30, unit: "tonne",
+    unit_price: 450, currency: "USD", min_order_quantity: 1, start_date: inDays(-2), end_date: inDays(30), availability_period: null, status: "active", created_at: "2026-12-01T00:00:00Z",
+    product: { id: "p-1", name: "Maïs", category: "Céréales", default_unit: "tonne", image_url: null },
+    production: { id: PROD, title: "Récolte", main_image_url: null, expected_quantity: 100, unit: "tonne", status: "harvested" },
+    delivery_zones: [], destinations: [], stock_reservations: [],
+  };
+  const f = fakeDb({ auth: { getSession: session }, responses: {
+    company_members: [member, member],
+    campaigns: [ok(campaignRow)],
+    companies: [ok({ country_id: COUNTRY })],
+    productions: [ok([])],
+    v_market_demands_aggregated: [ok([])],
+    provinces: [ok([{ id: "pv-1", name: "Province A" }])],
+    "rpc:get_productions_campaign_availability": [ok([{ production_id: PROD, production_status: "harvested", unit: "tonne", expected_quantity: 100, committed_quantity: 40, available_quantity: 60 }])],
+  } });
+  const r = await mod.createSupabaseCompanyCampaignService(f.client).getEditContext(CAMP);
+  assert.equal(r.ok, true);
+  assert.equal(r.data.campaign.id, CAMP);
+  assert.deepEqual(r.data.availability, { available: 60, committed: 40, expected: 100, unit: "tonne", error: null });
+  assert.deepEqual(opsOf(f, "rpc:get_productions_campaign_availability")[0][2], { p_production_ids: [PROD], p_exclude_campaign_id: CAMP });
+  // Volume illisible : jamais de valeur de repli, le message du Web bloque l'étape 1.
+  const g = fakeDb({ auth: { getSession: session }, responses: {
+    company_members: [member, member], campaigns: [ok(campaignRow)], companies: [ok({ country_id: COUNTRY })], productions: [ok([])],
+    v_market_demands_aggregated: [ok([])], provinces: [ok([])], "rpc:get_productions_campaign_availability": [err("XX000")],
+  } });
+  const unreadable = await mod.createSupabaseCompanyCampaignService(g.client).getEditContext(CAMP);
+  assert.deepEqual(unreadable.data.availability, { available: null, committed: null, expected: null, unit: "tonne", error: "La disponibilité de la production est momentanément illisible. Veuillez réessayer." });
 });

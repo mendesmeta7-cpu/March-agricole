@@ -73,7 +73,7 @@ export default function AdminCategoriesView({ categories }: AdminCategoriesViewP
             Catégories du tableau de bord revendeur ({categories.length})
           </h2>
           <p className="text-xs text-gray-500 mt-0.5">
-            Configurez les icônes et images Cloudinary visibles dans le sélecteur horizontal du tableau de bord revendeur.
+            Configurez les icônes et images visibles dans le sélecteur horizontal du tableau de bord revendeur.
           </p>
         </div>
 
@@ -192,7 +192,7 @@ export default function AdminCategoriesView({ categories }: AdminCategoriesViewP
         }}
         onConfirm={confirmDelete}
         title="Supprimer la catégorie ?"
-        description={categoryASupprimer ? `La catégorie « ${categoryASupprimer.name} » sera supprimée. Son image Cloudinary sera également détruite.` : ""}
+        description={categoryASupprimer ? `La catégorie « ${categoryASupprimer.name} » sera supprimée. Son image sera également supprimée.` : ""}
         confirmText="Supprimer"
         cancelText="Annuler"
         variant="destructive"

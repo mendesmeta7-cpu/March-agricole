@@ -58,17 +58,20 @@ test("porte G2 : politique figée, aucune écriture ouverte (tables, fonctions, 
   assert.ok(Object.isFrozen(p) && Object.isFrozen(p.rpc) && Object.isFrozen(p.tables) && Object.isFrozen(p.auth));
 });
 
-test("fonctions de lecture transmises : exactement trois, toutes employées par le mobile, aucune écriture dans leur définition", () => {
-  assert.deepEqual([...gate.READ_ONLY_RPCS].sort(), ["get_campaigns_available_quantity", "get_productions_campaign_availability", "lookup_order_for_delivery"]);
+test("fonctions de lecture transmises : exactement cinq, toutes employées par le mobile, aucune écriture dans leur définition", () => {
+  // company_local_today (045, MP-1) ajoutée le 2026-12-19 : préparée dans supabase/pending/, appliquée sur l'essai.
+  // auth_user_has_password (AUTH-6, déjà en production) ajoutée le 2026-12-19 : changement du mot de passe.
+  assert.deepEqual([...gate.READ_ONLY_RPCS].sort(), ["auth_user_has_password", "company_local_today", "get_campaigns_available_quantity", "get_productions_campaign_availability", "lookup_order_for_delivery"]);
   const code = serviceFiles.map((f) => read(`../src/services/supabase/${f}`)).join("\n");
-  const migrationsDir = new URL("../../supabase/migrations/", import.meta.url);
-  const migrations = readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort();
+  // Migrations appliquées, puis migrations préparées (supabase/pending/, hors retours arrière) : la dernière définition l'emporte.
+  const dirs = [new URL("../../supabase/migrations/", import.meta.url), new URL("../../supabase/pending/", import.meta.url)];
+  const migrations = dirs.flatMap((dir) => readdirSync(dir).filter((f) => f.endsWith(".sql") && !f.endsWith(".rollback.sql")).sort().map((f) => new URL(f, dir)));
   for (const name of gate.READ_ONLY_RPCS) {
     assert.ok(code.includes(`db.rpc("${name}"`), `${name} : appelée par un service`);
     // Dernière définition versionnée (les migrations sont appliquées dans l'ordre des noms).
     let last = null;
     for (const file of migrations) {
-      const sql = readFileSync(new URL(file, migrationsDir), "utf8");
+      const sql = readFileSync(file, "utf8");
       const re = new RegExp(`CREATE\\s+(?:OR\\s+REPLACE\\s+)?FUNCTION\\s+(?:public\\.)?${name}\\s*\\(`, "gi");
       let m;
       while ((m = re.exec(sql))) {
@@ -89,11 +92,13 @@ test("chaque fonction SQL appelée par le mobile est classée : lecture transmis
   // Écritures connues (verrouillées par la porte G2). Une nouvelle fonction doit être classée ici
   // ou dans READ_ONLY_RPCS, après lecture de sa définition : aucune n'entre sans examen.
   const KNOWN_WRITE_RPCS = [
+    "cancel_account_deletion_request",
     "cancel_demand",
     "cancel_order_and_release_reservation",
     "complete_user_onboarding",
     "confirm_order_delivery",
     "create_campaign_with_destinations",
+    "create_custom_product_and_associate",
     "create_general_demand",
     "create_order_from_demand_response",
     "create_order_with_reservation",
@@ -101,6 +106,8 @@ test("chaque fonction SQL appelée par le mobile est classée : lecture transmis
     "notify_reseller_of_demand_response",
     "notify_resellers_on_campaign_opened",
     "reopen_campaign",
+    "request_account_deletion",
+    "update_campaign_with_destinations",
     "update_demand",
     "update_destination_arrival_date",
     "update_order_status",
@@ -263,7 +270,7 @@ test("Auth par le client verrouillé : connexion réussie (rôle lu), inscriptio
 // ── Branchement ──────────────────────────────────────────────────────────────────────────────────
 test("amorçage : les services ne reçoivent que le client verrouillé ; aucun autre client n'est créé", () => {
   const boot = read("../src/services/supabase/bootstrap.ts");
-  assert.match(boot, /const gated = createWriteGatedClient\(db, MOBILE_WRITE_POLICY\);/);
+  assert.match(boot, /const gated = createWriteGatedClient\(db, effectiveWritePolicy\(MOBILE_WRITE_POLICY, reading\.config\.url\)\);/);
   assert.match(boot, /createSupabaseServices\(gated, \{/);
   assert.doesNotMatch(boot, /createSupabaseServices\(db\b/);
   // Seul bootstrap.ts crée le vrai client et compose les services de l'application.

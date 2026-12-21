@@ -40,6 +40,12 @@ export default function RegisterCompanyPage() {
           >
             Aller à la page de connexion
           </Link>
+          <Link
+            href="/resend-confirmation"
+            className="mt-4 inline-block text-sm font-medium text-forest-700 hover:text-forest-800 hover:underline"
+          >
+            Rien reçu ? Renvoyer l&apos;e-mail de confirmation
+          </Link>
         </main>
       </div>
     );

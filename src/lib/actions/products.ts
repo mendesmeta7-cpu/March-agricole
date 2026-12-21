@@ -164,7 +164,8 @@ export async function associateCatalogProductAction(
     }
 
     const ext = imageCheck.ext;
-    const filePath = `company-products/${crypto.randomUUID()}.${ext}`;
+    // MP-7a (D-14, 2026-12-18) : chemin {dossier}/{société}/{uuid}.{ext}, prêt pour le contrôle d'appartenance de MP-7b.
+    const filePath = `company-products/${companyId}/${crypto.randomUUID()}.${ext}`;
 
     const { error: uploadError } = await supabase.storage
       .from("public-assets")
@@ -307,7 +308,8 @@ export async function createAndAssociateProductAction(
     }
 
     const ext = imageCheck.ext;
-    const filePath = `company-products/${crypto.randomUUID()}.${ext}`;
+    // MP-7a (D-14, 2026-12-18) : chemin {dossier}/{société}/{uuid}.{ext}, prêt pour le contrôle d'appartenance de MP-7b.
+    const filePath = `company-products/${companyId}/${crypto.randomUUID()}.${ext}`;
 
     const { error: uploadError } = await supabase.storage
       .from("public-assets")
@@ -404,7 +406,8 @@ export async function updateCompanyProductAction(
     }
 
     const ext = imageCheck.ext;
-    const filePath = `company-products/${crypto.randomUUID()}.${ext}`;
+    // MP-7a (D-14, 2026-12-18) : chemin {dossier}/{société}/{uuid}.{ext}, prêt pour le contrôle d'appartenance de MP-7b.
+    const filePath = `company-products/${companyId}/${crypto.randomUUID()}.${ext}`;
 
     const { error: uploadError } = await supabase.storage
       .from("public-assets")

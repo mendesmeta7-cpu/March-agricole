@@ -32,6 +32,9 @@ BEGIN;
 SET LOCAL TIME ZONE 'UTC';
 -- Les opérations du rôle propriétaire sont des opérations techniques identifiées
 SET LOCAL radiza.technical_reason = 'tests-032';
+-- D-26 (047, lot Web 3b) : ces scénarios insèrent les campagnes directement pour éprouver les
+-- déclencheurs de la 032 ; le chemin de create_campaign_with_destinations est simulé (sans effet avant la 047).
+SET LOCAL radiza.creation_campagne = 'mp4';
 
 CREATE TEMP TABLE t_ids (k text PRIMARY KEY, v uuid NOT NULL) ON COMMIT DROP;
 -- Les identifiants sont relus pendant que le test agit en tant qu'authenticated
@@ -168,8 +171,9 @@ BEGIN
     VALUES ('Société test 032 bis', 'societe-test-032-bis-' || v_suffix, v_country, v_p1, v_u_company2) RETURNING id INTO v_company2;
     UPDATE public.profiles SET role = 'company', onboarding_status = 'completed' WHERE id IN (v_u_company, v_u_company2);
 
-    INSERT INTO public.resellers (id, country_id, province_id, city, business_name)
-    VALUES (v_u_reseller, v_country, v_p1, 'Ville test', 'Revendeur test 032');
+    -- Type explicite : le défaut 'wholesaler' est retiré par la 049 (lot Web 3b) ; même valeur qu'avant.
+    INSERT INTO public.resellers (id, country_id, province_id, city, business_name, reseller_type)
+    VALUES (v_u_reseller, v_country, v_p1, 'Ville test', 'Revendeur test 032', 'wholesaler');
     UPDATE public.profiles SET role = 'reseller', onboarding_status = 'completed' WHERE id = v_u_reseller;
 
     INSERT INTO t_ids VALUES ('u_company', v_u_company), ('u_company2', v_u_company2), ('u_reseller', v_u_reseller),
@@ -2087,9 +2091,10 @@ BEGIN
         PERFORM pg_temp.act_as(pg_temp.id('u_company'));
         BEGIN
             SELECT r.message INTO v_message FROM public.update_destination_order_deadline(v_dest, v_today) r;
-            PERFORM pg_temp.expect('S33 limite du jour', v_zone, v_message, 'Date limite mise a jour%');
+            -- 048 (accents) : les deux graphies sont admises, avant et après la migration.
+            PERFORM pg_temp.expect('S33 limite du jour', v_zone, v_message, 'Date limite mise _ jour%');
             SELECT r.message INTO v_message FROM public.update_destination_order_deadline(v_dest, v_today - 1) r;
-            PERFORM pg_temp.expect('S33 limite d''hier', v_zone, v_message, 'Destination FERMEE%');
+            PERFORM pg_temp.expect('S33 limite d''hier', v_zone, v_message, 'Destination FERM_E%');
             RAISE EXCEPTION 'annulation du test' USING ERRCODE = 'ZZ001';
         EXCEPTION WHEN SQLSTATE 'ZZ001' THEN
             NULL;

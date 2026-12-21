@@ -55,7 +55,8 @@ const web = [
  */
 const MOBILE_ONLY = {
   CATALOG_TEXTS: new Set(["searchPlaceholder", "unavailableTitle", "unavailableDescription"]),
-  ADD_PRODUCT_TEXTS: new Set(["stepConfigure"]),
+  // Photo (ADR-107) : tous les textes viennent du Web ; « stepConfigure » est de nouveau celui du Web.
+  ADD_PRODUCT_TEXTS: new Set([]),
   EDIT_PRODUCT_TEXTS: new Set([]),
   CATALOG_ERRORS: new Set([]),
 };
@@ -81,10 +82,13 @@ test("textes du catalogue, de l'ajout et de la modification repris du Web, mot p
   for (const active of [true, false]) assert.ok(web.includes(toggleSuccessMessage(active)), String(active));
 });
 
-test("textes propres au mobile : ni photo ni notes internes présentées comme disponibles", () => {
+test("textes propres au mobile : notes internes jamais présentées comme disponibles ; photo proposée comme sur le Web (ADR-107)", () => {
   assert.ok(!/notes/.test(CATALOG_TEXTS.searchPlaceholder));
-  assert.ok(!/photo/.test(ADD_PRODUCT_TEXTS.stepConfigure));
-  assert.match(CATALOG_TEXTS.unavailableDescription, /ne sont pas encore disponibles dans l'application mobile/);
+  assert.match(ADD_PRODUCT_TEXTS.stepConfigure, /votre photo/);
+  assert.equal(CATALOG_TEXTS.unavailableTitle, "Notes internes");
+  assert.match(CATALOG_TEXTS.unavailableDescription, /Radiza Web/);
+  assert.match(CATALOG_TEXTS.unavailableDescription, /ne les lit ni ne les modifie/);
+  assert.ok(!/photo/i.test(CATALOG_TEXTS.unavailableDescription), "la photo n'est plus annoncée comme indisponible");
 });
 
 test("unités du catalogue : liste partagée du Web (units.ts), utilisée par AddProductDrawer et EditProductDrawer", async () => {

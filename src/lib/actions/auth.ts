@@ -6,13 +6,15 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { getAppUrl, sanitizeRedirectPath } from "@/lib/utils/url";
 import { RECOVERY_PROOF_COOKIE } from "@/lib/auth/recoveryProof";
-import { authErrorMessage, PASSWORD_MIN_LENGTH } from "@/lib/auth/authErrors";
+import { authErrorMessage, classifyAuthError, PASSWORD_MIN_LENGTH } from "@/lib/auth/authErrors";
 import { parseResellerType } from "@/lib/utils/resellerType";
 
 export interface AuthActionResult {
   success?: boolean;
   emailSent?: boolean;
   error?: string;
+  /** Connexion refusée parce que l'adresse n'est pas confirmée : la page propose le renvoi. */
+  unconfirmed?: boolean;
 }
 
 export async function loginAction(
@@ -36,7 +38,7 @@ export async function loginAction(
   if (error) {
     // ADR-103 : un refus 429 ou une panne du service n'est plus présenté comme
     // un mot de passe faux (src/lib/auth/authErrors.ts).
-    return { error: authErrorMessage("login", error) };
+    return { error: authErrorMessage("login", error), unconfirmed: classifyAuthError(error) === "email_not_confirmed" };
   }
 
   if (!data.user) {
@@ -210,10 +212,16 @@ export async function registerResellerAction(
   redirect("/onboarding");
 }
 
-export async function logoutAction() {
+/**
+ * Fermeture de session et purge des cookies Supabase de ce navigateur.
+ * - "local" : seule la session de cet appareil (déconnexion normale) ;
+ * - "global" : toutes les sessions du compte, mobile compris (action distincte).
+ * Décision du porteur du projet du 2026-12-18 (mission de finalisation, ADR-105).
+ */
+async function signOutAndPurge(scope: "local" | "global") {
   const supabase = await createClient();
   try {
-    await supabase.auth.signOut({ scope: "global" });
+    await supabase.auth.signOut({ scope });
   } catch (e) {
     console.error("Erreur signOut:", e);
   }
@@ -238,8 +246,18 @@ export async function logoutAction() {
 
   // Invalidation totale du cache serveur Next.js
   revalidatePath("/", "layout");
+}
 
+/** Déconnexion normale : cet appareil seulement. Les autres appareils restent connectés. */
+export async function logoutAction() {
+  await signOutAndPurge("local");
   redirect("/login");
+}
+
+/** « Fermer toutes les sessions » : tous les appareils du compte, y compris celui-ci. */
+export async function logoutAllDevicesAction() {
+  await signOutAndPurge("global");
+  redirect("/login?sessions=closed");
 }
 
 /**
@@ -281,6 +299,46 @@ export async function requestPasswordResetAction(
     console.warn("Demande de réinitialisation refusée par Supabase Auth :", {
       code: resetError.code ?? null,
       status: resetError.status ?? null,
+    });
+  }
+
+  return {
+    success: true,
+    emailSent: true,
+  };
+}
+
+/**
+ * Renvoi de l'e-mail de confirmation d'inscription (mission de finalisation du Web, 2026-12-18).
+ * Même règle que la demande de réinitialisation (ADR-103) : la réponse est toujours la même,
+ * que l'adresse corresponde ou non à un compte en attente de confirmation, et un refus (429
+ * compris) n'est que journalisé (code et statut), pour ne pas révéler l'existence d'un compte.
+ */
+export async function resendConfirmationAction(
+  prevState: AuthActionResult | null,
+  formData: FormData
+): Promise<AuthActionResult> {
+  const email = formData.get("email")?.toString().trim();
+
+  if (!email) {
+    return { error: "Veuillez saisir votre adresse e-mail." };
+  }
+
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(email)) {
+    return { error: "L'adresse e-mail saisie n'est pas valide." };
+  }
+
+  const supabase = await createClient();
+  const { error: resendError } = await supabase.auth.resend({
+    type: "signup",
+    email,
+    options: { emailRedirectTo: getAppUrl("/auth/callback?flow=signup") },
+  });
+  if (resendError) {
+    console.warn("Renvoi de l'e-mail de confirmation refusé par Supabase Auth :", {
+      code: resendError.code ?? null,
+      status: resendError.status ?? null,
     });
   }
 

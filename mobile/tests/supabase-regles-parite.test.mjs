@@ -29,6 +29,12 @@ const pairs = [
   ["../../src/lib/queries/feed.ts", "../src/services/supabase/rules/feedSearch.ts", ["sanitizeFeedSearchTerm"]],
   ["../../src/lib/utils/currencyTotals.ts", "../src/services/supabase/rules/currencyTotals.ts", ["sumByCurrency", "sumByUnit"]],
   ["../../src/lib/utils/demandRpc.ts", "../src/services/supabase/rules/demandRpc.ts", ["isMissingRpcFunction"]],
+  // Phase Mobile (2026-12-19) : plan des destinations d'une campagne modifiée (C-6).
+  ["../../src/lib/utils/destinationSync.ts", "../src/services/supabase/rules/destinationSync.ts", ["isDeadlineOpen", "sortOpenDestinationsFirst", "planDestinationSync"]],
+  // Phase Mobile (2026-12-19) : verrous des productions engagées (A4, D1, D3, C-4).
+  ["../../src/lib/utils/productionRules.ts", "../src/services/supabase/companyCatalog.ts", ["getProductionChangeBlocker"]],
+  // Phase Mobile (2026-12-19) : date de livraison estimée (MP-1, D-12 Z1).
+  ["../../src/lib/demands/estimatedDeliveryDate.ts", "../src/domain/estimatedDeliveryDate.ts", ["parseEstimatedDeliveryDate", "checkEstimatedDeliveryDate", "formatEstimatedDeliveryDate"]],
 ];
 
 test("parité du code : chaque fonction copiée est identique à celle du Web", () => {
@@ -118,4 +124,71 @@ test("parité du comportement : disponibilité (RPC en panne = inconnue, absente
   }
   const ids = Array.from({ length: 450 }, (_, i) => `id-${i % 430}`);
   assert.deepEqual(mobAvail.chunkIds(ids), webAvail.chunkIds(ids));
+});
+
+test("parité du comportement : plan des destinations d'une campagne modifiée (C-6, C3)", async () => {
+  const webSync = await web("../../src/lib/utils/destinationSync.ts");
+  const mobSync = await import("../src/services/supabase/rules/destinationSync.ts");
+  // Interfaces : mêmes textes.
+  const types = (src) => normalize(src.slice(src.indexOf("export interface ExistingDestination"), src.indexOf("export function isDeadlineOpen")));
+  assert.equal(types(read("../src/services/supabase/rules/destinationSync.ts")), types(read("../../src/lib/utils/destinationSync.ts")));
+  const today = day(0);
+  const existing = [
+    { id: "d1", city_name: "Kinshasa", order_deadline_date: day(5) },
+    { id: "d2", city_name: "Matadi", order_deadline_date: day(-2) },
+    { id: "d3", city_name: "Kikwit", order_deadline_date: null },
+  ];
+  const expired = [
+    { id: "e1", city_name: "Kinshasa", order_deadline_date: day(-3) },
+    { id: "e2", city_name: "Matadi", order_deadline_date: day(-1) },
+  ];
+  const cases = [
+    [existing, [{ id: "d1", city_name: "Kinshasa", order_deadline_date: day(6) }, { id: "d3", city_name: "Kikwit" }]],
+    [existing, [{ id: "d1", city_name: "Matadi", order_deadline_date: day(2) }, { city_name: "Kinshasa", order_deadline_date: day(9) }]],
+    [existing, [{ city_name: "Matadi", order_deadline_date: day(4) }, { city_name: "Mbandaka", order_deadline_date: day(-1) }, { city_name: "Goma" }]],
+    [existing, []],
+    [expired, [{ id: "e1", city_name: "Kinshasa", order_deadline_date: day(-3) }, { city_name: "Goma", order_deadline_date: day(10) }]],
+    [expired, [{ id: "e1", city_name: "Kinshasa", order_deadline_date: day(4) }]],
+    [expired, [{ city_name: "Kinshasa", order_deadline_date: day(8) }]],
+    [[], [{ city_name: "Goma", order_deadline_date: day(-1) }, { city_name: "Bukavu" }]],
+  ];
+  for (const [before, submitted] of cases) {
+    assert.deepEqual(mobSync.planDestinationSync(before, submitted, today), webSync.planDestinationSync(before, submitted, today));
+  }
+  // Cas témoin : ajout seul sur une campagne fermée par ses destinations → refus C3.
+  assert.equal(mobSync.planDestinationSync(expired, [{ city_name: "Goma", order_deadline_date: day(10) }], today).reopensWithoutPostponement, true);
+});
+
+test("parité du comportement : verrous des productions engagées et unité figée (A4, D1, D3, C-4)", async () => {
+  const webRules = await web("../../src/lib/utils/productionRules.ts");
+  const catalog = await import("../src/services/supabase/companyCatalog.ts");
+  const domain = await import("../src/domain/companyProductions.ts");
+  assert.deepEqual(catalog.PRODUCTION_LOCK_MESSAGES, webRules.PRODUCTION_LOCK_MESSAGES);
+  assert.deepEqual(domain.PRODUCTION_LOCK_MESSAGES, webRules.PRODUCTION_LOCK_MESSAGES, "messages affichés par les écrans = Web");
+  const before = { status: "harvested", product_id: "p1", company_product_id: "cp1", unit: "tonne", is_public: true };
+  const afters = [
+    {}, { status: "harvested" }, { status: "cancelled" }, { unit: "tonne" }, { unit: "sac" }, { product_id: "p2" },
+    { company_product_id: "cp2" }, { is_public: true }, { is_public: false }, { status: "cancelled", is_public: false },
+  ];
+  for (const engaged of [false, true]) for (const unitCommitted of [false, true, undefined]) for (const after of afters) {
+    assert.equal(catalog.getProductionChangeBlocker(engaged, before, after, unitCommitted), webRules.getProductionChangeBlocker(engaged, before, after, unitCommitted));
+  }
+  const sets = [
+    {}, { campaigns: [{ status: "cancelled" }] }, { campaigns: [{ status: "draft" }] }, { orders: [{ status: "delivered" }, { status: "cancelled" }] },
+    { orders: [{ status: "ready" }] }, { demandResponses: [{ status: "rejected" }] }, { demandResponses: [{ status: "proposed" }] }, { demandResponses: [{ status: "accepted" }] },
+  ];
+  for (const input of sets) assert.equal(catalog.hasUnitCommitments(input), webRules.hasUnitCommitments(input), JSON.stringify(input));
+});
+
+test("parité du comportement : date de livraison estimée (MP-1, D-12 Z1), messages compris", async () => {
+  const w = await web("../../src/lib/demands/estimatedDeliveryDate.ts");
+  const m = await import("../src/domain/estimatedDeliveryDate.ts");
+  for (const k of ["ESTIMATED_DELIVERY_PAST_MESSAGE", "ESTIMATED_DELIVERY_NO_TIMEZONE_MESSAGE", "ESTIMATED_DELIVERY_INVALID_MESSAGE"]) assert.equal(m[k], w[k], k);
+  for (const raw of [null, undefined, "", "  ", "2026-12-19", "2026-02-30", "19/12/2026", "2026-1-5", 20261219]) {
+    assert.deepEqual(m.parseEstimatedDeliveryDate(raw), w.parseEstimatedDeliveryDate(raw), String(raw));
+  }
+  for (const [value, today] of [[null, null], ["2026-12-19", null], ["2026-12-18", "2026-12-19"], ["2026-12-19", "2026-12-19"], ["2027-01-02", "2026-12-19"]]) {
+    assert.equal(m.checkEstimatedDeliveryDate(value, today), w.checkEstimatedDeliveryDate(value, today));
+  }
+  for (const value of [null, "", "2026-12-19", "2027-03-01", "pas une date"]) assert.equal(m.formatEstimatedDeliveryDate(value), w.formatEstimatedDeliveryDate(value));
 });

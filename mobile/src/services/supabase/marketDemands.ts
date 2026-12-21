@@ -17,8 +17,9 @@
  *   « proposed » ou « refused » seulement, production de la société et du produit demandé, demande
  *   encore ouverte, proposition convertie intouchable). Notification du revendeur par
  *   notify_reseller_of_demand_response, second appel comme sur le Web (son échec n'annule pas la
- *   proposition). Aucune migration requise. Date de livraison estimée : absente, comme sur le Web,
- *   jusqu'à MP-1 (D-12).
+ *   proposition). Date de livraison estimée (MP-1, D-12, reprise le 2026-12-19) : facultative, contrôlée
+ *   avant l'envoi avec la date du jour de la société (company_local_today, 045), la garde de la base
+ *   restant seule juge. Les lectures et l'écriture de la colonne exigent la 045 (ordre de déploiement).
  */
 import type { DemandType } from "@/domain/demands";
 import type {
@@ -30,6 +31,12 @@ import type {
   ProposalInput,
   ProposalProduction,
 } from "@/domain/marketDemands";
+import {
+  checkEstimatedDeliveryDate,
+  ESTIMATED_DELIVERY_NO_TIMEZONE_MESSAGE,
+  ESTIMATED_DELIVERY_PAST_MESSAGE,
+  parseEstimatedDeliveryDate,
+} from "@/domain/estimatedDeliveryDate";
 import { normalizeStatus } from "@/domain/status";
 import { PROPOSAL_MAX_VALUE, PROPOSAL_MESSAGES } from "@/domain/validation/proposal";
 import { fail, ok, type MarketDemandService, type Result } from "../contracts";
@@ -57,6 +64,9 @@ export const PROPOSAL_USER_FACING_MESSAGES = [
   "Cette demande n'est plus ouverte aux propositions.",
   "Cette proposition a déjà été convertie en commande et ne peut plus être modifiée.",
   "Quantité et prix unitaire doivent être strictement positifs.",
+  // 045 (MP-1, D-12) : refus de la garde sur la date de livraison estimée, montrés comme sur le Web.
+  ESTIMATED_DELIVERY_PAST_MESSAGE,
+  ESTIMATED_DELIVERY_NO_TIMEZONE_MESSAGE,
 ] as const;
 
 export function proposalErrorMessage(message: string | undefined | null, fallback: string): string {
@@ -87,6 +97,7 @@ const RESPONSE_COLUMNS = `
         unit_price,
         currency,
         message,
+        estimated_delivery_date,
         created_at,
         production:productions (
           id,
@@ -162,6 +173,7 @@ function toResponse(r: Row | null): CompanyDemandResponse | null {
     message: text(r.message),
     productionTitle: text(one(r.production)?.title),
     createdAt: text(r.created_at) ?? "",
+    estimatedDeliveryDate: dateOnly(r.estimated_delivery_date),
   };
 }
 
@@ -326,7 +338,7 @@ export function createSupabaseMarketDemandService(db: DbClient): MarketDemandSer
         if (!data) return fail("NOT_FOUND", MARKET_DEMAND_NOT_FOUND_MESSAGE);
         const row = data as Row;
 
-        const [name, productions, proposal, reseller] = await Promise.all([
+        const [name, productions, proposal, reseller, companyToday] = await Promise.all([
           companyName(companyId),
           productionsOf(companyId),
           (async () => {
@@ -351,12 +363,21 @@ export function createSupabaseMarketDemandService(db: DbClient): MarketDemandSer
               return null;
             }
           })(),
+          // MP-1 / D-12 : date minimale du champ ; illisible → null (champ indisponible, comme le Web).
+          (async () => {
+            try {
+              const r = await db.rpc("company_local_today", { p_company_id: companyId });
+              return r.error ? null : dateOnly(r.data);
+            } catch {
+              return null;
+            }
+          })(),
         ]);
 
         const myResponse = proposal.failed ? null : toResponse(proposal.row);
         const demand = toMarketDemand(row, myResponse, text(one(row.target_company)?.name));
         if (!demand) return fail("NOT_FOUND", MARKET_DEMAND_NOT_FOUND_MESSAGE);
-        return ok({ companyName: name, demand, reseller, productions, proposalUnavailable: proposal.failed });
+        return ok({ companyName: name, demand, reseller, productions, proposalUnavailable: proposal.failed, companyToday });
       } catch (thrown) {
         return failFrom(fromThrown(thrown), MARKET_DEMAND_LOAD_FAILED_MESSAGE);
       }
@@ -407,7 +428,19 @@ export function createSupabaseMarketDemandService(db: DbClient): MarketDemandSer
       if (currency !== "CDF" && currency !== "USD") return fail("VALIDATION", PROPOSAL_MESSAGES.currencyInvalid);
       if (!isUuid(productionId)) return fail("VALIDATION", PROPOSAL_PRODUCTION_NOT_OWNED_MESSAGE);
       if (!isUuid(demandId)) return fail("NOT_FOUND", MARKET_DEMAND_NOT_FOUND_MESSAGE);
+      // MP-1 / D-12 (Z1) : date facultative, jamais antérieure à la date du jour de la société. La garde
+      // de la base (045) reste seule juge ; ce contrôle donne seulement un message immédiat (Web).
+      const parsedDelivery = parseEstimatedDeliveryDate(input.estimatedDeliveryDate ?? null);
+      if (!parsedDelivery.ok) return fail("VALIDATION", parsedDelivery.error);
+      const estimatedDeliveryDate = parsedDelivery.value;
       try {
+        if (estimatedDeliveryDate) {
+          const today = await db.rpc("company_local_today", { p_company_id: companyId });
+          if (!today.error) {
+            const deliveryError = checkEstimatedDeliveryDate(estimatedDeliveryDate, dateOnly(today.data));
+            if (deliveryError) return fail("VALIDATION", deliveryError);
+          }
+        }
         // 1. Production de la société.
         const production = await db
           .from("productions")
@@ -447,6 +480,7 @@ export function createSupabaseMarketDemandService(db: DbClient): MarketDemandSer
               unit_price: unitPrice,
               currency,
               message: input.message?.trim() || null,
+              estimated_delivery_date: estimatedDeliveryDate,
               status: "proposed",
               updated_at: new Date().toISOString(),
             },

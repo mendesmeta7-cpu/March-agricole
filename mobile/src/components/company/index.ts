@@ -4,6 +4,8 @@ export { CompanyOrderCard } from "./CompanyOrderCard";
 export { FinancialMetrics, OverviewMetrics } from "./DashboardFigures";
 export { BlockUnavailable, DashboardHeader, FirstSteps, PendingActions } from "./DashboardOverview";
 export { MarketDemandCard } from "./MarketDemandCard";
+export { PhotoPickerField, type PhotoPickerFieldProps } from "./PhotoPickerField";
+export { QrScannerModal } from "./QrScannerModal";
 export { StatusChangeSheet } from "./StatusChangeSheet";
 export { failureNotice, useStatusUpdate, type ActionNotice } from "./useStatusUpdate";
 export { CompanyCampaignCard } from "./CompanyCampaignCard";

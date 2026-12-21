@@ -119,7 +119,7 @@ test("en vigueur : G2 ; G3-1 préparée mais référencée nulle part ailleurs q
     if (name.endsWith("/services/supabase/writeGate.ts")) continue;
     assert.doesNotMatch(readFileSync(file, "utf8"), /G3_1_WRITE_POLICY/, `${name} : G3-1 branchée hors du verrou`);
   }
-  assert.match(read("../src/services/supabase/bootstrap.ts"), /const gated = createWriteGatedClient\(db, MOBILE_WRITE_POLICY\);/);
+  assert.match(read("../src/services/supabase/bootstrap.ts"), /const gated = createWriteGatedClient\(db, effectiveWritePolicy\(MOBILE_WRITE_POLICY, reading\.config\.url\)\);/);
 });
 
 test("G3-1 : exactement huit fonctions, la seule table campaigns en update du seul status, aucune opération Auth ; figée", () => {
@@ -223,6 +223,10 @@ test("services sous G3-1 : commandes, livraison, propositions, notifications, pr
     company_members: many({ data: { company_id: COMPANY, role: "owner" }, error: null }),
     productions: many({ data: { id: PRODUCTION, product_id: "pr-1", unit: "tonne", company_id: COMPANY }, error: null }),
     demands: many({ data: { id: DEMAND, product_id: "pr-1" }, error: null }),
+    // Modification de campagne (branchée le 2026-12-19) : lectures préalables, puis écriture par MP-5.
+    campaigns: many({ data: { id: CAMPAIGN, company_id: COMPANY, production_id: PRODUCTION, status: "active", end_date: "2099-12-31", marketable_quantity: 100, campaign_destinations: [{ order_deadline_date: null }] }, error: null }),
+    campaign_destinations: many({ data: [], error: null }),
+    campaign_depots: many({ data: [], error: null }),
   } });
   const s = services(f, gate.G3_1_WRITE_POLICY);
   assertLocked(await s.orders.create({ campaignId: CAMPAIGN, quantity: 3, destinationId: null, depotId: null, deliveryCity: "", deliveryAddress: "", notes: "" }), "commande");
@@ -240,10 +244,11 @@ test("services sous G3-1 : commandes, livraison, propositions, notifications, pr
   assertLocked(await s.profile.updateCompanyProfile({ name: "Société d'essai", description: "", address: "", phone: "", email: "", city: "" }), "profil Société");
   assertLocked(await s.auth.signUp({ email: "nouveau@essai.invalid", password: "essai-seulement", fullName: "Nom d'essai", accountType: "reseller", phone: "" }), "inscription");
   assertLocked(await s.auth.requestPasswordReset("compte@essai.invalid"), "mot de passe oublié");
-  // Modification de campagne : G3-2, non branchée (aucun envoi).
+  // Modification de campagne : branchée (MP-5, 2026-12-19) mais hors G3-1 (porte G3-2) : refusée sur le téléphone.
   const edit = await s.companyCampaigns.update(CAMPAIGN, campaignInput);
   assert.equal(edit.ok, false);
   assert.equal(edit.error.code, "NOT_CONNECTED");
+  assert.equal(f.calls.some((c) => c.key === "rpc:update_campaign_with_destinations"), false, "MP-5 jamais appelée sous G3-1");
   assert.deepEqual(writesReached(f), [], "aucune écriture hors G3-1 n'a atteint le client");
 });
 

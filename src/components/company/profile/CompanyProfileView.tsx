@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { logoutAction } from "@/lib/actions/auth";
 import CompanyEditProfileDrawer from "./CompanyEditProfileDrawer";
 import SecurityPasswordDrawer from "@/components/security/SecurityPasswordDrawer";
+import SignOutEverywhereCard from "@/components/security/SignOutEverywhereCard";
+import AccountDeletionCard from "@/components/security/AccountDeletionCard";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
 import Card from "@/components/ui/Card";
@@ -835,7 +837,9 @@ export default function CompanyProfileView({
               </div>
 
               {/* Bouton de déconnexion avec ConfirmDialog */}
-              <div className="pt-4 border-t border-gray-100">
+              <div className="pt-4 border-t border-gray-100 space-y-3">
+                <SignOutEverywhereCard />
+                <AccountDeletionCard />
                 <Button
                   type="button"
                   variant="destructive"
@@ -865,7 +869,7 @@ export default function CompanyProfileView({
         onClose={() => setIsLogoutConfirmOpen(false)}
         onConfirm={handleConfirmLogout}
         title="Déconnexion de l'espace Société"
-        description="Êtes-vous certain de vouloir fermer votre session ? Vos données de production et commandes restent sécurisées."
+        description="Vous serez déconnecté de cet appareil uniquement. Vos autres appareils restent connectés : pour les déconnecter aussi, utilisez « Fermer toutes les sessions »."
         confirmText="Oui, me déconnecter"
         cancelText="Rester connecté"
         variant="destructive"

@@ -4,7 +4,6 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { CampaignStatus } from "@/lib/queries/campaigns";
 import { parseMinOrderQuantity } from "@/lib/utils/campaignMinOrder";
-import { isMissingRpcFunction } from "@/lib/utils/demandRpc";
 import {
   canOfferReopen,
   destinationsOpenAfterReopen,
@@ -16,7 +15,6 @@ import {
   ExistingDestination,
   DestinationSyncPlan,
   planDestinationSync,
-  sortOpenDestinationsFirst,
 } from "@/lib/utils/destinationSync";
 import {
   ProductionCampaignAvailability,
@@ -276,10 +274,6 @@ function buildDepotRow(depot: ParsedDepot) {
   };
 }
 
-function incompleteCampaignMessage(action: "créée" | "mise à jour", detail: string): string {
-  return `La campagne a été ${action}, mais elle est incomplète : ${detail} Ouvrez-la en modification pour compléter ses destinations et dépôts.`;
-}
-
 /**
  * Crée une nouvelle campagne commerciale adossée à une production existante
  * RÈGLE STRICTE V1 : Campagnes autorisées UNIQUEMENT sur productions récoltées ('harvested')
@@ -447,9 +441,9 @@ export async function createCampaignAction(
   // une seule transaction par public.create_campaign_with_destinations (SECURITY INVOKER : RLS et
   // déclencheurs A3, D2, B5 s'appliquent ; en cas d'erreur, rien n'est enregistré). À la création toutes
   // les destinations sont ouvertes (dates passées refusées ci-dessus) : l'ordre C-6 est sans effet.
-  // Le chemin direct ci-dessous (W1) n'est suivi que si la fonction est absente (base sans MP-4 ; MP-4
-  // est appliquée en production depuis le 2026-12-14, ADR-099). Il reste valable : l'insertion directe
-  // dans `campaigns` n'est pas fermée en base (D-26, non tranchée), contrairement aux demandes (MP-3b).
+  // D-26 (2026-12-18, ADR-105) : plus de chemin direct (W1). MP-4 est appliquée en production
+  // (2026-12-14, ADR-099) et sur radiza-essai ; la fonction est la seule voie de création, comme pour
+  // les demandes (lot E). La fermeture de l'insertion directe en base est une migration à part.
   const viaRpc = await supabase.rpc("create_campaign_with_destinations", {
     p_production_id: production.id,
     p_fields: {
@@ -473,166 +467,18 @@ export async function createCampaignAction(
       depots: (dest.depots || []).map(buildDepotRow),
     })),
   });
-  if (!isMissingRpcFunction(viaRpc.error)) {
-    if (viaRpc.error || typeof viaRpc.data !== "string") {
-      console.error("Erreur RPC create_campaign_with_destinations:", viaRpc.error);
-      return {
-        success: false,
-        error: toUserFacingDbError(
-          viaRpc.error,
-          "L'enregistrement de la campagne a échoué. Aucune modification n'a été enregistrée. Veuillez réessayer."
-        ),
-      };
-    }
-    revalidateCampaignPaths();
-    return { success: true, message: createdMessage, campaignId: viaRpc.data };
-  }
-
-  // Chemin W1 (MP-4 absente) — 6. Récupération du country_id depuis l'entreprise
-  const { data: company } = await supabase
-    .from("companies")
-    .select("country_id")
-    .eq("id", companyId)
-    .single();
-
-  const countryId = company?.country_id;
-  if (!countryId) {
-    return { success: false, error: "Pays de rattachement introuvable pour votre exploitation." };
-  }
-
-  // 7. Insertion de la campagne dans PostgreSQL
-  const { data: campaign, error: campErr } = await supabase
-    .from("campaigns")
-    .insert({
-      company_id: companyId,
-      production_id: production.id,
-      product_id: production.product_id,
-      title,
-      description,
-      marketable_quantity: marketableQuantity,
-      unit: production.unit,
-      unit_price: unitPrice,
-      currency,
-      min_order_quantity: minOrderQuantity,
-      start_date: startDate,
-      end_date: endDate,
-      availability_period: availabilityPeriod,
-      status: status as CampaignStatus,
-    })
-    .select("id")
-    .single();
-
-  if (campErr || !campaign) {
-    console.error("Erreur insertion campagne:", campErr);
+  if (viaRpc.error || typeof viaRpc.data !== "string") {
+    console.error("Erreur RPC create_campaign_with_destinations:", viaRpc.error);
     return {
       success: false,
-      error: toUserFacingDbError(campErr, "L'enregistrement de la campagne a échoué. Veuillez réessayer."),
+      error: toUserFacingDbError(
+        viaRpc.error,
+        "L'enregistrement de la campagne a échoué. Aucune modification n'a été enregistrée. Veuillez réessayer."
+      ),
     };
   }
-
-  // À partir d'ici la campagne existe : toute erreur est signalée explicitement
-  // (la campagne n'est pas supprimée, l'utilisateur doit la compléter).
-  const failIncomplete = (detail: string, err: unknown): CampaignActionResult => {
-    console.error("Campagne créée mais incomplète:", detail, err);
-    revalidateCampaignPaths();
-    return {
-      success: false,
-      campaignId: campaign.id,
-      error: incompleteCampaignMessage("créée", detail),
-    };
-  };
-
-  // 8. Insertion des zones de livraison dans campaign_delivery_zones (insertion groupée)
-  const zonesToInsert = provinceIds.map((provId) => ({
-    campaign_id: campaign.id,
-    country_id: countryId,
-    province_id: provId,
-  }));
-
-  if (zonesToInsert.length > 0) {
-    const { error: zonesErr } = await supabase
-      .from("campaign_delivery_zones")
-      .insert(zonesToInsert);
-
-    if (zonesErr) {
-      return failIncomplete(
-        `les provinces de livraison n'ont pas pu être enregistrées (${toUserFacingDbError(zonesErr, "erreur base de données")}).`,
-        zonesErr
-      );
-    }
-  }
-
-  // 8.b. Insertion groupée des destinations par ville, puis de tous leurs dépôts
-  if (parsedDestinations.length > 0) {
-    // C-6 : destinations ouvertes d'abord (le trigger évalue chaque ligne dans l'ordre)
-    const { data: createdDests, error: destErr } = await supabase
-      .from("campaign_destinations")
-      .insert(
-        sortOpenDestinationsFirst(parsedDestinations, todayStr).map((dest) => ({
-          campaign_id: campaign.id,
-          province_id: clean(dest.province_id),
-          city_name: clean(dest.city_name),
-          expected_arrival_date: dest.expected_arrival_date,
-          order_deadline_date: dest.order_deadline_date || null,
-        }))
-      )
-      .select("id, city_name");
-
-    if (destErr || !createdDests || createdDests.length !== parsedDestinations.length) {
-      return failIncomplete(
-        `les destinations n'ont pas pu être enregistrées (${toUserFacingDbError(destErr, "enregistrement partiel")}).`,
-        destErr
-      );
-    }
-
-    // La ville est unique par campagne (contrainte uq_campaign_destinations_city)
-    const destIdByCity = new Map<string, string>(
-      createdDests.map((d: { id: string; city_name: string }) => [d.city_name, d.id])
-    );
-
-    const depotsToInsert = parsedDestinations.flatMap((dest) => {
-      const destinationId = destIdByCity.get(clean(dest.city_name));
-      if (!destinationId) return [];
-      return (dest.depots || []).map((depot) => ({
-        ...buildDepotRow(depot),
-        campaign_destination_id: destinationId,
-        campaign_id: campaign.id,
-      }));
-    });
-
-    if (depotsToInsert.length > 0) {
-      const { error: depotsErr } = await supabase
-        .from("campaign_depots")
-        .insert(depotsToInsert);
-
-      if (depotsErr) {
-        return failIncomplete(
-          `les points de dépôt n'ont pas pu être enregistrés (${toUserFacingDbError(depotsErr, "erreur base de données")}).`,
-          depotsErr
-        );
-      }
-    }
-  }
-
-  // 9. Si la campagne est immédiatement active, notifier les revendeurs
-  if (status === "active") {
-    try {
-      await supabase.rpc("notify_resellers_on_campaign_opened", {
-        p_campaign_id: campaign.id,
-      });
-    } catch (notifErr) {
-      console.warn("Erreur notification revendeurs ouverture campagne:", notifErr);
-    }
-  }
-
-  // 10. Rafraîchissement du cache Next.js
   revalidateCampaignPaths();
-
-  return {
-    success: true,
-    message: createdMessage,
-    campaignId: campaign.id,
-  };
+  return { success: true, message: createdMessage, campaignId: viaRpc.data };
 }
 
 /**

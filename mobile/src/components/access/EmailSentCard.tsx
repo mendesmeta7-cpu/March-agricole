@@ -41,6 +41,12 @@ export function EmailSentCard({ space }: { space: AccountType }) {
           fullWidth
           onPress={() => router.replace("/login")}
         />
+        <Button
+          label="Je n'ai rien reçu : renvoyer l'e-mail"
+          variant="ghost"
+          fullWidth
+          onPress={() => router.push("/resend-confirmation")}
+        />
       </View>
     </FadeIn>
   );

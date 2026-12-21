@@ -5,6 +5,8 @@
 import "./helpers/aliases.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+import { existsSync, readFileSync } from "node:fs";
 import { fakeDb } from "./helpers/fakeSupabase.mjs";
 
 const catalogMod = await import("../src/services/supabase/companyCatalog.ts");
@@ -148,22 +150,15 @@ test("campagnes Société : réservées = actives + confirmées, disponibles, st
   assert.equal((await svc.publicLink("camp 1")).data, "https://web-essai.invalid/campaigns/camp%201");
 });
 
-test("écritures non branchées : NOT_CONNECTED avec la raison, aucune requête", async () => {
-  const f = fakeDb({ auth: { getSession: session } });
-  const camp = campaignsMod.createSupabaseCompanyCampaignService(f.client);
-  const prod = catalogMod.createSupabaseCompanyProductionService(f.client);
-  const prd = catalogMod.createSupabaseCompanyProductService(f.client);
-  // Refus et proposition de la Société, formulaire et écritures des demandes du Revendeur (MP-3a) :
-  // branchés le 2026-12-06 (tests/supabase-societe-tableau-propositions.test.mjs, supabase-demandes-mp3a.test.mjs).
-  // Campagnes : formulaire, création (MP-4), statut, réouverture et report branchés le 2026-12-07
-  // (tests/supabase-campagnes-mp4.test.mjs) ; la modification attend toujours MP-5.
-  const results = await Promise.all([
-    camp.update("c", {}), camp.getEditContext("c"),
-    prod.create({}), prod.setStatus("p", "growing"), prd.update({}), prd.remove("cp"),
-  ]);
-  for (const r of results) assert.equal(r.error.code, "NOT_CONNECTED");
-  assert.match((await camp.update("c", {})).error.message, /modification de campagne : migration MP-5 non appliquée/);
-  assert.equal(f.calls.length, 0, "aucune requête envoyée");
+test("écritures de la Société : toutes branchées (phase Mobile, 2026-12-19), plus aucune « non branchée »", () => {
+  // Refus et proposition (2026-12-06), campagnes (2026-12-07), modification de campagne par MP-5, catalogue et
+  // productions sans photo (2026-12-19) : tests/supabase-campagnes-mp4.test.mjs, supabase-societe-catalogue-ecritures.test.mjs.
+  // Sur le téléphone, chacune reste fermée par le verrou des écritures (G2) : tests/supabase-verrou-ecritures.test.mjs.
+  for (const file of ["companyCampaigns.ts", "companyCatalog.ts", "marketDemands.ts", "companyOrders.ts"]) {
+    const path = fileURLToPath(new URL(`../src/services/supabase/${file}`, import.meta.url));
+    if (!existsSync(path)) continue;
+    assert.equal(/notYetConnected\(/.test(readFileSync(path, "utf8")), false, `${file} : écriture non branchée restante`);
+  }
 });
 
 // ─── Demandes du Revendeur ────────────────────────────────────────────────────
@@ -265,5 +260,6 @@ test("composition : les cinq contrats de lecture sont branchés quand l'applicat
   for (const name of ["demands", "companyProducts", "companyProductions", "companyCampaigns", "marketDemands"]) {
     assert.ok(supa.MOBILE_ENABLED_CONTRACTS.includes(name), name);
   }
-  assert.equal(supa.MOBILE_ENABLED_CONTRACTS.includes("onboarding"), false, "onboarding attend toujours MP-2");
+  // Phase Mobile (2026-12-19) : MP-2 appliquée en production (ADR-098) ; l'onboarding est branché, son écriture reste au verrou.
+  assert.equal(supa.MOBILE_ENABLED_CONTRACTS.includes("onboarding"), true);
 });

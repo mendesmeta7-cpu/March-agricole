@@ -13,16 +13,18 @@
  * propriétaire dans `mobile/.env.local` (ignoré par Git). Porte G2 validée le 2026-12-12 pour une
  * première connexion contrôlée, avec les comptes et données de test existants (feuille de route § 4.1).
  */
+import * as ExpoCrypto from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
 import { AppState } from "react-native";
 import type { Services } from "../contracts";
 import { readSupabaseConfig, type ConfigReading, type PublicEnv } from "./config";
 import { composeServices, createSupabaseServices, MOBILE_ENABLED_CONTRACTS } from "./index";
-import { createPkceGate, verifySecurePkce } from "./pkce";
-import { createRadizaSupabaseClient } from "./realClient";
+import { expoCryptoProvider, type ExpoCryptoLike } from "./nativeCrypto";
+import { createPkceGate, installWebCrypto, verifySecurePkce } from "./pkce";
+import { createPasswordVerifier, createRadizaSupabaseClient } from "./realClient";
 import { attachAutoRefresh } from "./sessionLifecycle";
 import { createChunkedSecureStorage } from "./sessionStorage";
-import { createWriteGatedClient, MOBILE_WRITE_POLICY } from "./writeGate";
+import { createWriteGatedClient, effectiveWritePolicy, MOBILE_WRITE_POLICY } from "./writeGate";
 
 export interface AppServices {
   services: Services;
@@ -40,12 +42,19 @@ export function createAppServices(env: PublicEnv, base: Services): AppServices {
   const db = createRadizaSupabaseClient(reading.config, createChunkedSecureStorage(SecureStore));
   attachAutoRefresh(db.auth, AppState);
   // PKCE : sur le téléphone, seul un `crypto` posé par installWebCrypto depuis une source native est
-  // accepté (pkce.ts). Aucun fournisseur n'est encore installé (expo-crypto en attente d'accord) :
-  // l'inscription et le mot de passe oublié restent refusés proprement.
+  // accepté (pkce.ts). Fournisseur : expo-crypto (autorisé le 2026-12-19, ADR-107), qui remplace tout
+  // objet `crypto` déjà présent. verifySecurePkce contrôle ensuite le vecteur de la RFC 7636 : en cas
+  // d'échec, l'inscription, le mot de passe oublié et le renvoi restent refusés proprement.
+  installWebCrypto(expoCryptoProvider(ExpoCrypto as unknown as ExpoCryptoLike), globalThis, { replace: true });
   const securePkce = createPkceGate(() => verifySecurePkce(globalThis, { requireNativeProvider: true }));
   // Le client d'origine garde la session (stockage, rafraîchissement) ; les services n'en voient que
   // la version verrouillée : aucune écriture ne part du téléphone hors de la politique en cours.
-  const gated = createWriteGatedClient(db, MOBILE_WRITE_POLICY);
-  const overrides = createSupabaseServices(gated, { config: reading.config, contracts: MOBILE_ENABLED_CONTRACTS, securePkce });
+  // Une politique « essai seulement » ne s'applique qu'au projet radiza-essai ; ailleurs, G2.
+  const gated = createWriteGatedClient(db, effectiveWritePolicy(MOBILE_WRITE_POLICY, reading.config.url));
+  // Changement du mot de passe : le vérificateur (client temporaire sans session persistée) n'existe que
+  // si la politique effective ouvre la mise à jour du mot de passe ; sous G2, aucune vérification ne part.
+  const passwordWritesOpen = effectiveWritePolicy(MOBILE_WRITE_POLICY, reading.config.url).auth.includes("updateUser");
+  const verifyPassword = passwordWritesOpen ? createPasswordVerifier(reading.config) : undefined;
+  const overrides = createSupabaseServices(gated, { config: reading.config, contracts: MOBILE_ENABLED_CONTRACTS, securePkce, verifyPassword });
   return { services: composeServices(base, overrides), config: "ready" };
 }

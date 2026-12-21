@@ -250,13 +250,20 @@ DO $$ DECLARE v uuid; BEGIN
   PERFORM set_config('essai.c28', v::text, true);
   PERFORM set_config('essai.t28', 'accepté', true);
 EXCEPTION WHEN OTHERS THEN PERFORM set_config('essai.t28', SQLERRM, true); PERFORM set_config('essai.c28', '', true); END $$;
--- Non-régression W1 : l'écriture directe d'un membre reste permise (aucun droit retiré par MP-4).
+-- Écriture directe d'un membre : permise avant D-26, refusée après la 047 (lot Web 3b).
 DO $$ BEGIN
   INSERT INTO public.campaigns (company_id, production_id, product_id, title, marketable_quantity, unit, unit_price, currency, start_date, status)
   VALUES ('00000000-0410-4000-9000-0000000000a1', '00000000-0410-4000-c000-0000000000a1', '00000000-0410-4000-b000-000000000001',
           'MP-4 écriture directe', 10, 'tonne', 400, 'USD', current_setting('essai.j0')::date, 'draft');
   PERFORM set_config('essai.t29', 'accepté', true);
 EXCEPTION WHEN OTHERS THEN PERFORM set_config('essai.t29', SQLERRM, true); END $$;
+-- Après la 047, les 10 t de l'essai 29 sont engagées par MP-4, pour garder les volumes de l'essai 30.
+DO $$ BEGIN
+  IF current_setting('essai.t29') LIKE 'Une campagne se crée uniquement%' THEN
+    PERFORM public.create_campaign_with_destinations('00000000-0410-4000-c000-0000000000a1',
+      current_setting('essai.champs')::jsonb || '{"title":"MP-4 écriture directe (par MP-4)","marketable_quantity":10}', NULL, current_setting('essai.dest')::jsonb);
+  END IF;
+END $$;
 -- A3 par le déclencheur : 30 + 40 + 10 = 80 engagés sur 100 ; 25 de plus refusés, rien n'est créé.
 DO $$ BEGIN
   PERFORM public.create_campaign_with_destinations('00000000-0410-4000-c000-0000000000a1',
@@ -321,7 +328,8 @@ INSERT INTO resultats (controle, obtenu, ok) VALUES
   ('24 Province illisible', current_setting('essai.t24'), current_setting('essai.t24') = 'Le format des destinations transmises est invalide.'),
   ('25 Production d''une autre société (publique)', current_setting('essai.t25'), current_setting('essai.t25') = 'La production sélectionnée est introuvable ou n''appartient pas à votre exploitation.'),
   ('26 D2 : production en culture (libellé du Web)', current_setting('essai.t26'), current_setting('essai.t26') = 'Une campagne ne peut être créée ou ouverte que sur une production récoltée (statut actuel de la production : en culture).'),
-  ('29 Non-régression W1 : écriture directe d''un membre permise', current_setting('essai.t29'), current_setting('essai.t29') = 'accepté'),
+  ('29 Écriture directe d''un membre : permise avant D-26, refusée après (047)', current_setting('essai.t29'),
+   current_setting('essai.t29') IN ('accepté', 'Une campagne se crée uniquement par le formulaire de création de campagne.')),
   ('31 Atomicité : dépôt refusé par la base (22001)', current_setting('essai.t31'), current_setting('essai.t31') = '22001'),
   ('32 Société B sur la production publique de A : refus sans volume révélé', current_setting('essai.t32'),
    current_setting('essai.t32') = 'La production sélectionnée est introuvable ou n''appartient pas à votre exploitation.'),

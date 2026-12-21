@@ -197,7 +197,7 @@ test("commande depuis une proposition : quantité et devise de la proposition, p
 test("composition : fiches des sociétés et commandes du Revendeur branchées sur Supabase quand l'application est configurée", () => {
   assert.ok(supa.MOBILE_ENABLED_CONTRACTS.includes("companies"));
   assert.ok(supa.MOBILE_ENABLED_CONTRACTS.includes("orders"));
-  assert.ok(!supa.MOBILE_ENABLED_CONTRACTS.includes("onboarding"), "onboarding : attend MP-2");
+  assert.ok(supa.MOBILE_ENABLED_CONTRACTS.includes("onboarding"), "onboarding : MP-2 appliquée (ADR-098), écriture au verrou");
   const f = fakeDb();
   const cfg = { url: "https://exemple.invalid", anonKey: "cle-essai", webUrl: "https://web.exemple.invalid" };
   const selected = supa.createSupabaseServices(f.client, { config: cfg, contracts: ["companies", "orders"] });
