@@ -8,7 +8,8 @@ import { readFileSync } from "node:fs";
 const lire = (chemin: string) => readFileSync(chemin, "utf8").replace(/\r\n/g, "\n");
 
 const ACTIONS = lire("src/lib/actions/accountDeletion.ts");
-const MIGRATION = lire("supabase/pending/20261218000051_d23_suppression_compte.sql");
+// Appliquée en production pendant P2 (ADR-108, 2026-12-21), rangée dans supabase/migrations sans modification.
+const MIGRATION = lire("supabase/migrations/20261218000051_d23_suppression_compte.sql");
 
 test("écritures uniquement par les fonctions de la 051, jamais directement dans la table", () => {
   assert.match(ACTIONS, /rpc\("request_account_deletion"/);

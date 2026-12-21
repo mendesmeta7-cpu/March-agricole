@@ -59,7 +59,7 @@ test("porte G2 : politique figée, aucune écriture ouverte (tables, fonctions, 
 });
 
 test("fonctions de lecture transmises : exactement cinq, toutes employées par le mobile, aucune écriture dans leur définition", () => {
-  // company_local_today (045, MP-1) ajoutée le 2026-12-19 : préparée dans supabase/pending/, appliquée sur l'essai.
+  // company_local_today (045, MP-1) ajoutée le 2026-12-19 ; la 045 est appliquée en production depuis le 2026-12-21 (P2, ADR-108).
   // auth_user_has_password (AUTH-6, déjà en production) ajoutée le 2026-12-19 : changement du mot de passe.
   assert.deepEqual([...gate.READ_ONLY_RPCS].sort(), ["auth_user_has_password", "company_local_today", "get_campaigns_available_quantity", "get_productions_campaign_availability", "lookup_order_for_delivery"]);
   const code = serviceFiles.map((f) => read(`../src/services/supabase/${f}`)).join("\n");

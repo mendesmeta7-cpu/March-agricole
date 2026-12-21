@@ -1,5 +1,5 @@
 {
-  "source": "Relevé en lecture seule de pg_proc (schéma public, fonctions appelables) sur le projet de production, 2026-12-14, après MP-3b (historique 44 = 44 fichiers, ADR-100) ; lot E, ADR-101. Aucune valeur secrète.",
+  "source": "Relevé en lecture seule de pg_proc (schéma public, fonctions appelables) sur le projet de production, 2026-12-21, après P2 (historique 53 = 53 fichiers, ADR-108). Les 41 fonctions du relevé précédent (2026-12-14, lot E, ADR-101) sont identiques ; 6 fonctions nouvelles (045, 050, 051). Aucune valeur secrète.",
   "champs": {
     "args": "paramètres d'entrée, dans l'ordre",
     "defaults": "nombre de derniers paramètres ayant une valeur par défaut",
@@ -54,6 +54,15 @@
       "volatility": "stable"
     },
     {
+      "name": "cancel_account_deletion_request",
+      "args": [],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "volatile"
+    },
+    {
       "name": "cancel_demand",
       "args": [
         "p_demand_id"
@@ -84,6 +93,28 @@
       "anon": false,
       "authenticated": false,
       "volatility": "volatile"
+    },
+    {
+      "name": "company_demand_trend",
+      "args": [
+        "p_company_id"
+      ],
+      "defaults": 0,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "stable"
+    },
+    {
+      "name": "company_local_today",
+      "args": [
+        "p_company_id"
+      ],
+      "defaults": 0,
+      "securityDefiner": false,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "stable"
     },
     {
       "name": "complete_user_onboarding",
@@ -358,6 +389,18 @@
       "volatility": "stable"
     },
     {
+      "name": "local_date_at",
+      "args": [
+        "p_timezone",
+        "p_instant"
+      ],
+      "defaults": 0,
+      "securityDefiner": false,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "stable"
+    },
+    {
       "name": "lookup_order_for_delivery",
       "args": [
         "p_identifier"
@@ -402,6 +445,19 @@
       "volatility": "volatile"
     },
     {
+      "name": "process_account_deletion",
+      "args": [
+        "p_request_id",
+        "p_decision",
+        "p_note"
+      ],
+      "defaults": 1,
+      "securityDefiner": true,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "volatile"
+    },
+    {
       "name": "reopen_campaign",
       "args": [
         "p_campaign_id",
@@ -410,6 +466,17 @@
       ],
       "defaults": 2,
       "securityDefiner": false,
+      "anon": false,
+      "authenticated": true,
+      "volatility": "volatile"
+    },
+    {
+      "name": "request_account_deletion",
+      "args": [
+        "p_reason"
+      ],
+      "defaults": 1,
+      "securityDefiner": true,
       "anon": false,
       "authenticated": true,
       "volatility": "volatile"

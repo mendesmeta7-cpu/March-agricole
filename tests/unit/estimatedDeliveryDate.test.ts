@@ -43,7 +43,8 @@ test("sans date, rien à vérifier ; fuseau de la province inconnu → refus exp
 });
 
 test("messages identiques à ceux de la migration 045 (guard_demand_response_write)", () => {
-  const sql = readFileSync("supabase/pending/20261218000045_mp1_date_livraison_estimee.sql", "utf8");
+  // Appliquée en production pendant P2 (ADR-108, 2026-12-21), rangée dans supabase/migrations.
+  const sql = readFileSync("supabase/migrations/20261218000045_mp1_date_livraison_estimee.sql", "utf8");
   assert.ok(sql.includes(ESTIMATED_DELIVERY_PAST_MESSAGE.replace(/'/g, "''")), "message de date passée");
   assert.ok(sql.includes(ESTIMATED_DELIVERY_NO_TIMEZONE_MESSAGE.replace(/'/g, "''")), "message de fuseau manquant");
 });

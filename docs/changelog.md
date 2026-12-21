@@ -3,6 +3,23 @@
 
 Toutes les modifications notables apportées à ce projet sont consignées dans ce document de manière chronologique.
 
+## [MISE-EN-PRODUCTION-P2] - 2026-12-21
+### Neuf Migrations Appliquées en Production (Historique 53)
+
+* Migrations appliquées une par une, chacune autorisée par le porteur du projet, par `execute_sql` : préalables en lecture seule, application en une transaction, contrôles, puis ligne d'historique. Ordre : 045 (date de livraison estimée), 046 (fuseaux des 26 provinces), 047 (création et ouverture des campagnes, D-26), 048 (accents des messages de report), 049 (type de revendeur sans valeur par défaut), 050 (tendance des demandes), 051 (demandes de suppression de compte), 053 (minimisation des données), 036 (retrait de la colonne héritée des notes du catalogue).
+* Historique de production : 53 lignes. Advisor de sécurité : 1/45/1, les 4 avertissements de plus étant attendus.
+* Dépôt : les 9 fichiers rangés sans modification dans `supabase/migrations` (53 fichiers) ; retours arrière conservés dans `supabase/pending` ; la 052 reste préparée pour P4.
+* Référence des signatures de production relevée de nouveau (47 fonctions, les 41 précédentes identiques) ; tests adaptés. Web 268/268, mobile 425/425, TypeScript 0.
+* Voir ADR-108 et pilotage § 30.7.
+
+## [MISE-EN-PRODUCTION-P1] - 2026-12-21
+### Commit Vérifié et Sauvegarde Complète de la Production
+
+* Commit `3781f59` (par le porteur du projet) vérifié en lecture seule : 216 changements attendus, branche synchronisée avec GitHub, aucun changement restant.
+* Sauvegarde complète de la production `2026-12-21_005642Z` avec le kit A : base (69 tables, 1 015 lignes, historique 44), 18 fichiers sur 18, fiches de configuration remplies et scellées, vérification A3 conforme ; copie du conteneur sur D: identique.
+* Kit de sauvegarde : connexion par le Session pooler, le poste n'ayant plus d'IPv6 ; paramètres d'origine conservés.
+* Aucune modification de la production.
+
 ## [MISE-EN-PRODUCTION-P0] - 2026-12-21
 ### Plan de Mise en Production P0 à P8 Validé ; P0 Terminé sur l'Essai
 

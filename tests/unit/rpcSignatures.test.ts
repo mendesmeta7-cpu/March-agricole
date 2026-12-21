@@ -1,6 +1,7 @@
 // Lot E (2026-12-14, ADR-101) : chaque appel de fonction Supabase du Web et du mobile est confronté
 // aux signatures réelles de production (tests/fixtures/rpc-signatures-production.json, relevé en
-// lecture seule de pg_proc le même jour, historique 44 = 44 fichiers). Un nom inconnu ou une clé
+// lecture seule de pg_proc ; relevé de nouveau le 2026-12-21 après P2, historique 53 = 53 fichiers,
+// ADR-108 : 47 fonctions, les 41 du lot E inchangées). Un nom inconnu ou une clé
 // en trop fait échouer PostgREST (PGRST202) ; un paramètre sans défaut oublié aussi. Le test vérifie
 // aussi que les migrations du dépôt définissent ces fonctions avec les mêmes paramètres, et que les
 // fonctions de lecture ouvertes par le verrou mobile (READ_ONLY_RPCS) existent et n'écrivent rien.
@@ -166,8 +167,8 @@ const ENVELOPPES = [
 
 test("signatures : la référence de production est complète et lisible", () => {
   assert.match(REFERENCE.source, /lecture seule/);
-  assert.equal(REFERENCE.functions.length, 41);
-  assert.equal(SIGNATURES.size, 41, "un seul exemplaire par nom (aucune surcharge)");
+  assert.equal(REFERENCE.functions.length, 47);
+  assert.equal(SIGNATURES.size, 47, "un seul exemplaire par nom (aucune surcharge)");
   for (const f of REFERENCE.functions) {
     assert.ok(f.args.every((a) => /^p_\w+$/.test(a)), `${f.name} : paramètres p_…`);
     assert.ok(f.defaults >= 0 && f.defaults <= f.args.length, `${f.name} : défauts`);
@@ -176,8 +177,8 @@ test("signatures : la référence de production est complète et lisible", () =>
 
 /**
  * Lot Web 3b-3c (ADR-106, 2026-12-18) : fonctions créées par les migrations en attente
- * (supabase/pending), pas encore appliquées en production. Le Web qui les appelle ne se déploie
- * qu'après leur application ; la référence de production sera alors relevée de nouveau.
+ * (supabase/pending), pas encore appliquées en production. Depuis P2 (ADR-108, 2026-12-21), les
+ * fonctions de ces lots sont en production et dans la référence ; seule la 052 reste en attente.
  */
 function signaturesEnAttente(): Map<string, Signature> {
   const dossier = "supabase/pending";
@@ -204,17 +205,24 @@ function signaturesEnAttente(): Map<string, Signature> {
   return resultat;
 }
 
-test("signatures : les fonctions des migrations en attente appelées par le Web sont exactement celles prévues", () => {
+test("signatures : aucune fonction appelée par le Web ou le mobile n'attend une migration (P2 appliquée)", () => {
   const enAttente = signaturesEnAttente();
   const appelees = [...new Set(appels().trouves.map((a) => a.fonction).filter((n) => enAttente.has(n)))].sort();
-  assert.deepEqual(appelees, [
+  assert.deepEqual(appelees, []);
+  // Les fonctions des lots Web 3b-3c sont maintenant dans la référence de production.
+  for (const nom of [
     "cancel_account_deletion_request",
     "company_demand_trend",
     "company_local_today",
+    "local_date_at",
     "process_account_deletion",
     "request_account_deletion",
-  ]);
-  for (const nom of appelees) assert.ok(enAttente.get(nom)?.authenticated, `${nom} : exécutable par un compte connecté`);
+  ]) {
+    const sig = SIGNATURES.get(nom);
+    assert.ok(sig, `${nom} : présente en production`);
+    assert.equal(sig.anon, false, `${nom} : fermée au visiteur`);
+    assert.equal(sig.authenticated, true, `${nom} : exécutable par un compte connecté`);
+  }
 });
 
 test("signatures : chaque appel du Web et du mobile correspond à une fonction réelle et à ses paramètres", () => {
@@ -314,7 +322,7 @@ function derniereDefinition(
   return resultat;
 }
 
-test("signatures : les migrations du dépôt définissent les 41 fonctions avec les paramètres de la production", () => {
+test("signatures : les migrations du dépôt définissent les 47 fonctions avec les paramètres de la production", () => {
   for (const f of REFERENCE.functions) {
     const def = derniereDefinition(f.name);
     assert.ok(def, `${f.name} : définition absente de supabase/migrations`);
@@ -327,9 +335,8 @@ test("signatures : les lectures ouvertes par le verrou mobile existent et n'écr
   const bloc = /export const READ_ONLY_RPCS\s*=\s*\[([^\]]*)\]/.exec(verrou);
   assert.ok(bloc, "READ_ONLY_RPCS lisible");
   const lectures = [...bloc[1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
-  // company_local_today (045, MP-1) ouverte le 2026-12-19 pour la date de livraison estimée du mobile :
-  // migration en attente, appliquée sur l'essai seulement. Aucune version du mobile visant la
-  // production avant l'application de la 045 en production (dépendance consignée au pilotage).
+  // company_local_today (045, MP-1) ouverte le 2026-12-19 pour la date de livraison estimée du mobile ;
+  // la 045 est appliquée en production depuis le 2026-12-21 (P2, ADR-108).
   // auth_user_has_password (AUTH-6, en production) ouverte le 2026-12-19 : changement du mot de passe du mobile.
   assert.deepEqual(lectures.sort(), [
     "auth_user_has_password",
@@ -338,12 +345,11 @@ test("signatures : les lectures ouvertes par le verrou mobile existent et n'écr
     "get_productions_campaign_availability",
     "lookup_order_for_delivery",
   ]);
-  const enAttente = signaturesEnAttente();
-  assert.deepEqual(lectures.filter((nom) => !SIGNATURES.has(nom)), ["company_local_today"], "seule lecture hors production");
+  assert.deepEqual(lectures.filter((nom) => !SIGNATURES.has(nom)), [], "toutes les lectures existent en production");
   for (const nom of lectures) {
-    const sig = SIGNATURES.get(nom) ?? enAttente.get(nom);
+    const sig = SIGNATURES.get(nom);
     assert.ok(sig?.authenticated, `${nom} : exécutable par un compte connecté`);
-    const def = SIGNATURES.has(nom) ? derniereDefinition(nom) : derniereDefinition(nom, "supabase/pending");
+    const def = derniereDefinition(nom);
     assert.ok(def && def.corps.length > 0, `${nom} : corps lu`);
     assert.ok(!/\b(INSERT\s+INTO|UPDATE\s+public\.|DELETE\s+FROM|PERFORM\s+public\.notify)/i.test(def.corps), `${nom} : aucune écriture`);
   }
