@@ -15,6 +15,7 @@
  * Module pur, testé par tests/company-catalog.test.mjs.
  */
 import { groupQuantitiesByUnit, type UnitTotal } from "./marketDemands";
+import type { PhotoFile } from "./photo";
 import { DEFAULT_UNIT, UNIT_OPTIONS, unitOptionLabel, unitOptionsWithCurrent, type UnitOption } from "./units";
 
 /** Référence du référentiel national (products, is_global = true, is_active = true). */
@@ -34,7 +35,7 @@ export interface CompanyProductItem {
   /** Dénomination propre à la société. */
   customName: string | null;
   description: string | null;
-  /** Photo propre à la société (affichée si elle existe ; jamais téléversée depuis le mobile). */
+  /** Photo propre à la société (affichée si elle existe ; envoyée depuis le mobile depuis le 2026-12-19). */
   imageUrl: string | null;
   unit: string | null;
   isActive: boolean;
@@ -122,19 +123,25 @@ export const CATALOG_TEXTS = {
     nowActive ? `« ${name} » a été réactivé dans votre société.` : `« ${name} » a été archivé.`,
   statusFailed: "Impossible de mettre à jour le statut du produit.",
   // Photo et notes internes : non disponibles sur le mobile (texte propre au mobile).
-  unavailableTitle: "Photo et notes internes",
+  unavailableTitle: "Notes internes",
   unavailableDescription:
-    "La photo propre et les notes internes ne sont pas encore disponibles dans l'application mobile. La photo du référentiel reste utilisée.",
+    "Les notes internes de votre équipe se consultent et se modifient depuis Radiza Web ; l'application mobile ne les lit ni ne les modifie.",
+  // Photo propre (textes du Web, EditProductDrawer).
+  photoCustom: "Photo propre à votre société",
+  photoDefault: "L'image du catalogue commun s'applique tant qu'aucune photo propre n'est téléversée.",
+  photoRemove: "Rétablir visuel catalogue",
 } as const;
 
 /** Textes de l'ajout (AddProductDrawer). */
 export const ADD_PRODUCT_TEXTS = {
   title: "Ajouter un produit à votre société",
   stepSearch: "Étape 1 sur 2 : Recherchez et sélectionnez le produit dans le référentiel officiel.",
-  // Le Web ajoute « et votre photo » : la photo n'est pas disponible sur le mobile.
-  stepConfigure: "Étape 2 sur 2 : Personnalisez l'unité de mesure et votre dénomination.",
+  stepConfigure: "Étape 2 sur 2 : Personnalisez l'unité de mesure, votre dénomination et votre photo.",
   configureTitle: (name: string) => `Configurer : ${name}`,
   customTitle: "Créer un produit personnalisé privé",
+  // Photo (textes du Web, AddProductDrawer et EditProductDrawer).
+  photo: "Photo personnalisée de votre société",
+  photoHelper: "Cette photo est propre à votre société et n'écrase JAMAIS l'image officielle du catalogue commun.",
   customHint: "Ce produit sera strictement privé et utilisable uniquement par votre société.",
   searchPlaceholder: "Rechercher par nom (ex: Maïs, Tomate, Manioc, Haricot...)",
   allCategories: (count: number) => `Toutes (${count})`,
@@ -288,6 +295,8 @@ export interface AssociateProductInput {
   customName: string | null;
   description: string | null;
   unit: string;
+  /** Photo propre à la société (facultative), choisie sur le téléphone. */
+  photo?: PhotoFile | null;
 }
 
 export interface CustomProductInput {
@@ -297,6 +306,8 @@ export interface CustomProductInput {
   productDescription: string | null;
   customName: string | null;
   companyDescription: string | null;
+  /** Image du produit (facultative). */
+  photo?: PhotoFile | null;
 }
 
 export interface UpdateCompanyProductInput {
@@ -304,6 +315,10 @@ export interface UpdateCompanyProductInput {
   customName: string | null;
   description: string | null;
   unit: string;
+  /** Nouvelle photo propre (facultative) ; l'emporte sur `removePhoto`. */
+  photo?: PhotoFile | null;
+  /** Retirer la photo propre (l'image du référentiel s'affiche alors). */
+  removePhoto?: boolean;
 }
 
 export const CATALOG_ERRORS = {

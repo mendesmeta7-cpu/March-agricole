@@ -424,3 +424,25 @@ Procédure transactionnelle `SECURITY DEFINER` créant une commande ferme depuis
 * `company_products` reçoit la contrainte unique `company_products_id_company_id_key (id, company_id)`, cible de la clé composite.
 * Après la 035, `company_products.notes` reste présente mais toujours vide (`company_products_notes_legacy_empty`, déclencheur `trg_company_products_divert_legacy_notes`) ; la 036 la supprime.
 * Entités inchangées : un produit d'une société (`company_products`) reste distinct de sa note interne, qui n'est ni une production, ni une campagne, ni une commande.
+
+---
+
+## 6. OBJETS PRÉPARÉS PAR LES MIGRATIONS 045 À 052 (2026-12-18 — NON APPLIQUÉES, ADR-106)
+
+*Fichiers dans `supabase/pending/`. **Appliquées sur `radiza-essai` le 2026-12-18 (ADR-106, suite) ; pas en production** : rien de ce qui suit n'existe en production tant que la migration n'y est pas appliquée. La 036 (retrait de `company_products.notes`) est aussi appliquée sur l'essai.*
+
+| Migration | Objet | Description |
+| :--- | :--- | :--- |
+| 045 | `provinces.timezone` TEXT NULL | Nom IANA du fuseau de la province ; déclencheur de validation (nom présent dans `pg_timezone_names`). |
+| 045 | `local_date_at(fuseau, instant)` | Date locale d'un instant dans un fuseau. |
+| 045 | `company_local_today(société)` | Date du jour dans le fuseau de la province de la société ; NULL si le fuseau manque. |
+| 045 | `demand_responses.estimated_delivery_date` DATE NULL | Date de livraison estimée d'une proposition (BR-DEM-06). |
+| 046 | Données | Fuseau des 26 provinces (`Africa/Kinshasa`, `Africa/Lubumbashi`). |
+| 047 | `guard_campaign_insert_path` + déclencheur | Insertion de campagne par un client admise seulement depuis MP-4. |
+| 047 | `notify_on_campaign_activation` + déclencheur différé | Notification des revendeurs dans la transaction d'ouverture. |
+| 049 | `resellers.reseller_type` | Valeur par défaut retirée (NOT NULL et CHECK conservés). |
+| 050 | `company_demand_trend(société)` | Totaux de demandes par périmètre, mois, produit et unité (SECURITY DEFINER). |
+| 051 | `account_deletion_requests` | `id`, `user_id` → profiles (CASCADE), `status` (`pending`, `processed`, `rejected`, `cancelled`), `reason` (≤ 1000), `requested_at`, `processed_at` (nul si et seulement si `pending`), `processed_by` → profiles (SET NULL), `admin_note` (≤ 1000) ; une seule demande `pending` par compte (index unique partiel). |
+| 051 | `request_account_deletion`, `cancel_account_deletion_request`, `process_account_deletion` | Cycle de la demande ; anonymisation à l'exécution (BR-ACC-01). |
+| 053 (préparée, **non appliquée**) | `process_account_deletion` | Remplacée à l'identique, avec deux effacements de plus : téléphone, e-mail et adresse de la société dont l'utilisateur était le dernier membre ; adresse de livraison et note du revendeur dans ses commandes passées (BR-ACC-01, minimisation du 2026-12-19). |
+| 052 | Politique `public_assets_insert_auth` | Deuxième segment du chemin = société de l'appelant. |

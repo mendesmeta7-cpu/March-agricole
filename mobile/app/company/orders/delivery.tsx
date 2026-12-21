@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Calendar, CheckCircle2, Layers, MapPin, PackageCheck, QrCode, Search, Store } from "lucide-react-native";
 
 import { StatusBadge } from "@/components/business";
-import { failureNotice, type ActionNotice } from "@/components/company";
+import { failureNotice, QrScannerModal, type ActionNotice } from "@/components/company";
 import { DetailSection } from "@/components/reseller";
 import { AppText, BottomSheet, Button, Card, InfoRow, Screen, StatusNotice, TextField } from "@/components/ui";
 import {
@@ -49,9 +49,8 @@ function lookupNotice(error: ServiceError): ActionNotice {
  * seulement pour une commande « Prête » (BR-ORD-05-ter, BR-ORD-09, BR-ORD-10). La Société ne voit
  * jamais le QR (BR-ORD-07).
  *
- * Scan du QR par la caméra : il demande le module expo-camera, qui n'est pas installé (D-M6 : toute
- * nouvelle dépendance est soumise à l'accord du porteur du projet). En attendant, le numéro affiché
- * sous le QR du revendeur se saisit ici.
+ * Scan du QR par la caméra (expo-camera, autorisé le 2026-12-19, ADR-107) : le code lu part à la
+ * même recherche que le numéro saisi, nettoyée comme sur le Web. La saisie du numéro reste possible.
  */
 export default function DeliveryScreen() {
   const { reference } = useLocalSearchParams<{ reference?: string }>();
@@ -60,6 +59,7 @@ export default function DeliveryScreen() {
   const [inputError, setInputError] = useState<string | null>(null);
   const [lookup, setLookup] = useState<Lookup>({ status: "idle" });
   const [confirmed, setConfirmed] = useState<DeliveryConfirmation | null>(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const latest = useRef(0);
 
   const search = async (raw: string, byUser: boolean) => {
@@ -152,18 +152,25 @@ export default function DeliveryScreen() {
               label="Scanner un QR"
               variant="outline"
               fullWidth
-              disabled
-              leftIcon={<QrCode size={16} color={colors.textSecondary} />}
-              accessibilityHint="Indisponible dans cette version de l'application"
-              onPress={() => undefined}
+              disabled={lookup.status === "searching"}
+              leftIcon={<QrCode size={16} color={forest[700]} />}
+              accessibilityHint="Ouvre la caméra pour lire le QR code présenté par le revendeur"
+              onPress={() => setScannerOpen(true)}
             />
-            <AppText variant="caption" tone="muted">
-              Le scan par la caméra n'est pas encore disponible dans l'application. Saisissez le numéro inscrit sous le QR
-              code du revendeur.
-            </AppText>
           </View>
         </View>
       </Card>
+
+      <QrScannerModal
+        visible={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onScanned={(value) => {
+          setScannerOpen(false);
+          haptics.light();
+          setIdentifier(normalizeDeliveryIdentifier(value));
+          void search(value, true);
+        }}
+      />
 
       {lookup.status === "error" ? (
         <StatusNotice variant={lookup.notice.variant} title={lookup.notice.title} description={lookup.notice.description} />

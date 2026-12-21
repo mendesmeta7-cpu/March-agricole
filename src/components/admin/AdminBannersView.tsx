@@ -73,7 +73,7 @@ export default function AdminBannersView({ banners }: AdminBannersViewProps) {
             Bannières du tableau de bord revendeur ({banners.length})
           </h2>
           <p className="text-xs text-gray-500 mt-0.5">
-            Configurez les affiches du carrousel d&apos;accueil du tableau de bord revendeur avec visuels Cloudinary.
+            Configurez les affiches du carrousel d&apos;accueil du tableau de bord revendeur.
           </p>
         </div>
 
@@ -149,9 +149,8 @@ export default function AdminBannersView({ banners }: AdminBannersViewProps) {
 
               {/* Barre d'action */}
               <div className="px-4 py-2.5 bg-gray-50 border-t border-gray-100 flex items-center justify-between">
-                <span className="text-xs text-gray-500 font-mono truncate max-w-[200px]">
-                  ID : {banner.cloudinary_public_id || "N/A"}
-                </span>
+                {/* Lot UX 8 (ADM-05) : identifiant technique de l'image retiré de l'affichage */}
+                <span aria-hidden="true" />
 
                 <div className="flex items-center gap-1">
                   <button
@@ -202,7 +201,7 @@ export default function AdminBannersView({ banners }: AdminBannersViewProps) {
         }}
         onConfirm={confirmDelete}
         title="Supprimer la bannière ?"
-        description={bannerASupprimer ? `La bannière « ${bannerASupprimer.title} » sera supprimée. Son image Cloudinary sera également définitivement détruite.` : ""}
+        description={bannerASupprimer ? `La bannière « ${bannerASupprimer.title} » sera supprimée. Son image sera également définitivement supprimée.` : ""}
         confirmText="Supprimer"
         cancelText="Annuler"
         variant="destructive"

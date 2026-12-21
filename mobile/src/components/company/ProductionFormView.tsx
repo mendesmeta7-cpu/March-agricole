@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Alert, ScrollView, StyleSheet, View } from "react-native";
 import { usePreventRemove, useRouter } from "expo-router";
-import { Calendar, Camera, Info, Lock, Package, Sprout } from "lucide-react-native";
+import { Calendar, Info, Lock, Package, Sprout } from "lucide-react-native";
 
 import { AppText, Button, CheckboxField, SelectField, StatusNotice, TextField } from "@/components/ui";
 import {
@@ -20,6 +20,7 @@ import {
   type ProductionForm,
   type ProductionProductOption,
 } from "@/domain/companyProductions";
+import { PHOTO_MESSAGES, type PhotoFile } from "@/domain/photo";
 import type { ProductionStatus } from "@/domain/status";
 import { haptics } from "@/haptics";
 import { formatSeasonalPeriod } from "@/lib/season";
@@ -28,7 +29,8 @@ import { companyRoutes } from "@/navigation/companyRoutes";
 import { PreviewBanner } from "@/preview/PreviewBanner";
 import type { ServiceError } from "@/services";
 import { useServices } from "@/services/useServices";
-import { amber, colors, earth, forest, radius, spacing } from "@/theme";
+import { amber, colors, forest, radius, spacing } from "@/theme";
+import { PhotoPickerField } from "./PhotoPickerField";
 
 export interface ProductionFormViewProps {
   /** Produits actifs de la société. */
@@ -67,6 +69,7 @@ export function ProductionFormView({ products, production }: ProductionFormViewP
         }
   );
   const [errors, setErrors] = useState<ProductionErrors>({});
+  const [photo, setPhoto] = useState<PhotoFile | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<ServiceError | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -123,7 +126,7 @@ export function ProductionFormView({ products, production }: ProductionFormViewP
     setSubmitting(true);
     try {
       if (production) {
-        const result = await services.companyProductions.update(production.id, check.value);
+        const result = await services.companyProductions.update(production.id, { ...check.value, photo });
         setSubmitting(false);
         if (result.ok) {
           haptics.success();
@@ -136,7 +139,7 @@ export function ProductionFormView({ products, production }: ProductionFormViewP
         setSubmitError(result.error);
         return;
       }
-      const result = await services.companyProductions.create(check.value);
+      const result = await services.companyProductions.create({ ...check.value, photo });
       setSubmitting(false);
       if (result.ok) {
         haptics.success();
@@ -378,17 +381,18 @@ export function ProductionFormView({ products, production }: ProductionFormViewP
           onChangeText={(v) => set("description", v)}
           editable={!submitting}
         />
-        <View style={styles.photo}>
-          <View style={styles.row}>
-            <Camera size={16} color={earth[800]} />
-            <AppText variant="label" style={{ color: earth[900] }}>
-              {PRODUCTION_FORM_TEXTS.photoTitle}
-            </AppText>
-          </View>
-          <AppText variant="caption" tone="secondary">
-            {editing ? PRODUCTION_FORM_TEXTS.photoKept : PRODUCTION_FORM_TEXTS.photoText}
-          </AppText>
-        </View>
+        <PhotoPickerField
+          label={PRODUCTION_FORM_TEXTS.photoTitle}
+          helper={editing ? PRODUCTION_FORM_TEXTS.photoHelperEdit : PRODUCTION_FORM_TEXTS.photoHelperCreate}
+          currentUrl={production ? production.imageUrl : (products.find((p) => p.id === form.companyProductId)?.imageUrl ?? null)}
+          value={photo}
+          onChange={(next) => {
+            setPhoto(next);
+            if (!dirty) setDirty(true);
+          }}
+          sizeMessage={editing ? PHOTO_MESSAGES.productionPhotoEditTooLarge : PHOTO_MESSAGES.productionPhotoTooLarge}
+          disabled={submitting}
+        />
 
         {submitError ? (
           <StatusNotice
@@ -439,14 +443,6 @@ const styles = StyleSheet.create({
   periodAmber: { borderColor: amber[200], backgroundColor: amber[50] },
   months: { flexDirection: "row", gap: spacing.sm },
   visibility: { gap: spacing.xs },
-  photo: {
-    gap: spacing.xs,
-    padding: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: earth[200],
-    backgroundColor: earth[50],
-  },
   footer: {
     gap: spacing.xs,
     paddingHorizontal: spacing.lg,

@@ -18,8 +18,9 @@ INSERT INTO public.profiles (id, role, full_name, onboarding_status) VALUES
   ('00000000-0406-4000-8000-0000000000c1', 'reseller', 'Essai MP-6 revendeur acheteur', 'completed'),
   ('00000000-0406-4000-8000-0000000000d1', 'reseller', 'Essai MP-6 autre revendeur', 'completed'),
   ('00000000-0406-4000-8000-0000000000e1', 'admin', 'Essai MP-6 administration', 'completed');
-INSERT INTO public.resellers (id, business_name, country_id, province_id)
-SELECT x.id::uuid, x.nom, p.country_id, p.id
+-- Type explicite : le défaut 'wholesaler' est retiré par la 049 (lot Web 3b) ; même valeur qu'avant.
+INSERT INTO public.resellers (id, business_name, country_id, province_id, reseller_type)
+SELECT x.id::uuid, x.nom, p.country_id, p.id, 'wholesaler'
 FROM (SELECT * FROM public.provinces ORDER BY id LIMIT 1) AS p,
      (VALUES ('00000000-0406-4000-8000-0000000000c1', 'Revendeur acheteur MP-6'),
              ('00000000-0406-4000-8000-0000000000d1', 'Autre revendeur MP-6')) AS x(id, nom);

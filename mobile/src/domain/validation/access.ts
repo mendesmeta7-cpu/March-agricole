@@ -7,8 +7,12 @@
  */
 import type { AccountType, OnboardingSubmission, ResellerType } from "../access";
 
-/** Longueur minimale du mot de passe (inscription et réinitialisation sur le Web). */
-export const PASSWORD_MIN_LENGTH = 6;
+/**
+ * Longueur minimale du mot de passe, égale à celle du Web (src/lib/auth/authErrors.ts) et au réglage Auth
+ * « Minimum password length » (S-15) : 8 caractères depuis le 2026-12-18 (décision du propriétaire),
+ * sans règle de composition imposée. Alignée sur le mobile le 2026-12-19 (phase Mobile).
+ */
+export const PASSWORD_MIN_LENGTH = 8;
 
 /** Contrôle syntaxique léger repris de `requestPasswordResetAction`. */
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -46,7 +50,7 @@ export function validateSignUp(
       : "Veuillez renseigner votre nom et prénom, votre adresse email et votre mot de passe.";
   }
   if (input.password.length < PASSWORD_MIN_LENGTH) {
-    return "Le mot de passe doit contenir au moins 6 caractères.";
+    return `Le mot de passe doit contenir au moins ${PASSWORD_MIN_LENGTH} caractères.`;
   }
   if (!isValidEmail(input.email)) {
     return "L'adresse email saisie n'est pas valide.";

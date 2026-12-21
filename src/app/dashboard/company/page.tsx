@@ -21,7 +21,8 @@ import CompanyFinancialMetrics from "@/components/company/dashboard/CompanyFinan
 import CompanyFirstSteps from "@/components/company/dashboard/CompanyFirstSteps";
 import type { FirstStep } from "@/components/company/dashboard/CompanyFirstSteps";
 import { isConsumingReservation } from "@/lib/utils/stockRules";
-import { buildProvinceBreakdownByUnit } from "@/lib/utils/unitSeries";
+import { buildProvinceBreakdownByUnit, lastMonthKeysUntil } from "@/lib/utils/unitSeries";
+import { getCompanyLocalToday } from "@/lib/queries/companyLocalToday";
 import type { ProvinceUnitRow } from "@/lib/utils/unitSeries";
 import { settleRead } from "@/lib/utils/settleRead";
 import DataUnavailableNotice from "@/components/ui/DataUnavailableNotice";
@@ -77,9 +78,6 @@ export default async function CompanyDashboardPage() {
   // ─── Profil utilisateur ──────────────────────────────────────────────────────
   const userProfile = await getCurrentProfile();
 
-  const sixMonthsAgo = new Date();
-  sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
-
   // ─── Requêtes parallèles ─────────────────────────────────────────────────────
   const [
     productionsResult,
@@ -90,6 +88,7 @@ export default async function CompanyDashboardPage() {
     recentOrdersRead,
     financialOrdersResult,
     productsCountResult,
+    companyToday,
   ] = await Promise.all([
     supabase
       .from("productions")
@@ -120,13 +119,9 @@ export default async function CompanyDashboardPage() {
       `)
       .eq("company_id", companyId),
 
-    supabase
-      .from("demands")
-      .select("id, created_at, quantity, unit, product_id, products(id, name)")
-      .eq("status", "active")
-      .gte("created_at", sixMonthsAgo.toISOString())
-      .order("created_at", { ascending: true })
-      .limit(500),
+    // Lot UX 4B (ADR-106) : agrégat mensuel calculé par la base (fuseau de la société, 6 mois,
+    // périmètre D3, actives au sens D2), sans limite de 500 demandes ni donnée individuelle.
+    supabase.rpc("company_demand_trend", { p_company_id: companyId }),
 
     supabase
       .from("demands")
@@ -148,6 +143,8 @@ export default async function CompanyDashboardPage() {
       .from("company_products")
       .select("id", { count: "exact", head: true })
       .eq("company_id", companyId),
+    // Lot UX 4B : mois de l'axe du graphique, dans le fuseau de la société (comme l'agrégat).
+    getCompanyLocalToday(supabase, companyId),
   ]);
 
   // ─── Productions ─────────────────────────────────────────────────────────────
@@ -396,26 +393,36 @@ export default async function CompanyDashboardPage() {
   if (trendResult.error) {
     console.error("Erreur chargement tendance des demandes (dashboard):", trendResult.error);
   }
-  const demandsTrendRaw = trendResult.data || [];
+  type TrendRow = {
+    perimetre: string;
+    mois: string;
+    product_id: string | null;
+    product_name: string | null;
+    unit: string | null;
+    demand_count: number | string;
+    total_quantity: number | string | null;
+  };
+  const trendRows = ((trendResult.data as TrendRow[] | null) || []);
   const productsMap = new Map<string, string>();
-  demandsTrendRaw.forEach((d: any) => {
-    const prod = Array.isArray(d.products) ? d.products[0] : d.products;
-    if (prod?.id && prod?.name) productsMap.set(prod.id, prod.name);
+  trendRows.forEach((r) => {
+    if (r.product_id && r.product_name) productsMap.set(r.product_id, r.product_name);
   });
   const availableProducts = Array.from(productsMap.entries()).map(
     ([id, name]) => ({ id, name })
   );
-  const trendDemands: DemandTrendPoint[] = demandsTrendRaw.map((d: any) => {
-    const prod = Array.isArray(d.products) ? d.products[0] : d.products;
-    return {
-      date: d.created_at,
-      quantity: Number(d.quantity) || 0,
-      // Unité d'origine conservée (aucune unité supposée, aucune conversion).
-      unit: d.unit || "",
-      productId: d.product_id || prod?.id || "",
-      productName: prod?.name || "Produit",
-    };
+  const toTrendPoint = (r: TrendRow): DemandTrendPoint => ({
+    monthKey: r.mois,
+    quantity: Number(r.total_quantity) || 0,
+    count: Number(r.demand_count) || 0,
+    // Unité d'origine conservée (aucune unité supposée, aucune conversion).
+    unit: r.unit || "",
+    productId: r.product_id || "",
+    productName: r.product_name || "Produit",
   });
+  const trendActives = trendRows.filter((r) => r.perimetre === "actives").map(toTrendPoint);
+  const trendHistorique = trendRows.filter((r) => r.perimetre === "historique").map(toTrendPoint);
+  // Sans fuseau renseigné, la base calcule l'agrégat en UTC : même repli pour l'axe.
+  const trendMonthKeys = lastMonthKeysUntil(companyToday ?? new Date().toISOString().slice(0, 10), 6);
 
   // ─── Géographie demandes ─────────────────────────────────────────────────────
   // BR-FIN-04 : ventilation par (province, unité). Aucune addition entre unités
@@ -510,7 +517,7 @@ export default async function CompanyDashboardPage() {
   // ─── Rendu ───────────────────────────────────────────────────────────────────
   // Lot 6B (D2) : un graphique n'est masqué que si sa lecture a réussi et qu'il n'a aucune donnée ;
   // une lecture en échec garde l'état « indisponible » du graphique.
-  const showTrendChart = Boolean(trendResult.error) || trendDemands.length > 0;
+  const showTrendChart = Boolean(trendResult.error) || trendHistorique.length > 0;
   const showGeoChart = Boolean(geoResult.error) || provincesData.length > 0;
 
   // Lot 6B (NAV-07) : bandeau compact, premiers pas, actions urgentes, compteurs,
@@ -565,7 +572,9 @@ export default async function CompanyDashboardPage() {
         <div className={`grid grid-cols-1 ${showTrendChart && showGeoChart ? "xl:grid-cols-2" : ""} gap-6 items-start`}>
           {showTrendChart && (
             <CompanyDemandTrendChart
-              demands={trendDemands}
+              actives={trendActives}
+              historique={trendHistorique}
+              monthKeys={trendMonthKeys}
               availableProducts={availableProducts}
               unavailable={Boolean(trendResult.error)}
             />

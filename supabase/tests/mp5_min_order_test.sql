@@ -45,6 +45,9 @@ CREATE TEMP TABLE resultats (n serial, controle text, obtenu text, ok boolean);
 GRANT ALL ON resultats TO PUBLIC;
 GRANT USAGE ON SEQUENCE resultats_n_seq TO PUBLIC;
 SELECT set_config('essai.message', 'La quantité minimale de commande ne peut pas dépasser la quantité mise en vente.', true) IS NOT NULL;
+-- D-26 (047) : les insertions directes ci-dessous visent les déclencheurs de campagne ; le chemin de
+-- create_campaign_with_destinations est simulé (réglage local), sans effet avant la 047.
+SELECT set_config('radiza.creation_campagne', 'mp4', true) IS NOT NULL;
 
 -- ── Société A (propriétaire) ────────────────────────────────────────────────────────────────────
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0405-4000-8000-0000000000a1","role":"authenticated"}', true) IS NOT NULL;

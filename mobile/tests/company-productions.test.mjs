@@ -66,7 +66,7 @@ const web = [
 const MOBILE_ONLY = {
   PRODUCTION_TEXTS: new Set([]),
   PRODUCTION_DETAIL_TEXTS: new Set([]),
-  PRODUCTION_FORM_TEXTS: new Set(["photoText", "photoKept"]),
+  PRODUCTION_FORM_TEXTS: new Set(["photoHelperCreate", "photoHelperEdit"]),
   PRODUCTION_ERRORS: new Set([]),
 };
 
@@ -87,9 +87,14 @@ test("textes de la liste, de la carte, de la fiche et du formulaire repris du We
   }
 });
 
-test("textes propres au mobile : la photo n'est jamais présentée comme choisie depuis le téléphone", () => {
-  assert.match(PRODUCTION_FORM_TEXTS.photoText, /ne peut pas encore être choisie depuis l'application mobile/);
-  assert.match(PRODUCTION_FORM_TEXTS.photoText, /le serveur refuse l'enregistrement/);
+test("textes propres au mobile : photo facultative, image du produit reprise sinon, refus sans aucune image (ADR-107)", () => {
+  for (const text of [PRODUCTION_FORM_TEXTS.photoHelperCreate, PRODUCTION_FORM_TEXTS.photoHelperEdit]) {
+    assert.ok(text.startsWith("Format JPG, PNG ou WebP. Max 5 Mo."), "début repris du Web");
+    assert.ok(web.includes("Format JPG, PNG ou WebP. Max 5 Mo."));
+  }
+  assert.match(PRODUCTION_FORM_TEXTS.photoHelperCreate, /l'image du produit est reprise/);
+  assert.match(PRODUCTION_FORM_TEXTS.photoHelperCreate, /ne peut pas être enregistrée/);
+  assert.match(PRODUCTION_FORM_TEXTS.photoHelperEdit, /photographie actuelle est conservée/);
 });
 
 test("messages de verrouillage identiques à productionRules.ts, verrous conformes à getProductionChangeBlocker", async () => {

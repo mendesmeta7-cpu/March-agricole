@@ -2,6 +2,7 @@
 *Plateforme Numérique B2B de Mise en Relation et d’Intelligence du Marché Agricole*
 *Statut du document : Version 1.0 — Cadrage V1 Expérimentale*
 *Date : 2026-09-09*
+*Mise à jour du périmètre : 2026-12-18 (ADR-106) — scanner QR de livraison et application mobile Expo intégrés à la V1 ; alertes par e-mail applicatives classées futures.*
 
 ---
 
@@ -26,6 +27,8 @@ Le secteur agricole en Afrique subsaharienne — et particulièrement en Républ
 ## 2. OBJECTIF ET CADRAGE STRICT DE LA V1 EXPÉRIMENTALE
 
 Bien que le cahier des charges décrive un écosystème complet (paiements intégrés, abonnements, quotas, QR codes, logistique multi-étapes, IA prédictive, mobile natif), **l'implémentation actuelle est STRICTEMENT circonscrite à une V1 expérimentale**.
+
+> **Mise à jour du 2026-12-18 (ADR-106, décision du porteur du projet)** : deux éléments déjà construits et validés entrent dans le périmètre V1 — le **QR code de commande avec son scanner de confirmation de livraison** (migration 016, OBS-4, ADR-068 à ADR-071, lot mobile M4) et l'**application mobile Radiza** (Expo, React Native, TypeScript, ADR-067, lots M1 à M6). Les **alertes par e-mail applicatives** sont classées futures ; les e-mails d'authentification (confirmation, réinitialisation) restent dans la V1. Voir la matrice du § 9.
 
 ### La boucle de valeur V1
 La V1 vise à valider empiriquement la première boucle transactionnelle et relationnelle complète de la filière :
@@ -245,13 +248,15 @@ Pour garantir le respect des délais et la solidité de la V1, les fonctionnalit
 | **Paiement pawaPay / Mobile Money des abonnements** | ❌ REPORTÉ | 🔮 FUTUR | Le modèle d'essai gratuit de lancement dispense du paiement immédiat. |
 | **Système complet d'abonnement payant & facturation** | ❌ REPORTÉ | 🔮 FUTUR | Phase pilote ouverte pour générer l'adoption. |
 | **Quotas bloquants d'utilisation** | ❌ REPORTÉ | 🔮 FUTUR | Non requis pour valider les premières boucles réelles. |
-| **QR Codes de retrait et livraison** | ❌ REPORTÉ | 🔮 FUTUR | Remplacé en V1 par mise à jour manuelle des statuts de commande. |
+| **QR code de commande et scanner de confirmation de livraison** | ✅ INCLUS | - | Intégré à la V1 le 2026-12-18 (ADR-106) : déjà construit et validé (migration 016, OBS-4, scanner Web ADR-068 à ADR-071, lot mobile M4). La mise à jour manuelle des statuts reste disponible. |
 | **Logistique avancée & livraisons partielles multi-étapes** | ❌ REPORTÉ | 🔮 FUTUR | V1 gère la commande avec statut de livraison global. |
 | **Algorithmes de notation et scores de fiabilité (0-100)** | ❌ REPORTÉ | 🔮 FUTUR | Nécessite un volume préalable d'historique transactionnel réel. |
 | **IA prédictive de la demande & recommandations ML** | ❌ REPORTÉ | 🔮 FUTUR | Cahier des charges exige 6 à 24 mois de données historiques réelles. |
 | **Géospatial PostGIS complexe (polygones, isochrones)** | ❌ REPORTÉ | 🔮 FUTUR | Le filtrage relationnel hiérarchique (Pays > Province > Ville) suffit en V1. |
-| **Notifications multicanales externes (WhatsApp Cloud API)** | ❌ REPORTÉ | 🔮 FUTUR | En V1 : centre de notifications applicatif et alertes email simples. |
-| **Application Mobile Flutter** | ❌ REPORTÉ | 🔮 FUTUR | L'application web responsive Next.js couvre les besoins mobiles initiaux. |
+| **Notifications multicanales externes (WhatsApp Cloud API)** | ❌ REPORTÉ | 🔮 FUTUR | En V1 : centre de notifications applicatif seulement. |
+| **Alertes par e-mail applicatives (nouvelle commande, proposition, etc.)** | ❌ REPORTÉ | 🔮 FUTUR | Classées futures le 2026-12-18 (ADR-106). Les e-mails d'authentification (confirmation, réinitialisation) restent dans la V1. |
+| **Application mobile Radiza (Expo, React Native, TypeScript)** | ✅ INCLUS | - | Intégrée à la V1 le 2026-12-18 (ADR-106) ; remplace l'orientation Flutter (FUT-10, ADR-067). Espaces Société et Revendeur, lots M1 à M6. |
+| **Application mobile Flutter** | ❌ ABANDONNÉ | - | Remplacée par l'application Expo (ADR-067). |
 
 ---
 

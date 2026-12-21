@@ -19,18 +19,9 @@ const { generateRules } = require("tailwindcss/lib/lib/generateRules");
 const config = resolveConfig(loadConfig(path.join(ROOT, "tailwind.config.ts")));
 const context = createContext(config);
 
-// Composants importés nulle part, réservés au Lot 8 (retrait fichier par fichier) : non contrôlés.
-const FICHIERS_LOT_8 = new Set([
-  "src/components/company/EditCompanyProfileModal.tsx",
-  "src/components/demands/ResellerDemandSkeleton.tsx",
-  "src/components/notifications/NotificationsView.tsx",
-  "src/components/notifications/ResellerNotificationSkeleton.tsx",
-  "src/components/productions/ProductionFormModal.tsx",
-  "src/components/products/AddProductModal.tsx",
-  "src/components/products/EditProductModal.tsx",
-  "src/components/reseller/ResellerAvatarSection.tsx",
-  "src/components/reseller/ResellerProfileTerritoryCard.tsx",
-]);
+// Lot UX 8 (SYS-06, ADR-106, 2026-12-18) : les 9 composants importés nulle part ont été retirés,
+// avec CampaignFormModal, ProductionDrawer et ResellerLocationEditModal ; plus aucune exclusion.
+const FICHIERS_LOT_8 = new Set<string>([]);
 
 // Exceptions justifiées : classe, fichier, raison. Chacune doit rester présente (sinon, la retirer d'ici).
 // (L'exception « sm:animate-slide-in-down » du Toast est levée au Lot 5B : les animations de globals.css

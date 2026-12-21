@@ -6,6 +6,7 @@
  * Cette implémentation n'importe jamais `src/preview/` (aperçu de démonstration) : vérifié par test.
  */
 import type { Services } from "../contracts";
+import { createSupabaseAccountDeletionService } from "./accountDeletion";
 import { createSupabaseAuthService, type SupabaseAuthOptions } from "./auth";
 import { createSupabaseCampaignService } from "./campaigns";
 import { createSupabaseCompanyCampaignService } from "./companyCampaigns";
@@ -51,16 +52,19 @@ export type SupabaseContract =
   | "companyProducts"
   | "companyProductions"
   | "companyCampaigns"
-  | "marketDemands";
+  | "marketDemands"
+  | "accountDeletion";
 
 /**
  * Contrats branchés sur Supabase quand l'application est configurée (bootstrap.ts). Un contrat n'y
- * entre que si aucune migration en attente ne conditionne son usage par le mobile (pilotage § 4) :
- * - `onboarding` attend MP-2 (S-05 : finalisation de l'inscription durcie avant toute écriture mobile).
+ * entre que si aucune migration en attente ne conditionne son usage par le mobile (pilotage § 4).
+ * `onboarding` y entre le 2026-12-19 (phase Mobile) : MP-2 (S-05) est appliquée en production depuis
+ * le 2026-12-14 (ADR-098) et sur l'essai ; sa fonction d'écriture reste fermée par le verrou (G2).
  * Tous restent soumis à la porte G2 : aucune configuration n'est livrée avant elle.
  */
 export const MOBILE_ENABLED_CONTRACTS: readonly SupabaseContract[] = [
   "auth",
+  "onboarding",
   "geography",
   "notifications",
   "profile",
@@ -75,6 +79,9 @@ export const MOBILE_ENABLED_CONTRACTS: readonly SupabaseContract[] = [
   "companyProductions",
   "companyCampaigns",
   "marketDemands",
+  // Phase Mobile (2026-12-19) : demande de suppression de compte (D-23). Lecture de sa propre demande ;
+  // écritures par les fonctions de la 051, fermées par le verrou tant qu'aucune politique ne les ouvre.
+  "accountDeletion",
 ];
 
 export interface SupabaseServicesOptions {
@@ -84,6 +91,8 @@ export interface SupabaseServicesOptions {
   signOutScope?: SupabaseAuthOptions["signOutScope"];
   /** Vérification du PKCE (téléphone : fournisseur natif exigé, `bootstrap.ts`). */
   securePkce?: SupabaseAuthOptions["securePkce"];
+  /** Vérification du mot de passe actuel (fournie seulement si la politique ouvre le changement). */
+  verifyPassword?: SupabaseAuthOptions["verifyPassword"];
 }
 
 export function createSupabaseServices(db: DbClient, options: SupabaseServicesOptions): Partial<Services> {
@@ -94,6 +103,7 @@ export function createSupabaseServices(db: DbClient, options: SupabaseServicesOp
       passwordResetRedirectUrl: redirects.passwordReset,
       signOutScope: options.signOutScope,
       securePkce: options.securePkce,
+      verifyPassword: options.verifyPassword,
     }),
     onboarding: createSupabaseOnboardingService(db),
     geography: createSupabaseGeographyService(db),
@@ -110,6 +120,7 @@ export function createSupabaseServices(db: DbClient, options: SupabaseServicesOp
     companyProductions: createSupabaseCompanyProductionService(db),
     companyCampaigns: createSupabaseCompanyCampaignService(db, { webUrl: options.config.webUrl }),
     marketDemands: createSupabaseMarketDemandService(db),
+    accountDeletion: createSupabaseAccountDeletionService(db),
   };
   const selected: Partial<Services> = {};
   for (const name of options.contracts) Object.assign(selected, { [name]: available[name] });

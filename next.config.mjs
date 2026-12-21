@@ -63,6 +63,8 @@ const nextConfig = {
       // La règle générale ci-dessus remplaçait le `no-referrer` posé par la route. Next.js
       // retient la dernière règle qui définit une même clé : celle-ci doit rester après.
       { source: "/auth/confirm", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      // Lot Web 2 (2026-12-18) : même en-tête pour la vérification (POST et ses redirections).
+      { source: "/auth/confirm/verify", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
     ];
   },
 };

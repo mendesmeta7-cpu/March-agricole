@@ -1,0 +1,26 @@
+<!-- Radiza — modèle « Confirm signup » de Supabase Auth (lot Web 2, 2026-12-18).
+     Objet : Confirmez votre adresse e-mail — Radiza
+     Le lien ouvre la page /auth/confirm, qui affiche un bouton : l'aperçu automatique d'une
+     messagerie ne consomme donc pas le lien (N-2). -->
+<div style="margin:0;padding:24px 12px;background-color:#f9fafb;font-family:Arial,Helvetica,sans-serif;color:#111827;">
+  <div style="max-width:520px;margin:0 auto;background-color:#ffffff;border:1px solid #e5e7eb;border-radius:16px;padding:28px 24px;">
+    <p style="margin:0 0 20px;font-size:22px;font-weight:bold;color:#2f563d;">Radiza</p>
+    <h1 style="margin:0 0 12px;font-size:20px;color:#111827;">Confirmez votre adresse e-mail</h1>
+    <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#4b5563;">
+      Bienvenue sur Radiza. Pour activer votre compte, confirmez votre adresse e-mail en cliquant sur le bouton ci-dessous,
+      puis sur « Confirmer mon adresse e-mail » dans la page qui s'ouvre.
+    </p>
+    <p style="margin:0 0 24px;">
+      <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email"
+         style="display:inline-block;background-color:#2f563d;color:#ffffff;text-decoration:none;font-weight:bold;font-size:14px;padding:12px 20px;border-radius:12px;">
+        Confirmer mon adresse e-mail
+      </a>
+    </p>
+    <p style="margin:0 0 12px;font-size:12px;line-height:1.6;color:#6b7280;">
+      Ce lien ne sert qu'une fois et reste valable pendant une durée limitée.
+    </p>
+    <p style="margin:0;font-size:12px;line-height:1.6;color:#6b7280;">
+      Si vous n'avez pas créé de compte sur Radiza, ignorez simplement cet e-mail.
+    </p>
+  </div>
+</div>

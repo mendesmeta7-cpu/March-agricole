@@ -5,6 +5,7 @@ import { createDemandProposalAction } from "@/lib/actions/demands";
 import { Select } from "@/components/ui/Select";
 import { Send, AlertCircle, DollarSign, Scale, FileText, Info, CheckCircle2, Sprout } from "lucide-react";
 import { formatMoney, formatQuantityWithUnit } from "@/lib/utils/numberFormat";
+import EstimatedDeliveryDateField from "@/components/demands/EstimatedDeliveryDateField";
 
 interface CompanyProductionOption {
   id: string;
@@ -21,6 +22,8 @@ interface CompanyDemandProposalModalProps {
   demand: DemandItem | null;
   companyProductions: CompanyProductionOption[];
   onSuccess?: (message: string) => void;
+  /** MP-1 / D-12 (Z1) : date du jour de la société (fuseau de sa province) ; null → champ de date indisponible. */
+  deliveryDateToday?: string | null;
 }
 
 export default function CompanyDemandProposalModal({
@@ -29,6 +32,7 @@ export default function CompanyDemandProposalModal({
   demand,
   companyProductions,
   onSuccess,
+  deliveryDateToday = null,
 }: CompanyDemandProposalModalProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const [isPending, startTransition] = useTransition();
@@ -46,9 +50,9 @@ export default function CompanyDemandProposalModal({
   const [quantity, setQuantity] = useState(demand ? String(demand.quantity) : "");
   const [unitPrice, setUnitPrice] = useState("");
   const [currency, setCurrency] = useState("USD");
-  // Mission corrective A1 (2026-11-29) : le champ « Date / Délai estimé de disponibilité » est
-  // retiré : demand_responses n'a aucune colonne pour cette date, qui n'était jamais enregistrée.
-  // Son retour attend une migration (colonne dédiée), proposée dans docs/decisions-log.md.
+  // MP-1 (A1, ADR-106) : la date de livraison estimée revient avec la colonne
+  // demand_responses.estimated_delivery_date (migration 045), contrôlée par la base (D-12, Z1).
+  const [estimatedDeliveryDate, setEstimatedDeliveryDate] = useState("");
   const [message, setMessage] = useState("");
 
   const productionOptions = useMemo(() => {
@@ -276,6 +280,15 @@ export default function CompanyDemandProposalModal({
               Renseignez une quantité et un prix unitaire valides pour calculer le montant total.
             </div>
           )}
+
+          {/* MP-1 : date de livraison estimée (facultative ; champ désactivé → non transmis) */}
+          <EstimatedDeliveryDateField
+            id="proposal-estimated-delivery-date"
+            value={estimatedDeliveryDate}
+            onChange={setEstimatedDeliveryDate}
+            companyToday={deliveryDateToday}
+            disabled={isPending}
+          />
 
           {/* Message ou conditions */}
           <div className="space-y-1.5">

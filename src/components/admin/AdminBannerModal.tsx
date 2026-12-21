@@ -167,7 +167,7 @@ export default function AdminBannerModal({
           {/* Image Cloudinary */}
           <div>
             <label htmlFor="admin-banner-sortOrder" className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-              Image d&apos;arrière-plan (Cloudinary) {!isEditing && "*"}
+              Image d&apos;arrière-plan {!isEditing && "*"}
             </label>
 
             <div className="space-y-3">

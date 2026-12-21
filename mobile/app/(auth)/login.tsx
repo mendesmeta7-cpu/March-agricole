@@ -98,9 +98,14 @@ export default function LoginScreen() {
           editable={!submitting}
           error={formError}
         />
-        <Link href="/forgot-password" style={[styles.link, styles.forgot]}>
-          Mot de passe oublié ?
-        </Link>
+        <View style={styles.links}>
+          <Link href="/resend-confirmation" style={[styles.link, styles.small]}>
+            Renvoyer l'e-mail de confirmation
+          </Link>
+          <Link href="/forgot-password" style={[styles.link, styles.small]}>
+            Mot de passe oublié ?
+          </Link>
+        </View>
         <Button
           label="Se connecter"
           loading={submitting}
@@ -122,5 +127,6 @@ const styles = StyleSheet.create({
   header: { alignItems: "center", gap: spacing.md, paddingTop: spacing.xl },
   form: { gap: spacing.lg },
   link: { color: colors.primary, fontWeight: "600" },
-  forgot: { alignSelf: "flex-end", paddingVertical: spacing.sm, fontSize: 14 },
+  links: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: spacing.sm },
+  small: { paddingVertical: spacing.sm, fontSize: 14 },
 });

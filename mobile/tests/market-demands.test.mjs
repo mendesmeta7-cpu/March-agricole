@@ -3,6 +3,7 @@
 // (MarketDemandsAnalysisView, CompanyDemandDetailView, CompanyDemandProposalModal, unitSeries.ts et
 // createDemandProposalAction ; fichiers non modifiés).
 // Exécution : npm test.
+import "./helpers/aliases.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -35,13 +36,10 @@ import {
   responseHasTerms,
   responseWithoutTermsText,
 } from "../src/domain/marketDemands.ts";
-import {
-  PROPOSAL_MAX_VALUE,
-  PROPOSAL_MESSAGES,
-  parseProposalNumber,
-  proposalPreviewTotal,
-  validateProposal,
-} from "../src/domain/validation/proposal.ts";
+// Import dynamique, après le crochet d'alias : depuis le 2026-12-19 (MP-1, D-12), la validation
+// importe la règle de date (../estimatedDeliveryDate) et ./demand, sans extension.
+const { PROPOSAL_MAX_VALUE, PROPOSAL_MESSAGES, parseProposalNumber, proposalPreviewTotal, validateProposal } =
+  await import("../src/domain/validation/proposal.ts");
 
 // Module du Web chargé par une adresse calculée : TypeScript (npx tsc, réglages plus stricts du
 // mobile, noUncheckedIndexedAccess) ne le suit pas et ne vérifie que le code mobile.
@@ -254,6 +252,7 @@ test("contrôles de la proposition : messages du Web, valeur nettoyée", () => {
       unitPrice: 430.5,
       currency: "USD",
       message: "Sacs de 50 kg",
+      estimatedDeliveryDate: null,
     },
   });
   assert.equal(validateProposal({ ...draft, message: "   " }).value.message, null);

@@ -37,23 +37,7 @@ export function savedSelection(
   return id !== "" && optionIds.includes(id) ? id : "";
 }
 
-/**
- * Pays d'une demande sur une production : celui enregistré pour la société productrice
- * (`companies.country_id`, lu avec la production), sinon refus avec un message explicite.
- *
- * Depuis le lot E (2026-12-14), `createProductionDemandAction` n'appelle plus cette règle : la
- * fonction `create_production_demand` (MP-3a, appliquée le 2026-12-14, ADR-099) lit elle-même le
- * pays de la société et refuse avec le même message. La règle et le message restent ici comme
- * référence écrite, comparée à la fonction par les tests (missionA5PaysTypeRevendeur, w2DemandesRpc).
- */
-export function productionDemandCountry(
-  company: unknown
-): { ok: true; countryId: string } | { ok: false; error: string } {
-  const row: unknown = Array.isArray(company) ? company[0] : company;
-  const raw =
-    typeof row === "object" && row !== null ? (row as { country_id?: unknown }).country_id : undefined;
-  const countryId = typeof raw === "string" ? raw.trim() : "";
-  return countryId !== ""
-    ? { ok: true, countryId }
-    : { ok: false, error: PRODUCTION_DEMAND_COUNTRY_MISSING };
-}
+// productionDemandCountry, appelée par aucun code depuis le lot E (2026-12-14), est retirée au lot
+// Web 4 (ADR-106, décision 10 du 2026-12-18) : la fonction create_production_demand (MP-3a) lit
+// elle-même le pays de la société et refuse avec PRODUCTION_DEMAND_COUNTRY_MISSING, comparé à la
+// fonction SQL par le test missionA5PaysTypeRevendeur.

@@ -81,7 +81,8 @@ export async function updateCompanyProfileAction(
         return { error: "Le logo ne doit pas dépasser 5 Mo." };
       }
 
-      const filePath = `logos/${user.id}-${Date.now()}.${extension}`;
+      // MP-7a (D-14, 2026-12-18) : chemin {dossier}/{société}/{uuid}.{ext}, prêt pour le contrôle d'appartenance de MP-7b.
+      const filePath = `logos/${companyId}/${crypto.randomUUID()}.${extension}`;
 
       const { error: uploadError } = await supabase.storage
         .from("public-assets")

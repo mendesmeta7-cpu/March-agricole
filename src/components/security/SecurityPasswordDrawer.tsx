@@ -361,7 +361,7 @@ export default function SecurityPasswordDrawer({
               <Lock className="w-4 h-4 text-forest-700 shrink-0 mt-0.5" />
               <p className="text-xs text-gray-600 leading-relaxed">
                 Pour garantir la sécurité de vos transactions agricoles, choisissez un mot de passe unique
-                d&apos;au moins {PASSWORD_MIN_LENGTH} caractères associant lettres et chiffres.
+                d&apos;au moins {PASSWORD_MIN_LENGTH} caractères. Mêler lettres, chiffres et symboles le rend plus sûr.
               </p>
             </div>
           )}

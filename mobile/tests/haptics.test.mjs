@@ -368,6 +368,8 @@ test("retours haptiques limités aux résultats d'action et aux changements de s
     "src/components/company/CampaignWizard.tsx",
     "app/company/campaigns/reopen/[id].tsx",
     "app/company/campaigns/dates/[id].tsx",
+    // Phase Mobile, lot M7 (2026-12-19) : résultat du renvoi de l'e-mail de confirmation.
+    "app/(auth)/resend-confirmation.tsx",
   ]);
   for (const { path, text } of files) {
     if (path.startsWith("src/haptics/")) continue;

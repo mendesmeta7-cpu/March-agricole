@@ -1,6 +1,6 @@
 # RÈGLES DE COMPORTEMENT DE L'AGENT (AGENTS.md)
 *Memory Bank — Plateforme Agricole V1 Expérimentale*
-*Dernière mise à jour : 2026-11-29*
+*Dernière mise à jour : 2026-12-18*
 
 ---
 
@@ -63,7 +63,8 @@ Avant toute action ou modification future, l'agent doit impérativement respecte
 4. **Intégrité du schéma et versioning** :
    Toute modification de structure de base de données doit être formalisée sous la forme d'un script de migration SQL documenté et versionné.
 5. **Respect des fonctionnalités futures** :
-   Ne jamais anticiper de manière prématurée l'implémentation de fonctionnalités classées "Futures / Reportées" (pawaPay, abonnements payants, quotas bloquants, PostGIS complexe, QR codes de livraison, IA prédictive, application mobile Flutter).
+   Ne jamais anticiper de manière prématurée l'implémentation de fonctionnalités classées "Futures / Reportées" (pawaPay, abonnements payants, quotas bloquants, PostGIS complexe, IA prédictive, alertes par e-mail applicatives, notifications WhatsApp).
+   Depuis le 2026-12-18 (ADR-106), le **QR code de commande avec son scanner de livraison** et l'**application mobile Radiza (Expo)** font partie de la V1 ; l'orientation Flutter est abandonnée (ADR-067).
 
 ---
 

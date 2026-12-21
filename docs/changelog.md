@@ -3,6 +3,131 @@
 
 Toutes les modifications notables apportées à ce projet sont consignées dans ce document de manière chronologique.
 
+## [MISE-EN-PRODUCTION-P2] - 2026-12-21
+### Neuf Migrations Appliquées en Production (Historique 53)
+
+* Migrations appliquées une par une, chacune autorisée par le porteur du projet, par `execute_sql` : préalables en lecture seule, application en une transaction, contrôles, puis ligne d'historique. Ordre : 045 (date de livraison estimée), 046 (fuseaux des 26 provinces), 047 (création et ouverture des campagnes, D-26), 048 (accents des messages de report), 049 (type de revendeur sans valeur par défaut), 050 (tendance des demandes), 051 (demandes de suppression de compte), 053 (minimisation des données), 036 (retrait de la colonne héritée des notes du catalogue).
+* Historique de production : 53 lignes. Advisor de sécurité : 1/45/1, les 4 avertissements de plus étant attendus.
+* Dépôt : les 9 fichiers rangés sans modification dans `supabase/migrations` (53 fichiers) ; retours arrière conservés dans `supabase/pending` ; la 052 reste préparée pour P4.
+* Référence des signatures de production relevée de nouveau (47 fonctions, les 41 précédentes identiques) ; tests adaptés. Web 268/268, mobile 425/425, TypeScript 0.
+* Voir ADR-108 et pilotage § 30.7.
+
+## [MISE-EN-PRODUCTION-P1] - 2026-12-21
+### Commit Vérifié et Sauvegarde Complète de la Production
+
+* Commit `3781f59` (par le porteur du projet) vérifié en lecture seule : 216 changements attendus, branche synchronisée avec GitHub, aucun changement restant.
+* Sauvegarde complète de la production `2026-12-21_005642Z` avec le kit A : base (69 tables, 1 015 lignes, historique 44), 18 fichiers sur 18, fiches de configuration remplies et scellées, vérification A3 conforme ; copie du conteneur sur D: identique.
+* Kit de sauvegarde : connexion par le Session pooler, le poste n'ayant plus d'IPv6 ; paramètres d'origine conservés.
+* Aucune modification de la production.
+
+## [MISE-EN-PRODUCTION-P0] - 2026-12-21
+### Plan de Mise en Production P0 à P8 Validé ; P0 Terminé sur l'Essai
+
+* Plan P0 à P8 validé par le porteur du projet (pilotage § 30) ; chaque migration, déploiement, configuration sensible et ouverture des écritures du mobile reste soumis à autorisation.
+* Console de radiza-essai : longueur minimale du mot de passe passée à 8 ; Site URL vérifiée.
+* Modèles d'e-mail en français non modifiables sans SMTP personnalisé : reportés à P5 avec le SMTP, la page à bouton N-2 et le test des messageries.
+* Recette sur l'essai : **renvoi de l'e-mail de confirmation réussi** et **N-3 conforme** (lien ouvert là où un autre compte est connecté : aucun accès à son espace). Compte R5 gardé comme trace. Aucune opération en production.
+
+## [MOBILE-RECETTE-EXPO-GO] - 2026-12-20
+### Recette du Mobile sur Expo Go (radiza-essai) : Écritures W1 à W15 Prouvées, Retour à G2 Contrôlé (ADR-107, suite)
+
+* Politique de recette branchée le temps de la recette, puis **G2 rétablie** (fichier identique à la copie d'avant ; suite mobile 425/425, TypeScript 0).
+* **Prouvé sur le téléphone, contrôlé dans l'essai** : notifications, demande générale créée, modifiée et retirée, acceptation d'une proposition, commande avec réservation, statuts de commande, **livraison par le scan du QR**, **cinq photos** (produits, production, logo), proposition avec date de livraison estimée, campagne créée, modifiée et ouverte, **changement du mot de passe** (autres sessions fermées), suppression du compte demandée puis annulée, « Fermer toutes les sessions », **inscription depuis le téléphone**.
+* **Non prouvé** : renvoi réussi de l'e-mail (refus 429 des 60 secondes) et fin d'inscription depuis l'application (faite sur le Web).
+* Constats M-R1 à M-R4 (pilotage § 29.10). Aucune opération en production. Non commité.
+
+## [MOBILE-FINALISATION-PHOTOS-MDP] - 2026-12-19
+### Phase Mobile, suite : 053 sur l'Essai, Dépendances Autorisées, Photos, QR de Retrait, Scanner de Livraison, Changement du Mot de Passe ; Recette Expo Go Préparée (ADR-107, suite)
+
+* **053 appliquée sur radiza-essai** (D-23, minimisation des données), contrôles conformes, historique 54. Pas en production.
+* **Dépendances installées** sur autorisation : rendu du QR, `expo-camera`, `expo-image-picker`, `expo-crypto` ; plugins et textes d'autorisation en français dans `app.json`.
+* **PKCE natif** (`expo-crypto`) posé au démarrage : inscription, mot de passe oublié et renvoi possibles sur le téléphone quand la politique les ouvre.
+* **QR de retrait** dessiné ; **scanner de livraison** par la caméra, sans image enregistrée.
+* **Photos** comme sur le Web : produits, productions et logo de la société ; contrôles, messages et chemins du Web ; verrou étendu au stockage (G2 refuse l'envoi).
+* **Changement du mot de passe** dans « Sécurité et session » : copie du Web, vérification du mot de passe actuel sans toucher à la session de l'appareil, fermeture des autres sessions ; parcours par code pour les comptes Google.
+* **Recette Expo Go** : procédure et liste des écritures de test au pilotage § 29.9, à accepter avant de commencer.
+* Suite mobile 425/425, TypeScript 0 erreur ; tests du Web 268/268. Aucune opération en production. Non commité.
+
+## [MOBILE-FINALISATION-M7-M8] - 2026-12-19
+### Phase Mobile : Accès et Compte Alignés sur le Web, Écritures de la Société, Date de Livraison Estimée, Politique de Recette « Essai Seulement » ; N-3 Vérifié (ADR-107)
+
+* **Lot M7** : mot de passe de 8 caractères ; refus de Supabase Auth traduits comme sur le Web ; écran « Renvoyer l'e-mail de confirmation » ; déconnexion de l'appareil seul et « Fermer toutes les sessions » ; onglet « Sécurité et session » avec la demande de suppression de compte ; contrat `onboarding` branché (écriture verrouillée par G2).
+* **Lot M8** : modification de campagne (MP-5) ; catalogue et productions sans photo ; date de livraison estimée des propositions (MP-1, D-12) avec la date du jour de la société ; `delete()` ajouté au client et au verrou.
+* **Politique de recette « essai seulement »** préparée, non branchée, avec un garde-fou qui la remplace par G2 hors de radiza-essai. `MOBILE_WRITE_POLICY` reste G2.
+* **N-3 vérifié** : session déjà ouverte fermée avant toute vérification, aucune identité lue ; défaut corrigé : les cookies de l'ancienne session sont désormais supprimés, et non plus seulement vidés (Next.js écartait `Max-Age=0`).
+* **Dépendance** : aucune version du mobile visant la production avant la 045 en production.
+* Suite mobile 399/399, TypeScript 0 erreur ; tests du Web 268/268, `tsc` ciblé 0 erreur. Sur l'essai : lectures seulement. Aucune opération en production. Non commité.
+
+## [WEB-FINALISATION-N3-D23] - 2026-12-19
+### Correction de N-3, Décisions D-23 et UX 4B Consignées, Migration 053 Préparée (ADR-106, suite)
+
+* **N-3** : un lien d'e-mail ouvert dans un navigateur où un autre compte est connecté ne mène plus jamais à l'espace de ce compte.
+  * La vérification N-2 ferme d'abord la session ouverte.
+  * `/login` après un lien en échec efface la session au lieu de rediriger.
+  * La page de confirmation avertit, sans afficher d'identité.
+  * Tests du Web 268/268 ; `tsc` ciblé 0 erreur ; anciens scripts d'authentification conformes.
+* **D-23 et UX 4B** : décisions du 2026-12-19 consignées (BR-ACC-01, BR-DEM-07). La répartition des fuseaux est notée comme validée (BR-DATE-01).
+* **Migration 053** : minimisation des données conservées après une suppression de compte. Préparée et conforme sur banc local (14/14), **non appliquée** ; présentation dans `D:\radiza-mission-d23-053`.
+* Aucune opération sur l'essai ni en production ; seules des lectures de structure sur l'essai.
+
+## [WEB-FINALISATION-RECETTE-ESSAI] - 2026-12-19
+### Recette Complète du Web sur radiza-essai : Blocs 1 à 8 Conformes (ADR-106, suite)
+
+- **Essai seulement**, par les écrans de l'application, chaque opération vérifiée dans les journaux et la base de l'essai ; aucune requête vers la production.
+- **Conformes** : accueil sans graphiques (4 écrans sur téléphone) ; tendance des demandes ; proposition avec date de livraison estimée ; campagne créée en brouillon puis ouverte, notification dans la même transaction (D-26) ; logo dans le dossier de la société (MP-7b) ; demandes de suppression (refus, annulation, traitement avec anonymisation) ; mot de passe de 8 caractères ; déconnexion de l'appareil seul et fermeture de toutes les sessions.
+- **Compte administrateur d'essai** créé (rôle attribué par la requête autorisée).
+- **Constat N-3** : lien de confirmation ouvert dans un autre navigateur ; réglé par la page N-2 dès les réglages de console.
+- Détail : `docs/pilotage-missions-A-B.md` § 28.6.
+
+## [WEB-FINALISATION-LOT-3B-ESSAI] - 2026-12-18
+### Migrations 045 à 052 et 036 Appliquées sur radiza-essai, Graphiques de l'Accueil Retirés (ADR-106, suite)
+
+- **Essai seulement** : les 9 migrations appliquées une à une et contrôlées (empreintes des 13 fonctions identiques aux fichiers, contrôles de droits et de refus) ; historique de l'essai 53. Aucune opération en production.
+- **Fuseaux horaires** : répartition des 26 provinces validée par le porteur du projet.
+- **Accueil** : les trois graphiques aux chiffres écrits en dur sont retirés (LAN-02, LAN-03).
+- **Tests** : 264 / 264 (nouveau test du lot UX 8) ; `tsc` ciblé 0 erreur.
+
+## [WEB-FINALISATION-LOT-3B-3C-4] - 2026-12-18
+### Migrations 045 à 052 Préparées (Non Appliquées), Date de Livraison Estimée, Tendance des Demandes, Suppression de Compte, Lot UX 8, Périmètre V1 (ADR-106)
+
+- **Migrations préparées dans `supabase/pending/`** (aucune appliquée) : 045 MP-1 et fuseau des provinces (D-12), 046 fuseaux des 26 provinces (répartition à valider), 047 D-26, 048 accents, 049 défaut `'wholesaler'` retiré, 050 UX 4B, 051 D-23, 052 MP-7b ; chacune avec son retour arrière ; banc local : test du lot 60 / 60, batterie existante inchangée.
+- **Date de livraison estimée** : saisie dans la proposition (date du jour de la société au minimum), affichée au revendeur.
+- **Tendance des demandes** : calcul agrégé par la base, vues « Demandes actives » et « Historique ».
+- **Suppression de compte** : demande depuis le profil, traitement par l'administration.
+- **Administration** : charte forêt, filtres directs, file « À traiter », mentions techniques retirées.
+- **Code mort** : 12 composants retirés après vérification ; `productionDemandCountry` retirée.
+- **Documents** : QR code de livraison et application mobile Expo dans le périmètre V1 ; alertes par e-mail futures ; règles BR-DATE-01, BR-DEM-06, BR-DEM-07, BR-CMP-16, BR-ACC-01.
+- **Tests** : 260 / 260 ; `tsc` ciblé 0 erreur. Aucune opération en production.
+
+## [WEB-FINALISATION-LOT-3A] - 2026-12-18
+### Déconnexion de l'Appareil Seul, « Fermer Toutes les Sessions », Renvoi de l'E-mail de Confirmation, Repli des Campagnes Retiré, Chemins des Photos (ADR-105)
+
+- **Déconnexion** : « Se déconnecter » ne ferme plus que cet appareil ; nouvelle action « Fermer toutes les sessions » dans l'onglet « Sécurité et session » des deux profils.
+- **Renvoi de l'e-mail de confirmation** : page `/resend-confirmation`, liens depuis la connexion et les inscriptions ; réponse identique que le compte existe ou non.
+- **D-26 (code)** : création de campagne par la fonction MP-4 seulement ; chemin direct retiré.
+- **MP-7a** : photos rangées sous `{dossier}/{société}/{uuid}`.
+- **SMTP et domaine** : fiche `docs/smtp-domaine-preparation.md`.
+- **Vérifications** : 243 / 243 tests unitaires, `tsc` ciblé code 0. Recette connectée à faire. Production : aucune opération.
+
+## [WEB-FINALISATION-LOT-2-CODE] - 2026-12-18
+### Finalisation du Web, Lot 2 (Partie Code) : Liens d'E-mail en Deux Temps, Modèles en Français, Mot de Passe de 8 Caractères (ADR-104)
+
+- **N-2 corrigé dans le code** : `/auth/confirm` est une page qui affiche un bouton et ne vérifie rien ; la vérification se fait en POST sur `/auth/confirm/verify`, après le clic. L'aperçu d'une messagerie ne consomme plus le lien. Envoi venu d'un autre site refusé ; double clic ignoré.
+- **Modèles d'e-mail** en français dans `supabase/templates/` (confirmation, réinitialisation, code de vérification) avec la procédure de la console. Non appliqués.
+- **Mot de passe** : 8 caractères minimum, sans règle de composition (décision du porteur du projet). Réglage de la console à aligner. Mobile inchangé (phase Mobile).
+- **« Se déconnecter »** : reste global (décision du porteur du projet).
+- **Anciens scripts** : deux attentes périmées mises à jour (14/14, 28/28).
+- **Vérifications** : 234 / 234 tests unitaires, `tsc` ciblé code 0, page et route essayées sur l'essai ; aucune vérification déclenchée par l'affichage de la page (journaux de l'essai).
+- **Production** : aucune opération. Rien n'est commité ni déployé.
+
+## [W3-DEPLOIEMENT] - 2026-12-18
+### W3 Déployé (Lot 1 du Web) : Vérifications en Lecture Seule ; Recette en Ligne Reportée aux Recettes Finales (ADR-103, Suite)
+
+- **Déploiement, par le porteur du projet** : commit `2cefb63`, PR n° 8 fusionnée dans `main` (`b182ae0`), déploiement Vercel.
+- **Vérifié par l'agent, avec l'accord du porteur du projet** : contenu du commit (23 éléments, aucune ligne `Co-Authored-By`) ; arbre de `main` identique au commit ; middleware actif en production (307 vers `/login?redirect=…` sur une requête anonyme).
+- **Reporté aux recettes finales** : ligne `ƒ Middleware` du build, recette en ligne L1 à L6 (dont la session de plus d'une heure). S-06 reste ouvert jusque-là.
+- **Production** : trois requêtes anonymes en lecture seulement ; aucune autre opération.
+
 ## [WEB-FINALISATION-LOT-1-RECETTE] - 2026-12-18
 ### Recette Connectée du Lot 1 sur l'Essai : S1 à S9 Conformes ; Lot 1 Validé (ADR-103, Suite)
 

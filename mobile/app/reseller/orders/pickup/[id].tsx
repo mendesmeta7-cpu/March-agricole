@@ -1,6 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { QrCode, ShieldCheck } from "lucide-react-native";
+import { ShieldCheck } from "lucide-react-native";
+import QRCode from "react-native-qrcode-svg";
 
 import { DetailState } from "@/components/reseller";
 import { AppText, Button, Screen } from "@/components/ui";
@@ -14,8 +15,9 @@ import { forest, gray, radius, spacing } from "@/theme";
  * Présentation au retrait (QRCodeModal du Web, BR-ORD-07), en plein écran sur fond blanc : QR du
  * jeton opaque (BR-ORD-06) et numéro de commande lisible en grand, pour la société ou le dépôt.
  *
- * Le dessin du QR demande une bibliothèque de rendu, pas encore autorisée (D-M6) : l'emplacement
- * l'indique honnêtement et le numéro lisible reste utilisable (recherche par numéro côté société).
+ * QR dessiné par react-native-qrcode-svg (autorisé le 2026-12-19, ADR-107), avec les réglages du
+ * Web (QRCodeModal) : valeur = jeton opaque seul, correction d'erreur « H », vert forêt sur blanc.
+ * Le numéro lisible reste affiché pour une recherche manuelle côté société.
  */
 export default function PickupPassScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -49,19 +51,14 @@ function PassContent({ pass }: { pass: PickupPass }) {
         pour retrouver rapidement votre commande lors de la remise.
       </AppText>
 
-      <View
-        style={styles.qr}
-        accessible
-        accessibilityLabel="Emplacement du QR code : affichage en attente de la bibliothèque de rendu. Présentez le numéro de commande."
-      >
-        <QrCode size={48} color={gray[300]} />
-        <AppText variant="label" tone="secondary" align="center">
-          Affichage du QR code en attente
-        </AppText>
-        <AppText variant="caption" tone="muted" align="center">
-          Le dessin du QR code nécessite une bibliothèque de rendu soumise à l'accord du porteur du projet. Présentez le
-          numéro de commande ci-dessous.
-        </AppText>
+      <View style={styles.qr} accessible accessibilityRole="image" accessibilityLabel="QR code de retrait de la commande">
+        {pass.qrToken ? (
+          <QRCode value={pass.qrToken} size={232} ecl="H" color={QR_DARK} backgroundColor="#ffffff" quietZone={8} />
+        ) : (
+          <AppText variant="small" tone="secondary" align="center">
+            QR code indisponible pour cette commande. Présentez le numéro ci-dessous.
+          </AppText>
+        )}
       </View>
 
       <View style={styles.numberBox}>
@@ -103,6 +100,9 @@ function PassContent({ pass }: { pass: PickupPass }) {
   );
 }
 
+/** Couleur des modules du QR, celle du Web (forest-900). */
+const QR_DARK = "#143a22";
+
 const styles = StyleSheet.create({
   body: { gap: spacing.xl, paddingTop: spacing.sm },
   qr: {
@@ -111,13 +111,11 @@ const styles = StyleSheet.create({
     minHeight: 260,
     alignItems: "center",
     justifyContent: "center",
-    gap: spacing.sm,
-    padding: spacing.lg,
+    padding: spacing.sm,
     borderRadius: radius.lg,
-    borderWidth: 2,
-    borderStyle: "dashed",
-    borderColor: gray[300],
-    backgroundColor: gray[50],
+    borderWidth: 1,
+    borderColor: gray[200],
+    backgroundColor: "#ffffff",
   },
   numberBox: {
     gap: spacing.xs,

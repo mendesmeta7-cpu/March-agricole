@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import { Layers, ShieldCheck } from "lucide-react-native";
 
+import { PhotoPickerField } from "@/components/company";
 import { Chip, DetailState } from "@/components/reseller";
 import { AppText, Button, SelectField, StatusNotice, TextField } from "@/components/ui";
 import {
@@ -17,6 +18,7 @@ import {
   DEFAULT_PRODUCT_UNIT,
   type CompanyProductItem,
 } from "@/domain/companyCatalog";
+import { PHOTO_MESSAGES, type PhotoFile } from "@/domain/photo";
 import { haptics } from "@/haptics";
 import { useCompanyProducts } from "@/hooks/company";
 import { formatQuantity } from "@/lib/format";
@@ -29,7 +31,8 @@ import { colors, forest, gray, radius, spacing } from "@/theme";
 /**
  * Modification d'un produit de la société (EditProductDrawer du Web), en plein écran :
  * dénomination propre, unité principale, description. La référence du référentiel n'est jamais
- * modifiée. Photo et notes internes : non disponibles sur le mobile.
+ * modifiée. Photo propre : remplacée ou retirée (retour à l'image officielle), comme sur le Web
+ * (ADR-107). Notes internes : non disponibles sur le mobile.
  */
 export default function EditProductScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -75,6 +78,8 @@ function EditForm({ item }: { item: CompanyProductItem }) {
   const [customName, setCustomName] = useState(item.customName ?? "");
   const [unit, setUnit] = useState(item.unit || item.product.defaultUnit || DEFAULT_PRODUCT_UNIT);
   const [description, setDescription] = useState(item.description ?? "");
+  const [photo, setPhoto] = useState<PhotoFile | null>(null);
+  const [removePhoto, setRemovePhoto] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<ServiceError | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -112,7 +117,7 @@ function EditForm({ item }: { item: CompanyProductItem }) {
     setSubmitting(true);
     let result: Result<ServerMessage>;
     try {
-      result = await services.companyProducts.update(check.value);
+      result = await services.companyProducts.update({ ...check.value, photo, removePhoto: !photo && removePhoto });
     } catch {
       result = { ok: false, error: UNEXPECTED_ERROR };
     }
@@ -217,6 +222,26 @@ function EditForm({ item }: { item: CompanyProductItem }) {
             touch();
           }}
           editable={!submitting}
+        />
+        <PhotoPickerField
+          label={CATALOG_TEXTS.photoCustom}
+          helper={item.imageUrl ? ADD_PRODUCT_TEXTS.photoHelper : CATALOG_TEXTS.photoDefault}
+          currentUrl={item.imageUrl ?? item.product.imageUrl}
+          fallbackUrl={item.product.imageUrl}
+          removedText="L'image officielle du catalogue sera rétablie à l'enregistrement"
+          value={photo}
+          onChange={(next) => {
+            setPhoto(next);
+            touch();
+          }}
+          sizeMessage={PHOTO_MESSAGES.customPhotoTooLarge}
+          removeLabel={item.imageUrl ? CATALOG_TEXTS.photoRemove : undefined}
+          removed={removePhoto}
+          onRemovedChange={(next) => {
+            setRemovePhoto(next);
+            touch();
+          }}
+          disabled={submitting}
         />
         <StatusNotice variant="info" title={CATALOG_TEXTS.unavailableTitle} description={CATALOG_TEXTS.unavailableDescription} appear={false} />
         {error ? <StatusNotice variant="error" title={ADD_PRODUCT_TEXTS.failedTitle} description={error} /> : null}

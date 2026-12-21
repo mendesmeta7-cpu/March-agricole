@@ -3,7 +3,9 @@
  * - Revendeur : src/app/dashboard/reseller/profile/page.tsx (lectures), src/lib/actions/resellerProfile.ts
  *   (updateResellerGeneralProfileAction) et src/lib/actions/resellers.ts (updateResellerLocationAction).
  * - Société : src/app/dashboard/company/profile/page.tsx, src/lib/auth/currentCompany.ts
- *   (getCurrentCompanyId) et src/lib/actions/company.ts (updateCompanyProfileAction, hors logo).
+ *   (getCurrentCompanyId) et src/lib/actions/company.ts (updateCompanyProfileAction, logo compris
+ *   depuis le 2026-12-19 : envoi dans public-assets/logos/{société}/ par photoUpload.ts ; « retirer le
+ *   logo » l'emporte sur un nouveau logo, comme sur le Web, et dans ce cas rien n'est envoyé).
  *
  * Droits vérifiés au relevé de production du 2026-12-03 : `profiles` modifiable sur full_name, phone,
  * avatar et updated_at seulement ; `resellers` sous RLS (sa propre fiche) ; `companies` modifiable sur
@@ -18,6 +20,8 @@ import type { ResellerProfile } from "@/domain/profile";
 import { fail, ok, type ProfileService, type Result } from "../contracts";
 import type { DbClient, DbError } from "./client";
 import { UNAUTHENTICATED_MESSAGE, failFrom, fromThrown } from "./errors";
+import { uploadCompanyPhoto } from "./photoUpload";
+import { PHOTO_MESSAGES } from "@/domain/photo";
 import { one, text, type Row } from "./resellerShared";
 
 // Messages du Web.
@@ -278,6 +282,20 @@ export function createSupabaseProfileService(db: DbClient, options: { now?: () =
         };
         const name = input.name?.trim();
         if (name && name.length >= 2) payload.name = name;
+        if (input.removeLogo) {
+          payload.logo_url = null;
+        } else if (input.logo) {
+          const uploaded = await uploadCompanyPhoto(db, {
+            folder: "logos",
+            companyId,
+            photo: input.logo,
+            sizeMessage: PHOTO_MESSAGES.logoTooLarge,
+            failMessage: PHOTO_MESSAGES.logoUploadFailed,
+            kind: "logo",
+          });
+          if (!uploaded.ok) return uploaded;
+          payload.logo_url = uploaded.data;
+        }
         const { data, error } = await db.from("companies").update(payload).eq("id", companyId).select("id");
         if (error || !Array.isArray(data) || data.length === 0) {
           return error ? failFrom(error, COMPANY_UPDATE_FAILED_MESSAGE) : fail("UNKNOWN", COMPANY_UPDATE_FAILED_MESSAGE);

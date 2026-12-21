@@ -185,6 +185,8 @@ export interface ConfirmDialogProps {
   cancelText?: string;
   variant?: "destructive" | "warning" | "info" | "success";
   isLoading?: boolean;
+  /** Contenu facultatif sous la description (ex. motif d'une demande, D-23). */
+  children?: React.ReactNode;
 }
 
 export function ConfirmDialog({
@@ -197,6 +199,7 @@ export function ConfirmDialog({
   cancelText = "Annuler",
   variant = "destructive",
   isLoading = false,
+  children,
 }: ConfirmDialogProps) {
   const iconMap = {
     destructive: <AlertTriangle className="w-5 h-5 text-rose-600" />,
@@ -270,6 +273,7 @@ export function ConfirmDialog({
           <p id={confirmDescriptionId} className="text-xs sm:text-sm text-gray-600 leading-relaxed">
             {description}
           </p>
+          {children}
         </div>
       </div>
     </Dialog>

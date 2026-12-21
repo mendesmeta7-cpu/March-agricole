@@ -20,12 +20,18 @@
  *   032, notification séparée ; reopenCampaignAction : reopen_campaign, dont les contrôles et messages
  *   sont ceux de l'action ; updateDestinationArrivalDateAction : update_destination_arrival_date). Aucune
  *   migration requise ; 038 ne modifie aucune de ces fonctions.
- * - Modification : non branchée (pilotage § 3.1). MP-5, sa condition, est appliquée en production depuis
- *   le 2026-12-14 (ADR-098) ; le branchement est un lot à part, prévu au plan G3 (pilotage § 24.15). Le
- *   message affiché (« migration MP-5 non appliquée ») sera remplacé par ce branchement.
+ * - Modification (phase Mobile, 2026-12-19) : mêmes contrôles et même écriture que updateCampaignAction
+ *   du Web : lecture de la campagne de la société, contrôles du serveur dans l'ordre du Web, volume
+ *   disponible hors de cette campagne (A3, D4), plan des destinations (rules/destinationSync.ts, copie
+ *   du Web), refus d'une réouverture sans report (C3), destinations et dépôts liés à des commandes, puis
+ *   UNE écriture atomique par public.update_campaign_with_destinations (MP-5, appliquée en production
+ *   le 2026-12-14, ADR-098, et sur l'essai). Fonction absente → NOT_CONNECTED, rien n'est écrit. Sur le
+ *   téléphone, l'écriture reste fermée par le verrou tant que la porte G3-2 n'est pas ouverte.
  * - Lien public : adresse du site.
  */
 import type {
+  CampaignAvailability,
+  CampaignEditContext,
   CampaignFormContext,
   CampaignInput,
   CompanyCampaignDestination,
@@ -34,14 +40,16 @@ import type {
   ProvinceDemand,
   ReopenInput,
 } from "@/domain/companyCampaigns";
+import { isCampaignEffectivelyOpen, parseMinOrderQuantity } from "@/domain/companyCampaigns";
 import { normalizeStatus, type CampaignStatus } from "@/domain/status";
 import { fail, ok, type CompanyCampaignService, type Result, type ServerMessage } from "../contracts";
 import { isMalformedId } from "./campaigns";
 import type { DbClient, DbError } from "./client";
-import { currentUserId, notYetConnected, requireCompanyId } from "./companyShared";
+import { currentUserId, requireCompanyId } from "./companyShared";
 import { failFrom, fromThrown } from "./errors";
 import { num, one, text, type Row } from "./resellerShared";
-import { chunkIds, toProductionAvailability } from "./rules/campaignAvailability";
+import { chunkIds, toProductionAvailability, type ProductionCampaignAvailability } from "./rules/campaignAvailability";
+import { planDestinationSync, type ExistingDestination } from "./rules/destinationSync";
 import { isMissingRpcFunction } from "./rules/demandRpc";
 
 export const COMPANY_CAMPAIGNS_LOAD_FAILED_MESSAGE = "Lecture des campagnes de la société impossible.";
@@ -94,6 +102,8 @@ export const CAMPAIGN_DEMAND_COLUMNS = "product_id, province_id, unit, total_dem
 const todayUtc = () => new Date().toISOString().split("T")[0] ?? "";
 
 /** Erreur d'une écriture de campagne : 42501 → message du Web ; P0001 tel quel ; sinon message de repli. */
+const rows = (value: unknown): Row[] => (Array.isArray(value) ? (value as Row[]) : []);
+
 function campaignWriteFail<T = never>(error: DbError, fallback: string): Result<T> {
   if (error.code === "42501") return fail("FORBIDDEN", CAMPAIGN_FORBIDDEN_MESSAGE);
   return failFrom(error, fallback);
@@ -106,6 +116,183 @@ async function notifyOpened(db: DbClient, campaignId: string): Promise<void> {
   } catch {
     // Même comportement que le Web (avertissement journalisé, aucune annulation).
   }
+}
+
+// ─── Modification (updateCampaignAction du Web) ──────────────────────────────────────────────────
+export const CAMPAIGN_UPDATE_FAILED_MESSAGE =
+  "La mise à jour de la campagne a échoué. Aucune modification n'a été enregistrée. Veuillez réessayer.";
+export const CAMPAIGN_UPDATE_READ_FAILED_MESSAGE =
+  "Impossible de lire la campagne. Aucune modification n'a été enregistrée. Veuillez réessayer.";
+export const CAMPAIGN_UPDATE_NOT_FOUND_MESSAGE = "Campagne introuvable ou non autorisée.";
+export const CAMPAIGN_UPDATE_NOT_AVAILABLE_MESSAGE =
+  "Action pas encore disponible dans l'application (modification de campagne : migration MP-5 non appliquée). Utilisez le site Web Radiza.";
+export const CAMPAIGN_UPDATED_MESSAGE = "Campagne commerciale mise à jour avec succès !";
+export const AVAILABILITY_CHECK_FAILED_MESSAGE =
+  "Impossible de vérifier le volume encore disponible sur la production. Aucune modification n'a été enregistrée. Veuillez réessayer.";
+/** getProductionAvailabilityAction du Web (ouverture du formulaire de modification). */
+export const EDIT_AVAILABILITY_UNREADABLE_MESSAGE =
+  "La disponibilité de la production est momentanément illisible. Veuillez réessayer.";
+export const EDIT_PRODUCTION_NOT_FOUND_MESSAGE = "Production introuvable ou non autorisée.";
+export const DESTINATIONS_READ_FAILED_MESSAGE =
+  "Impossible de lire les destinations actuelles de la campagne. Aucune modification n'a été enregistrée. Veuillez réessayer.";
+export const LINKED_ORDERS_CHECK_FAILED_MESSAGE =
+  "Impossible de vérifier les commandes liées aux destinations. Aucune modification n'a été enregistrée. Veuillez réessayer.";
+export const DESTINATION_LINKED_TO_ORDERS_MESSAGE =
+  "Une destination que vous avez retirée est liée à des commandes existantes. Conservez-la dans la campagne (vous pouvez avancer sa date limite de commande) puis réessayez.";
+export const DEPOT_LINKED_TO_ORDERS_MESSAGE =
+  "Un point de dépôt que vous avez retiré est lié à des commandes existantes. Conservez-le dans la campagne puis réessayez.";
+export const REOPEN_WITHOUT_POSTPONEMENT_MESSAGE =
+  "Toutes les destinations de cette campagne sont expirées : l'ajout ou la suppression de destinations ne permet pas de la rouvrir. Reportez la date limite d'une destination existante (« Rouvrir la campagne »).";
+export const NO_DESTINATION_MESSAGE = "Au moins une province ou destination de livraison doit être sélectionnée.";
+
+/** Destination transmise au plan, aux clés du Web (ParsedDestination de campaigns.ts). */
+export interface ParsedDepot {
+  id?: string;
+  name?: string;
+  commune?: string;
+  quartier?: string;
+  address?: string;
+  complement?: string;
+}
+export interface ParsedDestination {
+  id?: string;
+  province_id?: string;
+  city_name?: string;
+  expected_arrival_date?: string;
+  order_deadline_date?: string | null;
+  depots?: ParsedDepot[];
+}
+
+const clean = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
+
+/** Saisie du mobile → destinations aux clés du Web ; aucun identifiant vide n'est transmis. */
+export function toParsedDestinations(input: CampaignInput): ParsedDestination[] {
+  return input.destinations.map((d) => ({
+    ...(d.id ? { id: d.id } : {}),
+    province_id: d.provinceId,
+    city_name: d.cityName,
+    expected_arrival_date: d.expectedArrivalDate,
+    order_deadline_date: d.orderDeadlineDate,
+    depots: d.depots.map((dp) => ({
+      ...(dp.id ? { id: dp.id } : {}),
+      name: dp.name,
+      commune: dp.commune,
+      ...(dp.quartier ? { quartier: dp.quartier } : {}),
+      address: dp.address,
+      ...(dp.complement ? { complement: dp.complement } : {}),
+    })),
+  }));
+}
+
+/** validateDestinations du Web (FUN-07) : mêmes contrôles, même ordre, mêmes messages. */
+export function validateDestinations(destinations: ParsedDestination[]): string | null {
+  const seenCities = new Set<string>();
+  for (let i = 0; i < destinations.length; i++) {
+    const dest = destinations[i];
+    if (!dest) continue;
+    const city = clean(dest.city_name);
+    const label = city || `n°${i + 1}`;
+    if (!city) return `Veuillez renseigner la ville de la destination n°${i + 1}.`;
+    if (!clean(dest.province_id)) return `Veuillez sélectionner la province de la destination ${label}.`;
+    if (!clean(dest.expected_arrival_date)) return `Veuillez renseigner la date prévue d'arrivée pour la destination ${label}.`;
+    // Miroir de la contrainte uq_campaign_destinations_city (campaign_id, city_name)
+    if (seenCities.has(city)) return `La ville ${city} figure plusieurs fois parmi les destinations.`;
+    seenCities.add(city);
+    const depots = Array.isArray(dest.depots) ? dest.depots : [];
+    for (let j = 0; j < depots.length; j++) {
+      const depot = depots[j];
+      if (!depot) continue;
+      if (!clean(depot.name)) return `Veuillez renseigner le nom du dépôt n°${j + 1} à ${city}.`;
+      if (!clean(depot.commune)) return `Veuillez renseigner la commune du dépôt n°${j + 1} à ${city}.`;
+      if (!clean(depot.address)) return `Veuillez renseigner l'adresse (rue, avenue ou marché) du dépôt n°${j + 1} à ${city}.`;
+    }
+  }
+  return null;
+}
+
+/** Contrôles du serveur de updateCampaignAction, dans l'ordre du Web ; message ou null. */
+export function validateCampaignUpdate(input: CampaignInput, destinations: ParsedDestination[], today: string): string | null {
+  if (!input.title || input.title.trim().length < 3) return "Le titre doit comporter au moins 3 caractères.";
+  if (Number.isNaN(input.marketableQuantity) || input.marketableQuantity <= 0) return "La quantité commercialisée doit être positive.";
+  if (Number.isNaN(input.unitPrice) || input.unitPrice <= 0) return "Le prix unitaire doit être positif.";
+  const minOrder = parseMinOrderQuantity(input.minOrderQuantity, input.marketableQuantity);
+  if (!minOrder.ok) return minOrder.error;
+  if (input.endDate && input.endDate < today) return "La date de clôture ne peut pas être dans le passé.";
+  if (input.endDate && input.startDate && new Date(input.endDate) < new Date(input.startDate)) {
+    return "La date de fin ne peut être antérieure à la date de début.";
+  }
+  const destinationsError = validateDestinations(destinations);
+  if (destinationsError) return destinationsError;
+  for (const d of destinations) {
+    if (d.expected_arrival_date && d.expected_arrival_date < today) {
+      return `La date prévue d'arrivée pour la destination ${clean(d.city_name)} ne peut pas être dans le passé.`;
+    }
+    if (d.order_deadline_date && d.order_deadline_date < today) {
+      return `La date limite de commande pour la destination ${clean(d.city_name)} ne peut pas être dans le passé.`;
+    }
+  }
+  return null;
+}
+
+const formatQty = (value: number): string => value.toLocaleString("fr-FR");
+
+/** Message A3 aligné sur celui du déclencheur guard_campaign_business_rules (texte du Web). */
+export function insufficientVolumeMessage(availability: ProductionCampaignAvailability): string {
+  return `Volume insuffisant sur la production : ${formatQty(availability.committed_quantity)} ${availability.unit} déjà engagé(s) sur ${formatQty(availability.expected_quantity)} ${availability.unit} ; disponible pour cette campagne : ${formatQty(availability.available_quantity)} ${availability.unit}.`;
+}
+
+/** toUserFacingDbError du Web pour l'écriture de la campagne. */
+export function campaignUpdateFail<T = never>(error: DbError, fallback: string): Result<T> {
+  const msg = (error.message || "").trim();
+  switch (error.code) {
+    case "23505":
+      return fail(
+        "CONFLICT",
+        msg.includes("uq_campaign_destinations_city")
+          ? "Une même ville ne peut figurer qu'une seule fois parmi les destinations d'une campagne."
+          : "Cet enregistrement existe déjà."
+      );
+    case "23503":
+      return fail("VALIDATION", "Une référence est invalide (province, production, destination ou dépôt introuvable).");
+    case "23502":
+      return fail("VALIDATION", "Un champ obligatoire est manquant.");
+    case "23514":
+      return fail(
+        "VALIDATION",
+        msg.includes("currency")
+          ? "Devise non prise en charge : seules les devises CDF et USD sont acceptées."
+          : "Une valeur saisie ne respecte pas les contraintes de la plateforme."
+      );
+    default:
+      return campaignWriteFail(error, fallback);
+  }
+}
+
+/** Volume engageable d'une production, la campagne exclue (readProductionAvailability du Web). */
+async function readProductionAvailability(
+  db: DbClient,
+  productionId: string,
+  excludeCampaignId: string
+): Promise<{ ok: true; availability: ProductionCampaignAvailability | null } | { ok: false; error: DbError }> {
+  const { data, error } = await db.rpc("get_productions_campaign_availability", {
+    p_production_ids: [productionId],
+    p_exclude_campaign_id: excludeCampaignId,
+  });
+  if (error) return { ok: false, error };
+  const row = rows(data).find((r) => text(r.production_id) === productionId);
+  return { ok: true, availability: row ? toProductionAvailability(row as Parameters<typeof toProductionAvailability>[0]) : null };
+}
+
+/** Une commande au moins sur ces destinations ou dépôts (colonne destination_id ou depot_id). */
+async function hasLinkedOrder(
+  db: DbClient,
+  column: "destination_id" | "depot_id",
+  ids: string[]
+): Promise<{ ok: true; found: boolean } | { ok: false; error: DbError }> {
+  if (ids.length === 0) return { ok: true, found: false };
+  const { data, error } = await db.from("orders").select("id").in(column, ids).limit(1);
+  if (error) return { ok: false, error };
+  return { ok: true, found: rows(data).length > 0 };
 }
 
 /** Arguments de create_campaign_with_destinations (mêmes clés que createCampaignAction du Web). */
@@ -212,8 +399,6 @@ export const COMPANY_CAMPAIGN_COLUMNS = `
       )
     `;
 
-const rows = (value: unknown): Row[] => (Array.isArray(value) ? (value as Row[]) : []);
-
 /** isConsumingReservation (src/lib/utils/stockRules.ts du Web). */
 export const isConsumingReservation = (status: unknown) => status === "active" || status === "confirmed";
 
@@ -285,7 +470,7 @@ export function toCompanyCampaignItem(row: Row): CompanyCampaignItem | null {
 }
 
 export function createSupabaseCompanyCampaignService(db: DbClient, options: { webUrl?: string | null } = {}): CompanyCampaignService {
-  return {
+  const service: CompanyCampaignService = {
     async listMine() {
       const company = await requireCompanyId(db, COMPANY_CAMPAIGNS_LOAD_FAILED_MESSAGE);
       if (!company.ok) return company;
@@ -401,7 +586,42 @@ export function createSupabaseCompanyCampaignService(db: DbClient, options: { we
       }
     },
 
-    getEditContext: notYetConnected("modification de campagne : migration MP-5 non appliquée"),
+    /**
+     * Page de modification du Web : campagne de la société, mêmes lectures que le formulaire de
+     * création, puis disponibilité de la production SANS cette campagne (D4). Une disponibilité
+     * illisible n'est jamais remplacée par une valeur : le formulaire bloque l'étape 1 avec le message.
+     */
+    async getEditContext(campaignId: string): Promise<Result<CampaignEditContext>> {
+      const [campaign, context] = await Promise.all([service.getMine(campaignId), service.getFormContext()]);
+      if (!campaign.ok) return campaign;
+      if (!context.ok) return context;
+      const fallbackUnit = campaign.data.productionUnit || campaign.data.unit || "tonne";
+      const unreadable = (error: string): CampaignAvailability => ({
+        available: null,
+        committed: null,
+        expected: null,
+        unit: fallbackUnit,
+        error,
+      });
+      let availability: CampaignAvailability;
+      try {
+        const read = await readProductionAvailability(db, campaign.data.productionId, campaignId);
+        availability = !read.ok
+          ? unreadable(EDIT_AVAILABILITY_UNREADABLE_MESSAGE)
+          : !read.availability
+            ? unreadable(EDIT_PRODUCTION_NOT_FOUND_MESSAGE)
+            : {
+                available: read.availability.available_quantity,
+                committed: read.availability.committed_quantity,
+                expected: read.availability.expected_quantity,
+                unit: read.availability.unit || fallbackUnit,
+                error: null,
+              };
+      } catch {
+        availability = unreadable(EDIT_AVAILABILITY_UNREADABLE_MESSAGE);
+      }
+      return ok({ ...context.data, campaign: campaign.data, availability });
+    },
 
     async create(input: CampaignInput): Promise<Result<ServerMessage & { id: string }>> {
       const user = await currentUserId(db, CAMPAIGN_CREATE_FAILED_MESSAGE);
@@ -422,7 +642,163 @@ export function createSupabaseCompanyCampaignService(db: DbClient, options: { we
       }
     },
 
-    update: notYetConnected("modification de campagne : migration MP-5 non appliquée"),
+    async update(campaignId: string, input: CampaignInput): Promise<Result<ServerMessage>> {
+      const company = await requireCompanyId(db, CAMPAIGN_UPDATE_FAILED_MESSAGE);
+      if (!company.ok) return company;
+      try {
+        // Vérification préalable de la campagne (société courante seulement).
+        const current = await db
+          .from("campaigns")
+          .select("id, company_id, production_id, status, end_date, marketable_quantity, campaign_destinations(order_deadline_date)")
+          .eq("id", campaignId)
+          .eq("company_id", company.data)
+          .maybeSingle();
+        if (current.error) {
+          if (isMalformedId(current.error)) return fail("NOT_FOUND", CAMPAIGN_UPDATE_NOT_FOUND_MESSAGE);
+          return failFrom(current.error, CAMPAIGN_UPDATE_READ_FAILED_MESSAGE);
+        }
+        const row = current.data as Row | null;
+        if (!row) return fail("NOT_FOUND", CAMPAIGN_UPDATE_NOT_FOUND_MESSAGE);
+
+        const today = todayUtc();
+        const destinations = toParsedDestinations(input);
+        const provinceIds = Array.from(new Set(destinations.map((d) => clean(d.province_id)).filter(Boolean)));
+        const invalid = validateCampaignUpdate(input, destinations, today);
+        if (invalid) return fail("VALIDATION", invalid);
+        const minOrder = parseMinOrderQuantity(input.minOrderQuantity, input.marketableQuantity);
+        const minOrderQuantity = minOrder.ok ? minOrder.value : input.minOrderQuantity;
+
+        // A3 / D4 : volume de la production HORS cette campagne, pour un engagement nouveau ou accru.
+        const status = text(row.status) ?? "";
+        const storedDeadlines = rows(row.campaign_destinations).map((d) => ({ orderDeadlineDate: text(d.order_deadline_date) }));
+        const previousQuantity = num(row.marketable_quantity);
+        const wasOpen = isCampaignEffectivelyOpen({ status, endDate: text(row.end_date), destinations: storedDeadlines }, today);
+        const willBeOpen = isCampaignEffectivelyOpen(
+          {
+            status,
+            endDate: input.endDate,
+            destinations:
+              destinations.length > 0
+                ? destinations.map((d) => ({ orderDeadlineDate: d.order_deadline_date || null }))
+                : storedDeadlines,
+          },
+          today
+        );
+        if (willBeOpen && (input.marketableQuantity > previousQuantity || !wasOpen)) {
+          const read = await readProductionAvailability(db, text(row.production_id) ?? "", campaignId);
+          if (!read.ok) return failFrom(read.error, AVAILABILITY_CHECK_FAILED_MESSAGE);
+          if (read.availability && input.marketableQuantity > read.availability.available_quantity) {
+            return fail("CONFLICT", insufficientVolumeMessage(read.availability));
+          }
+        }
+
+        if (provinceIds.length === 0 && destinations.length === 0) return fail("VALIDATION", NO_DESTINATION_MESSAGE);
+
+        // Plan des destinations et dépôts, AVANT toute écriture (FUN-11, C-6).
+        let destinationPlan: Record<string, unknown> | null = null;
+        if (destinations.length > 0) {
+          const [destRes, depotRes] = await Promise.all([
+            db.from("campaign_destinations").select("id, city_name, order_deadline_date").eq("campaign_id", campaignId),
+            db.from("campaign_depots").select("id, campaign_destination_id").eq("campaign_id", campaignId),
+          ]);
+          const readError = destRes.error ?? depotRes.error;
+          if (readError) return failFrom(readError, DESTINATIONS_READ_FAILED_MESSAGE);
+          const existingDests: ExistingDestination[] = rows(destRes.data)
+            .map((d) => ({ id: text(d.id) ?? "", city_name: text(d.city_name) ?? "", order_deadline_date: text(d.order_deadline_date) }))
+            .filter((d) => d.id !== "");
+          const existingDestIds = existingDests.map((d) => d.id);
+          const existingDepots = rows(depotRes.data)
+            .map((d) => ({ id: text(d.id) ?? "", campaign_destination_id: text(d.campaign_destination_id) ?? "" }))
+            .filter((d) => d.id !== "");
+
+          const syncPlan = planDestinationSync(existingDests, destinations, today);
+          const destsToDelete = [...syncPlan.earlyDeletes, ...syncPlan.deletes];
+
+          // C3 / R-4 : seul le report d'une destination existante peut rouvrir la campagne.
+          if (status !== "cancelled" && syncPlan.reopensWithoutPostponement) {
+            return fail("CONFLICT", REOPEN_WITHOUT_POSTPONEMENT_MESSAGE);
+          }
+
+          // Dépôts retirés d'une destination conservée (seulement si des dépôts sont transmis pour elle) ;
+          // une destination reprise perd tous les dépôts qui ne lui sont pas transmis.
+          const depotsToDelete: string[] = [];
+          for (const dest of syncPlan.resolved) {
+            if (!dest.id || !existingDestIds.includes(dest.id)) continue;
+            const reused = syncPlan.reusedIds.includes(dest.id);
+            if (!reused && (!dest.depots || dest.depots.length === 0)) continue;
+            const submittedDepotIds = (dest.depots || []).map((dp) => dp.id).filter(Boolean) as string[];
+            existingDepots
+              .filter((dp) => dp.campaign_destination_id === dest.id && !submittedDepotIds.includes(dp.id))
+              .forEach((dp) => depotsToDelete.push(dp.id));
+          }
+          // Les dépôts d'une destination supprimée disparaissent avec elle (ON DELETE CASCADE).
+          const cascadedDepotIds = existingDepots.filter((dp) => destsToDelete.includes(dp.campaign_destination_id)).map((dp) => dp.id);
+
+          // Une destination ou un dépôt référencé par des commandes n'est jamais supprimé (historique).
+          const [onDest, onDepot] = await Promise.all([
+            hasLinkedOrder(db, "destination_id", destsToDelete),
+            hasLinkedOrder(db, "depot_id", [...depotsToDelete, ...cascadedDepotIds]),
+          ]);
+          if (!onDest.ok) return failFrom(onDest.error, LINKED_ORDERS_CHECK_FAILED_MESSAGE);
+          if (!onDepot.ok) return failFrom(onDepot.error, LINKED_ORDERS_CHECK_FAILED_MESSAGE);
+          if (onDest.found) return fail("CONFLICT", DESTINATION_LINKED_TO_ORDERS_MESSAGE);
+          if (onDepot.found) return fail("CONFLICT", DEPOT_LINKED_TO_ORDERS_MESSAGE);
+
+          const destinationRow = (dest: ParsedDestination) => ({
+            id: dest.id ?? null,
+            province_id: clean(dest.province_id),
+            city_name: clean(dest.city_name),
+            expected_arrival_date: dest.expected_arrival_date,
+            order_deadline_date: dest.order_deadline_date || null,
+          });
+          const existingDepotIds = existingDepots.map((dp) => dp.id);
+          destinationPlan = {
+            early_deletes: syncPlan.earlyDeletes,
+            updates_open: syncPlan.updatesKeepingOpen.map(destinationRow),
+            inserts: syncPlan.inserts.map(destinationRow),
+            updates_closing: syncPlan.updatesClosing.map(destinationRow),
+            depot_deletes: depotsToDelete,
+            deletes: syncPlan.deletes,
+            depots: syncPlan.resolved.flatMap((dest) =>
+              (dest.depots || []).map((depot) => ({
+                city_name: clean(dest.city_name),
+                id: depot.id && existingDepotIds.includes(depot.id) ? depot.id : null,
+                name: clean(depot.name),
+                commune: clean(depot.commune),
+                quartier: clean(depot.quartier) || null,
+                address: clean(depot.address),
+                complement: clean(depot.complement) || null,
+              }))
+            ),
+          };
+        }
+
+        // Écriture atomique (C-6) : champs, zones, destinations et dépôts dans une seule transaction.
+        const { error } = await db.rpc("update_campaign_with_destinations", {
+          p_campaign_id: campaignId,
+          p_fields: {
+            title: input.title.trim(),
+            description: input.description,
+            marketable_quantity: input.marketableQuantity,
+            unit_price: input.unitPrice,
+            currency: input.currency,
+            min_order_quantity: minOrderQuantity,
+            start_date: input.startDate,
+            end_date: input.endDate,
+            availability_period: input.availabilityPeriod,
+          },
+          p_province_ids: provinceIds,
+          p_destination_plan: destinationPlan,
+        });
+        if (error) {
+          if (isMissingRpcFunction(error)) return fail("NOT_CONNECTED", CAMPAIGN_UPDATE_NOT_AVAILABLE_MESSAGE);
+          return campaignUpdateFail(error, CAMPAIGN_UPDATE_FAILED_MESSAGE);
+        }
+        return ok({ message: CAMPAIGN_UPDATED_MESSAGE });
+      } catch (thrown) {
+        return failFrom(fromThrown(thrown), CAMPAIGN_UPDATE_FAILED_MESSAGE);
+      }
+    },
 
     async setStatus(campaignId: string, status: CampaignStatus): Promise<Result<ServerMessage>> {
       const company = await requireCompanyId(db, CAMPAIGN_STATUS_FAILED_MESSAGE);
@@ -545,4 +921,5 @@ export function createSupabaseCompanyCampaignService(db: DbClient, options: { we
       }
     },
   };
+  return service;
 }

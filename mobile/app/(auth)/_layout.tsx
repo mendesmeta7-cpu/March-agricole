@@ -25,6 +25,7 @@ export default function AuthLayout() {
       <Stack.Screen name="register/company" />
       <Stack.Screen name="register/reseller" />
       <Stack.Screen name="forgot-password" />
+      <Stack.Screen name="resend-confirmation" />
       <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
     </Stack>
   );

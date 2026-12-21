@@ -14,6 +14,8 @@ import ResellerEditProfileDrawer from "./ResellerEditProfileDrawer";
 import ResellerEditLocationDrawer from "./ResellerEditLocationDrawer";
 import ResellerLogoutButton from "./ResellerLogoutButton";
 import SecurityPasswordDrawer from "@/components/security/SecurityPasswordDrawer";
+import SignOutEverywhereCard from "@/components/security/SignOutEverywhereCard";
+import AccountDeletionCard from "@/components/security/AccountDeletionCard";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
 import { Breadcrumb } from "@/components/ui/PageHeader";
@@ -783,6 +785,9 @@ export default function ResellerProfileView({
 
             {/* Déconnexion (composant inchangé, auparavant en bas de page) */}
             <ResellerLogoutButton />
+            {/* Mission de finalisation (2026-12-18) : fermeture de toutes les sessions, action distincte */}
+            <SignOutEverywhereCard />
+            <AccountDeletionCard />
           </div>
         </TabPanel>
       </div>

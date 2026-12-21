@@ -9,13 +9,14 @@
  * guard_production_commitments de la migration 32, seule autorité).
  *
  * Le mobile n'utilise ces verrous que pour griser les champs et expliquer pourquoi : le serveur
- * décide. La photo n'est pas reprise (aucune dépendance de sélection d'image) : à la création,
- * le serveur reprend la photo du produit de la société ou du référentiel, et refuse la production
+ * décide. Photo facultative choisie sur le téléphone (ADR-107) ; sans photo, à la création, le
+ * service reprend la photo du produit de la société ou du référentiel, et refuse la production
  * si aucune n'existe (main_image_url obligatoire).
  *
  * Module pur, testé par tests/company-productions.test.mjs.
  */
 import { formatSeasonalPeriod } from "@/lib/season";
+import type { PhotoFile } from "./photo";
 import { groupQuantitiesByUnit, type UnitTotal } from "./marketDemands";
 import { UNIT_OPTIONS, unitOptionLabel, unitOptionsWithCurrent, type UnitOption } from "./units";
 import type { ProductionStatus } from "./status";
@@ -61,6 +62,8 @@ export interface ProductionProductOption {
   category: string;
   unit: string | null;
   defaultUnit: string;
+  /** Image reprise sans photo choisie : photo propre de la société, sinon image du référentiel. */
+  imageUrl: string | null;
 }
 
 /** Liste des productions et produits actifs de la société (null : lecture échouée). */
@@ -306,11 +309,11 @@ export const PRODUCTION_FORM_TEXTS = {
   conditions: "Conditions culturales & Précisions agronomiques",
   conditionsHelper: "Optionnel — Variété exacte, méthodes culturales (bio, raisonné), état sanitaire...",
   conditionsPlaceholder: "Précisez la variété, le mode de culture, l'état sanitaire de la récolte...",
-  // Photo : propre au mobile (aucune dépendance de sélection d'image).
+  // Photo (libellé du Web ; l'explication de la reprise de l'image du produit est propre au mobile).
   photoTitle: "Photographie du champ / de la culture",
-  photoText:
-    "La photographie ne peut pas encore être choisie depuis l'application mobile. À la création, la photo du produit de votre catalogue (ou du référentiel) est reprise ; sans aucune photo disponible, le serveur refuse l'enregistrement.",
-  photoKept: "La photographie actuelle est conservée.",
+  photoHelperCreate:
+    "Format JPG, PNG ou WebP. Max 5 Mo. Sans photo choisie, l'image du produit est reprise ; si le produit n'en a aucune, la production ne peut pas être enregistrée.",
+  photoHelperEdit: "Format JPG, PNG ou WebP. Max 5 Mo. Sans nouvelle photo, la photographie actuelle est conservée.",
   submitCreate: "Créer la production",
   submitEdit: "Enregistrer les modifications",
   submitting: "Enregistrement...",
@@ -453,6 +456,8 @@ export interface ProductionInput {
   locationName: string;
   status: ProductionStatus;
   isPublic: boolean;
+  /** Photo du champ ou de la culture (facultative) : remplace l'image actuelle ou celle du produit. */
+  photo?: PhotoFile | null;
 }
 
 export interface ProductionForm {

@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { formatMoney, formatQuantity } from "@/lib/utils/numberFormat";
+import { formatEstimatedDeliveryDate } from "@/lib/demands/estimatedDeliveryDate";
 
 interface ResellerDemandDetailDrawerProps {
   isOpen: boolean;
@@ -388,6 +389,12 @@ export default function ResellerDemandDetailDrawer({
                         <strong className="text-earth-900">{formatMoney(totalAmount, resp.currency)}</strong>
                       </div>
                     </div>
+                    {/* MP-1 : date de livraison estimée par la société (facultative) */}
+                    {formatEstimatedDeliveryDate(resp.estimated_delivery_date) && (
+                      <p className="text-[11px] text-gray-600">
+                        Livraison estimée : <strong className="text-gray-900">{formatEstimatedDeliveryDate(resp.estimated_delivery_date)}</strong>
+                      </p>
+                    )}
                   </div>
                 );
               })}

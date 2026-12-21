@@ -26,8 +26,11 @@ async function enTetes(chemin: string): Promise<Record<string, string>> {
 }
 
 test("A-1 : /auth/confirm garde Referrer-Policy no-referrer malgré la règle générale", async () => {
-  const h = await enTetes("/auth/confirm");
-  assert.equal(h["referrer-policy"], "no-referrer");
+  // /auth/confirm/verify ajouté le 2026-12-18 (lot Web 2, vérification en POST).
+  for (const chemin of ["/auth/confirm", "/auth/confirm/verify"]) {
+    const h = await enTetes(chemin);
+    assert.equal(h["referrer-policy"], "no-referrer", chemin);
+  }
 });
 
 test("A-1 : les autres en-têtes de sécurité restent posés sur /auth/confirm", async () => {
@@ -47,7 +50,8 @@ test("A-1 : la règle générale est inchangée pour les autres chemins", async 
 });
 
 test("A-1 : la route pose toujours elle-même no-referrer et no-store", () => {
-  const route = readFileSync("src/app/auth/confirm/route.ts", "utf8");
+  // Vérification déplacée sous /auth/confirm/verify le 2026-12-18 (lot Web 2, N-2).
+  const route = readFileSync("src/app/auth/confirm/verify/route.ts", "utf8");
   assert.match(route, /headers\.set\("Referrer-Policy", "no-referrer"\)/);
   assert.match(route, /headers\.set\("Cache-Control", "no-store"\)/);
 });

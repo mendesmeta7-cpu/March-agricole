@@ -36,7 +36,7 @@ export default function AppHeader({
       // 2. Déconnexion côté client Supabase si instancié
       try {
         const supabase = createClient();
-        await supabase.auth.signOut();
+        await supabase.auth.signOut({ scope: "local" });
       } catch (err) {
         // Ignorer si non disponible côté client
       }

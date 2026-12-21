@@ -7,8 +7,10 @@
 // version 20261203000039, et MP-5, version 20261203000041 (ADR-098, 2026-12-14, MP-5 dans sa forme sans
 // DROP), puis MP-3a, version 20261206000042, et MP-4, version 20261207000044 (ADR-099, 2026-12-14, lot C),
 // et enfin MP-3b, version 20261206000043 (ADR-100, 2026-12-14, lot D), appliquées par execute_sql et
-// inscrites dans l'historique, y sont rangées de même : le dossier compte 44 fichiers, les 34 rapprochés,
-// les 3 de la séance 2 et les 7 de la phase 3, vérifiés par leur empreinte.
+// inscrites dans l'historique, y sont rangées de même. P2 de la mise en production (ADR-108, 2026-12-21) :
+// les 045 à 051, la 053 puis la 036, appliquées par execute_sql et inscrites dans l'historique (53 lignes),
+// y sont rangées de même. Le dossier compte 53 fichiers : les 34 rapprochés, les 3 de la séance 2, les 7 de
+// la phase 3 et les 9 de P2, vérifiés par leur empreinte. La 052 reste préparée (P4).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -47,11 +49,23 @@ const PHASE_3: Record<string, string> = {
   "20261207000044_mp4_creation_campagne_par_rpc.sql": "afc2ed990e9b1031249beef3e621e053447f1f3d981a733ad143827b8221e1bf",
   "20261206000043_mp3b_fermeture_ecriture_directe_demandes.sql": "bedb95b87b028d4d2903c219584599b82819d22de8b51bc2161a817e54216939",
 };
-const RANGEES = { ...SEANCE_2, ...PHASE_3 };
+// Migrations de P2 appliquées en production le 2026-12-21 (ADR-108), rangées sans modification.
+const P2: Record<string, string> = {
+  "20261218000045_mp1_date_livraison_estimee.sql": "4865d3c88d10d88e2a3ed7d69b2a6f38fbed90198a285473f1c31179994848be",
+  "20261218000046_d12_fuseaux_provinces.sql": "3dd470a255ce29c8a0faf0524fb7651c60e4ca14cfba1363bffa7f8ee28acd58",
+  "20261218000047_d26_campagnes_creation_ouverture.sql": "a77b1d6d8f628ad9e93aeb159b2b1c9459a3ab97ee95950da91040fa021e1a44",
+  "20261218000048_accents_messages_destinations.sql": "33e04135bfae94dfb2476f7b78f3a4b49d02d6476de235bf883542c6953502b5",
+  "20261218000049_a5_retrait_defaut_wholesaler.sql": "5b89ade7292cd115352d507a9bfb4cc6574410a581b19e775542408b84380874",
+  "20261218000050_ux4b_tendance_demandes.sql": "8080c9a6b144f7bae740da48efe3b1b7ddadfb87c30d563d63895e709cd6c970",
+  "20261218000051_d23_suppression_compte.sql": "70189a8ac19b991072dd76830551d15ac8121de4ccd3fdd3d40428494fc1e46b",
+  "20261219000053_d23_minimisation_donnees.sql": "cc673491bedfc8264e485956e06dc6a829bfbde042a4dc1af54110a333e01fbf",
+  "20261124000036_drop_legacy_company_product_notes.sql": "11b54ada8e102e559b09688bdff9dfc0d06381cddfad276519a8ea3e9384a413",
+};
+const RANGEES = { ...SEANCE_2, ...PHASE_3, ...P2 };
 const fichiersC1 = fichiers.filter((f) => !(f in RANGEES));
 
-test("dépôt : 44 migrations appliquées, les 34 du rapprochement C1, les 3 de la séance 2 et les 7 de la phase 3, aucune migration préparée parmi elles", () => {
-  assert.equal(fichiers.length, 44);
+test("dépôt : 53 migrations appliquées, les 34 du rapprochement C1, les 3 de la séance 2, les 7 de la phase 3 et les 9 de P2, aucune migration préparée parmi elles", () => {
+  assert.equal(fichiers.length, 53);
   assert.deepEqual(fichiers.filter((f) => f in RANGEES), Object.keys(RANGEES).sort());
   for (const [f, sha] of Object.entries(RANGEES)) {
     assert.equal(empreinte(`supabase/migrations/${f}`), sha, `${f} rangé sans modification`);
@@ -59,11 +73,11 @@ test("dépôt : 44 migrations appliquées, les 34 du rapprochement C1, les 3 de 
   }
   assert.equal(fichiersC1.length, 34);
   assert.ok(!fichiersC1.some((f) => /^2026112|^202612/.test(f)));
-  assert.ok(
-    !fichiers.some((f) => /^20261124000036_/.test(f)),
-    "036 toujours préparée"
-  );
-  for (const f of Object.keys(PHASE_3)) {
+  // La 052 (photos dans le dossier de la société) reste préparée jusqu'à P4.
+  assert.ok(!fichiers.some((f) => /^20261218000052_/.test(f)), "052 toujours préparée");
+  assert.ok(existsSync(new URL("supabase/pending/20261218000052_mp7b_photos_dossier_societe.sql", RACINE)), "052 dans supabase/pending");
+  // La 036 n'a pas de fichier de retour arrière (procédure écrite dans son en-tête).
+  for (const f of [...Object.keys(PHASE_3), ...Object.keys(P2).filter((f) => !/^20261124000036_/.test(f))]) {
     assert.ok(existsSync(new URL(`supabase/pending/${f.replace(/\.sql$/, ".rollback.sql")}`, RACINE)), `${f} : retour arrière conservé dans supabase/pending`);
   }
 });

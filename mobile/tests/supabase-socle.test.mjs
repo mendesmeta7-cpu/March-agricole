@@ -182,7 +182,8 @@ test("connexion : messages du Web (adresse non confirmée, identifiants incorrec
 });
 
 test("inscription : type de compte transmis en preferred_role ; adresse déjà prise ; e-mail de confirmation", async () => {
-  const input = { accountType: "reseller", fullName: " Essai ", email: "a@b.cd", phone: "", password: "secret1" };
+  // 8 caractères au moins depuis le 2026-12-19 (alignement sur le Web).
+  const input = { accountType: "reseller", fullName: " Essai ", email: "a@b.cd", phone: "", password: "secret12" };
   const sent = fakeDb({ auth: { signUp: { data: { user: { ...USER, identities: [{}] }, session: null }, error: null } } });
   const svc = authMod.createSupabaseAuthService(sent.client, { signUpRedirectUrl: "https://web-essai.example/auth/callback?flow=signup" });
   assert.deepEqual(await svc.signUp(input), { ok: true, data: { kind: "emailConfirmationRequired" } });

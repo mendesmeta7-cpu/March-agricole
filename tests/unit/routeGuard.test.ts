@@ -139,3 +139,25 @@ test("session ouverte sur /reset-password : jamais détournée (flux de récupé
   assert.deepEqual(go("/reset-password", { profile: done("company") }), NEXT);
   assert.deepEqual(go("/reset-password", { user: true }), NEXT);
 });
+
+test("N-3 : /login après un lien d'e-mail en échec, session d'un autre compte ouverte → session effacée, jamais son espace", () => {
+  for (const code of ["confirmation_expired", "recovery_expired", "invalid_link", "access_denied"]) {
+    const search = `?error=${code}`;
+    for (const profile of [done("company"), done("reseller"), done("admin"), pending]) {
+      assert.deepEqual(go("/login", { profile, search }), { kind: "purge-session" }, `${code} / ${profile.role}`);
+    }
+    assert.deepEqual(go("/login", { user: true, search }), { kind: "purge-session" }, code);
+    // Profil inutile : il n'est pas lu.
+    assert.equal(needsProfile("/login", search, true), false, code);
+    // Visiteur sans session : la page de connexion s'affiche normalement.
+    assert.deepEqual(go("/login", { user: false, search }), NEXT, code);
+  }
+});
+
+test("N-3 : les autres messages de /login gardent l'aiguillage habituel", () => {
+  for (const search of ["?error=profile_missing", "?error=role_unknown", "?verified=true", "?error=CONFIRMATION_EXPIRED", ""]) {
+    assert.deepEqual(go("/login", { profile: done("company"), search }), to("/dashboard/company"), search);
+  }
+  // Seule la page /login est concernée.
+  assert.deepEqual(go("/register", { profile: done("reseller"), search: "?error=confirmation_expired" }), to("/dashboard/reseller"));
+});

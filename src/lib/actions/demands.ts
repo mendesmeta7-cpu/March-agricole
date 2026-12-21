@@ -3,6 +3,12 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { demandRpcMessage } from "@/lib/utils/demandRpc";
+import {
+  ESTIMATED_DELIVERY_NO_TIMEZONE_MESSAGE,
+  ESTIMATED_DELIVERY_PAST_MESSAGE,
+  checkEstimatedDeliveryDate,
+  parseEstimatedDeliveryDate,
+} from "@/lib/demands/estimatedDeliveryDate";
 
 // Écritures des demandes du revendeur (S-04) : les quatre actions passent SEULEMENT par les fonctions
 // de MP-3a (create_general_demand, create_production_demand, update_demand, cancel_demand), qui refont
@@ -314,6 +320,28 @@ export async function createDemandProposalAction(
   }
   const currency = rawCurrency;
 
+  // MP-1 / D-12 (Z1) : date de livraison estimée facultative, jamais antérieure à la date du jour
+  // de la société (fuseau de sa province). La garde de la base (045) reste seule juge ; ce
+  // contrôle préalable donne seulement un message immédiat.
+  const parsedDelivery = parseEstimatedDeliveryDate(formData.get("estimated_delivery_date"));
+  if (!parsedDelivery.ok) {
+    return { error: parsedDelivery.error };
+  }
+  const estimatedDeliveryDate = parsedDelivery.value;
+  if (estimatedDeliveryDate) {
+    const { data: companyToday, error: todayErr } = await supabase.rpc("company_local_today", {
+      p_company_id: companyId,
+    });
+    if (todayErr) {
+      console.error("Erreur lecture de la date du jour de la société:", todayErr);
+    } else {
+      const deliveryError = checkEstimatedDeliveryDate(estimatedDeliveryDate, (companyToday as string | null) ?? null);
+      if (deliveryError) {
+        return { error: deliveryError };
+      }
+    }
+  }
+
   // 1. Vérification que la production appartient bien à l'entreprise
   const { data: production, error: prodErr } = await supabase
     .from("productions")
@@ -355,6 +383,7 @@ export async function createDemandProposalAction(
         unit_price: unitPrice,
         currency,
         message,
+        estimated_delivery_date: estimatedDeliveryDate,
         status: "proposed",
         updated_at: new Date().toISOString(),
       },
@@ -508,6 +537,8 @@ function proposalErrorMessage(message: string | undefined | null, fallback: stri
     "Cette demande n'est plus ouverte aux propositions.",
     "Cette proposition a déjà été convertie en commande et ne peut plus être modifiée.",
     "Quantité et prix unitaire doivent être strictement positifs.",
+    ESTIMATED_DELIVERY_PAST_MESSAGE,
+    ESTIMATED_DELIVERY_NO_TIMEZONE_MESSAGE,
   ];
   const match = userFacing.find((m) => message?.includes(m));
   return match ?? fallback;

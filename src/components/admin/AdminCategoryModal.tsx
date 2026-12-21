@@ -134,7 +134,7 @@ export default function AdminCategoryModal({
           {/* Image Cloudinary */}
           <div>
             <label htmlFor="admin-category-sortOrder" className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-              Image de la catégorie (Cloudinary)
+              Image de la catégorie
             </label>
             <div className="flex items-center gap-4">
               <div className="w-20 h-20 rounded-2xl border-2 border-dashed border-gray-200 flex items-center justify-center overflow-hidden bg-gray-50 flex-shrink-0 relative group">
@@ -185,7 +185,7 @@ export default function AdminCategoryModal({
                   {previewUrl ? "Changer l'image" : "Choisir une image"}
                 </Button>
                 <p className="text-xs text-gray-500">
-                  Format JPG, PNG ou WebP. Max 5 Mo. Stockée sur Cloudinary.
+                  Format JPG, PNG ou WebP. Max 5 Mo.
                 </p>
                 <PhotoUploadFeedback photo={photo} />
               </div>

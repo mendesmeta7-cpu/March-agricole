@@ -164,7 +164,7 @@ test("tableau de bord : commandes financières lues par pages de 1 000, sans tro
 
 test("composition : tableau de bord branché quand l'application est configurée ; onboarding attend MP-2", () => {
   assert.ok(supa.MOBILE_ENABLED_CONTRACTS.includes("companyDashboard"));
-  assert.equal(supa.MOBILE_ENABLED_CONTRACTS.includes("onboarding"), false);
+  assert.equal(supa.MOBILE_ENABLED_CONTRACTS.includes("onboarding"), true);
   const services = supa.createSupabaseServices(fakeDb().client, { config: { url: "https://essai.invalid", anonKey: "x", webUrl: null }, contracts: ["companyDashboard"] });
   assert.equal(typeof services.companyDashboard.getDashboard, "function");
 });
@@ -211,10 +211,10 @@ test("proposition : contrôles du Web, production de la société, même produit
   assert.equal(op, "upsert");
   assert.deepEqual({ ...values, updated_at: typeof values.updated_at }, {
     demand_id: DEMAND, company_id: COMPANY, production_id: PRODUCTION, proposed_quantity: 12.5, unit: "tonne", unit_price: 40, currency: "USD",
-    message: "Livraison possible", status: "proposed", updated_at: "string",
+    message: "Livraison possible", estimated_delivery_date: null, status: "proposed", updated_at: "string",
   });
   assert.deepEqual(options, { onConflict: "demand_id,company_id" });
-  assert.ok(!("estimated_delivery_date" in values), "aucune date estimée avant MP-1 (D-12)");
+  // MP-1 (D-12) branché le 2026-12-19 : sans date saisie, la colonne est écrite à null (comme le Web).
   assert.deepEqual(opsOf(f, "rpc:notify_reseller_of_demand_response")[0], ["rpc", "notify_reseller_of_demand_response", { p_response_id: "resp-essai" }]);
 });
 

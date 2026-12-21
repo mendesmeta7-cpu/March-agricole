@@ -11,7 +11,6 @@ import {
   PRODUCTION_DEMAND_COUNTRY_MISSING,
   PROFILE_TERRITORY_HINT,
   PROVINCE_PLACEHOLDER,
-  productionDemandCountry,
   savedSelection,
 } from "../../src/lib/utils/territorySelection.ts";
 import {
@@ -50,24 +49,11 @@ function corps(source: string, nom: string): string {
 
 // ─── Décision 1 : pays des demandes sur production (BR-DEM-05) ──────────────
 
-test("A5-1 : pays absent de la société → refus explicite, aucun pays inventé", () => {
-  const refus = { ok: false, error: PRODUCTION_DEMAND_COUNTRY_MISSING };
-  for (const societe of [null, undefined, {}, [], [null], { country_id: null }, { country_id: "" }, { country_id: "   " }]) {
-    assert.deepEqual(productionDemandCountry(societe), refus, JSON.stringify(societe));
-  }
+test("A5-1 : la règle du pays est tenue par la base ; l'ancienne fonction du Web, inutilisée, est retirée", () => {
+  // Lot Web 4 (ADR-106, décision 10 du 2026-12-18) : productionDemandCountry n'était appelée par aucun code.
+  assert.ok(!/productionDemandCountry/.test(lire("src/lib/utils/territorySelection.ts").replace(/\/\/.*$/gm, "")));
+  assert.ok(sources().every((chemin) => !code(chemin).includes("productionDemandCountry(")));
   assert.match(PRODUCTION_DEMAND_COUNTRY_MISSING, /compléter son profil/);
-});
-
-test("A5-1 : pays invalide (valeur non textuelle) → refus", () => {
-  const refus = { ok: false, error: PRODUCTION_DEMAND_COUNTRY_MISSING };
-  for (const societe of [{ country_id: 42 }, { country_id: { id: "x" } }, { country_id: true }, "c-id", 7]) {
-    assert.deepEqual(productionDemandCountry(societe), refus, JSON.stringify(societe));
-  }
-});
-
-test("A5-1 : pays renseigné → pays réel de la société (objet ou tableau de jointure)", () => {
-  assert.deepEqual(productionDemandCountry({ country_id: "pays-societe" }), { ok: true, countryId: "pays-societe" });
-  assert.deepEqual(productionDemandCountry([{ country_id: " pays-societe " }]), { ok: true, countryId: "pays-societe" });
 });
 
 test("A5-1 : plus aucun identifiant de pays fixe dans le code", () => {

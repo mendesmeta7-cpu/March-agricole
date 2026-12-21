@@ -112,6 +112,7 @@ export const RESELLER_DEMAND_COLUMNS = `
         unit_price,
         currency,
         message,
+        estimated_delivery_date,
         created_at,
         company:companies (
           id,
@@ -146,6 +147,7 @@ function toProposal(r: Row): DemandProposal | null {
     currency: text(r.currency) ?? "",
     message: text(r.message),
     createdAt: text(r.created_at) ?? "",
+    estimatedDeliveryDate: dateOnly(r.estimated_delivery_date),
   };
 }
 

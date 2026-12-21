@@ -472,7 +472,10 @@ recordTest("SCENARIO-15", "Gestion d'erreur de la RPC dans completeOnboardingAct
   const code = fs.readFileSync(actionPath, "utf8");
   assert.ok(code.includes("completeOnboardingAction"));
   assert.ok(code.includes("if (rpcError)"));
-  assert.ok(code.includes("return { error: rpcError.message"));
+  // Depuis MP-2 : seul le message métier (P0001, rédigé en français) est repris ; tout autre échec
+  // reçoit un message générique. Attente mise à jour le 2026-12-18 (lot Web 2).
+  assert.ok(code.includes('rpcError.code === "P0001" && rpcError.message'));
+  assert.ok(code.includes("Une erreur est survenue lors de l'enregistrement de votre profil."));
   
   const formPath = path.resolve("src/components/onboarding/OnboardingForm.tsx");
   const formCode = fs.readFileSync(formPath, "utf8");

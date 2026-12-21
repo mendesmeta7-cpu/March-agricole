@@ -22,6 +22,7 @@ import {
 } from "lucide-react-native";
 
 import { Chip, DetailSection, DetailState, ProfileAvatar } from "@/components/reseller";
+import { AccountSecuritySection } from "@/components/account/AccountSecuritySection";
 import { AppText, Button, Card, InfoRow, PressableScale, Screen, StatusNotice } from "@/components/ui";
 import {
   ADDRESS_MISSING_TEXT,
@@ -74,6 +75,7 @@ export default function ResellerProfileScreen() {
       >
         {(profile) => <ProfileContent profile={profile} />}
       </DetailState>
+      <AccountSecuritySection />
       <SignOutBlock />
     </Screen>
   );
@@ -256,8 +258,8 @@ function ProfileContent({ profile }: { profile: ResellerProfile }) {
         <View style={styles.pending}>
           <KeyRound size={16} color={gray[500]} />
           <AppText variant="caption" tone="muted" style={styles.flex}>
-            Mot de passe et photo de profil : à gérer depuis Radiza Web pour le moment (Mon profil). Ces
-            réglages arriveront dans l'application avec le branchement des données.
+            Photo de profil : à gérer depuis Radiza Web pour le moment (Mon profil). Mot de passe, sessions et
+            suppression du compte : section « Sécurité et session », en bas de cette page.
           </AppText>
         </View>
       </DetailSection>

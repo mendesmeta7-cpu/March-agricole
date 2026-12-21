@@ -23,7 +23,7 @@ export default function ResellerLogoutButton() {
       // 2. Déconnexion côté client Supabase
       try {
         const supabase = createClient();
-        await supabase.auth.signOut();
+        await supabase.auth.signOut({ scope: "local" });
       } catch {
         // Ignorer si non initialisé
       }
@@ -71,7 +71,7 @@ export default function ResellerLogoutButton() {
         onClose={() => setIsDialogOpen(false)}
         onConfirm={handleLogout}
         title="Confirmation de déconnexion"
-        description="Êtes-vous certain de vouloir vous déconnecter de votre espace Revendeur ? Vos sessions et jetons de sécurité locaux seront réinitialisés."
+        description="Vous serez déconnecté de cet appareil uniquement. Vos autres appareils restent connectés : pour les déconnecter aussi, utilisez « Fermer toutes les sessions »."
         confirmText="Oui, me déconnecter"
         cancelText="Rester connecté"
         variant="destructive"

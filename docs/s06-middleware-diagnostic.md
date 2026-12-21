@@ -123,3 +123,9 @@ Point 3 du tableau ci-dessus : fait. Le porteur du projet a mené les parcours c
 * Lot 1 validé par le porteur du projet le 2026-12-18.
 
 Restent les critères de fermeture du § 8 : ligne « Middleware » dans le journal de build de Vercel au déploiement de W3, puis recette en ligne.
+
+### 8.2 Déploiement W3 (2026-12-18)
+
+* Déployé par le porteur du projet : commit `2cefb63`, PR n° 8, `main` = `b182ae0` ; contenu vérifié en lecture seule (pilotage § 25.9).
+* En production, une requête anonyme sur `/dashboard/company/orders` reçoit un 307 vers `/login?redirect=%2Fdashboard%2Fcompany%2Forders` : le middleware s'exécute.
+* Critères de fermeture du § 8 encore à prouver, reportés aux recettes finales par décision du porteur du projet : ligne « Middleware » du journal de build de Vercel ; session de plus d'une heure sans déconnexion en production (L5).

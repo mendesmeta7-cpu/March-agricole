@@ -32,6 +32,8 @@ export interface CompanyDemandResponse {
   message: string | null;
   productionTitle: string | null;
   createdAt: string;
+  /** MP-1 (D-12) : date de livraison estimée, AAAA-MM-JJ, facultative. */
+  estimatedDeliveryDate?: string | null;
 }
 
 /** Demande lue par la société (getCompanyGeneralDemands du Web : générales, ou ciblant la société). */
@@ -113,6 +115,8 @@ export interface MarketDemandDetail {
   reseller: DemandReseller | null;
   productions: ProposalProduction[] | null;
   proposalUnavailable: boolean;
+  /** Date du jour de la société dans le fuseau de sa province (company_local_today) ; null : inconnue. */
+  companyToday?: string | null;
 }
 
 /** Proposition envoyée au serveur (createDemandProposalAction du Web). */
@@ -123,6 +127,8 @@ export interface ProposalInput {
   unitPrice: number;
   currency: "CDF" | "USD";
   message: string | null;
+  /** MP-1 (D-12) : AAAA-MM-JJ ou null ; jamais antérieure à la date du jour de la société. */
+  estimatedDeliveryDate?: string | null;
 }
 
 // ─── Recherche et filtres (MarketDemandsAnalysisView) ─────────────────────────

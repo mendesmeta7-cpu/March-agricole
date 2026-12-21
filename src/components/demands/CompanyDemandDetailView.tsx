@@ -31,6 +31,8 @@ import {
 import Link from "next/link";
 import Image from "next/image";
 import { formatMoney, formatQuantity, formatQuantityWithUnit } from "@/lib/utils/numberFormat";
+import EstimatedDeliveryDateField from "@/components/demands/EstimatedDeliveryDateField";
+import { formatEstimatedDeliveryDate } from "@/lib/demands/estimatedDeliveryDate";
 
 interface CompanyProductionOption {
   id: string;
@@ -106,6 +108,8 @@ interface CompanyDemandDetailViewProps {
     reseller_type?: string;
     city?: string;
   } | null;
+  /** MP-1 / D-12 (Z1) : date du jour de la société (fuseau de sa province) ; null → champ de date indisponible. */
+  deliveryDateToday?: string | null;
 }
 
 export default function CompanyDemandDetailView({
@@ -116,6 +120,7 @@ export default function CompanyDemandDetailView({
   productionsUnavailable = false,
   companyName,
   resellerInfo,
+  deliveryDateToday = null,
 }: CompanyDemandDetailViewProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const [isPending, startTransition] = useTransition();
@@ -135,6 +140,7 @@ export default function CompanyDemandDetailView({
   const [unitPrice, setUnitPrice] = useState("");
   const [currency, setCurrency] = useState("USD");
   const [message, setMessage] = useState("");
+  const [estimatedDeliveryDate, setEstimatedDeliveryDate] = useState("");
 
   const productionOptions = useMemo(
     () =>
@@ -178,6 +184,9 @@ export default function CompanyDemandDetailView({
     formData.set("unit_price", unitPrice);
     formData.set("currency", currency);
     formData.set("message", message);
+    if (deliveryDateToday) {
+      formData.set("estimated_delivery_date", estimatedDeliveryDate);
+    }
 
     startTransition(async () => {
       const res = await createDemandProposalAction(formData);
@@ -198,6 +207,7 @@ export default function CompanyDemandDetailView({
           unit_price: Number(unitPrice),
           currency,
           message,
+          estimated_delivery_date: deliveryDateToday && estimatedDeliveryDate ? estimatedDeliveryDate : null,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
           production: selectedProd ? {
@@ -422,6 +432,15 @@ export default function CompanyDemandDetailView({
                   </span>
                 </div>
 
+                {formatEstimatedDeliveryDate(currentProposal.estimated_delivery_date) && (
+                <div className="flex justify-between items-center py-1 border-b border-emerald-100/60">
+                  <span className="text-gray-600">Livraison estimée</span>
+                  <span className="font-bold text-emerald-950">
+                    {formatEstimatedDeliveryDate(currentProposal.estimated_delivery_date)}
+                  </span>
+                </div>
+                )}
+
                 </>
                 )}
 
@@ -586,6 +605,14 @@ export default function CompanyDemandDetailView({
                       Saisissez une quantité et un prix pour calculer le montant total.
                     </div>
                   )}
+
+                  {/* MP-1 : date de livraison estimée (facultative) */}
+                  <EstimatedDeliveryDateField
+                    value={estimatedDeliveryDate}
+                    onChange={setEstimatedDeliveryDate}
+                    companyToday={deliveryDateToday}
+                    disabled={isPending}
+                  />
 
                   {/* Message d'accompagnement */}
                   <div className="space-y-1.5">

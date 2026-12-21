@@ -811,6 +811,17 @@ mobile/src/
 * M6.2 et M6.3 : validation formelle non consignée (les essais du 2026-11-29 portaient sur les corrections de l'ADR-083).
 * Mission A5 : validation et essai physique.
 
+### 11.5 Lots M7 et M8 (2026-12-19, ADR-107)
+* **Branchés en local** : accès et compte alignés sur le Web (M7) ; modification de campagne (MP-5), catalogue et productions sans photo, date de livraison estimée (MP-1, D-12) (M8). Détail : pilotage § 29.
+* **Écritures** : toujours verrouillées en G2. Une politique de recette « essai seulement » est préparée, non branchée ; hors de radiza-essai, elle est remplacée par G2.
+* **Ordre de déploiement** : la 045 doit être appliquée en production avant toute version du mobile visant la production.
+
+### 11.6 Suite des lots mobiles (2026-12-19, ADR-107 suite)
+* **053** appliquée sur radiza-essai seulement (historique 54). En production : avec les autres migrations en attente, dans l'ordre de déploiement.
+* **Stockage** : le mobile envoie les photos dans `public-assets` sous les règles de la 052 (chemin `{dossier}/{société}/…`) ; la 052 doit donc précéder en production toute version du mobile qui envoie des photos, comme pour le Web W4.
+* **Auth** : changement du mot de passe sur le mobile (`updateUser`, `reauthenticate`, `auth_user_has_password`, déjà en production) ; aucune nouvelle migration.
+* **Écritures** : toujours verrouillées en G2 ; recette Expo Go sur l'essai préparée (pilotage § 29.9).
+
 ---
 
 ## 12. GESTION DES TESTS ET ENVIRONNEMENTS

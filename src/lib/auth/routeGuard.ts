@@ -75,11 +75,37 @@ export function isGoogleNoAccountReturn(pathname: string, search: string): boole
   return pathname === "/register" && new URLSearchParams(search).get("error") === "no_account_google";
 }
 
+/**
+ * Codes d'erreur des liens d'e-mail (confirmation, récupération) renvoyés vers /login par
+ * /auth/confirm/verify et /auth/callback.
+ */
+export const EMAIL_LINK_ERROR_CODES: readonly string[] = [
+  "confirmation_expired",
+  "recovery_expired",
+  "invalid_link",
+  "access_denied",
+];
+
+/**
+ * N-3 (2026-12-19) : lien d'e-mail en échec ouvert dans un navigateur où un AUTRE compte est
+ * connecté. La page de connexion doit s'afficher avec son message, jamais l'espace du compte déjà
+ * connecté : la personne qui suit le lien n'est pas forcément celle de la session ouverte.
+ */
+export function isEmailLinkFailure(pathname: string, search: string): boolean {
+  if (pathname !== "/login") return false;
+  const error = new URLSearchParams(search).get("error");
+  return error !== null && EMAIL_LINK_ERROR_CODES.includes(error);
+}
+
 /** Le profil n'est lu que pour les pages qui en dépendent (une lecture par requête au plus). */
 export function needsProfile(pathname: string, search: string, hasUser: boolean, serverAction = false): boolean {
   if (!hasUser || serverAction) return false;
   if (isDashboardPath(pathname) || isOnboardingPath(pathname)) return true;
-  return isAuthEntryPath(pathname) && !isGoogleNoAccountReturn(pathname, search);
+  return (
+    isAuthEntryPath(pathname) &&
+    !isGoogleNoAccountReturn(pathname, search) &&
+    !isEmailLinkFailure(pathname, search)
+  );
 }
 
 function needsOnboarding(profile: GuardProfile): boolean {
@@ -132,6 +158,7 @@ export function decideRoute({ pathname, search, hasUser, profile, serverAction }
   // 3. Connexion et inscription alors qu'une session est ouverte
   if (hasUser && isAuthEntryPath(pathname)) {
     if (isGoogleNoAccountReturn(pathname, search)) return { kind: "purge-session" };
+    if (isEmailLinkFailure(pathname, search)) return { kind: "purge-session" };
     if (!profile) return NEXT;
     if (needsOnboarding(profile)) return redirectTo("/onboarding");
     const home = roleHome(profile.role);

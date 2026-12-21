@@ -4,7 +4,7 @@ import { Link, useRouter } from "expo-router";
 
 import { AppText, BackLink, Button, Screen, StatusNotice, TextField } from "@/components/ui";
 import type { AccountType } from "@/domain/access";
-import { validateSignUp } from "@/domain/validation/access";
+import { PASSWORD_MIN_LENGTH, validateSignUp } from "@/domain/validation/access";
 import { haptics } from "@/haptics";
 import { services, type ServiceError } from "@/services";
 import { useSession } from "@/session/SessionProvider";
@@ -154,7 +154,7 @@ export function RegisterForm({ type }: { type: AccountType }) {
             required
             value={password}
             onChangeText={setPassword}
-            placeholder="Au moins 6 caractères"
+            placeholder={`Au moins ${PASSWORD_MIN_LENGTH} caractères`}
             revealable
             autoCapitalize="none"
             autoCorrect={false}

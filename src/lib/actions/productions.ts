@@ -318,7 +318,8 @@ export async function createProductionAction(
     }
 
     const ext = imageCheck.ext;
-    const filePath = `productions/${crypto.randomUUID()}.${ext}`;
+    // MP-7a (D-14, 2026-12-18) : chemin {dossier}/{société}/{uuid}.{ext}, prêt pour le contrôle d'appartenance de MP-7b.
+    const filePath = `productions/${companyId}/${crypto.randomUUID()}.${ext}`;
 
     const { error: uploadError } = await supabase.storage
       .from("public-assets")
@@ -497,7 +498,8 @@ export async function updateProductionAction(
     }
 
     const ext = imageCheck.ext;
-    const filePath = `productions/${crypto.randomUUID()}.${ext}`;
+    // MP-7a (D-14, 2026-12-18) : chemin {dossier}/{société}/{uuid}.{ext}, prêt pour le contrôle d'appartenance de MP-7b.
+    const filePath = `productions/${companyId}/${crypto.randomUUID()}.${ext}`;
 
     const { error: uploadError } = await supabase.storage
       .from("public-assets")

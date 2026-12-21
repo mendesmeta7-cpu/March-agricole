@@ -1,6 +1,6 @@
-// W2, partie campagnes (MP-4 ; 2026-12-07, non déployé) : createCampaignAction appelle
-// public.create_campaign_with_destinations et ne suit le chemin direct d'avant (W1) que lorsque la fonction
-// est absente. Câblage vérifié sur la source de l'action, contre la migration MP-4 (sans banc ni base).
+// W2, partie campagnes (MP-4 ; 2026-12-07) : createCampaignAction appelle
+// public.create_campaign_with_destinations. Depuis le 2026-12-18 (D-26, ADR-105), plus de chemin direct
+// (W1) : la fonction est la seule voie de création, appliquée en production et sur l'essai. Câblage vérifié sur la source de l'action, contre la migration MP-4 (sans banc ni base).
 // Le comportement en base est prouvé par supabase/tests/mp4_creation_campagne_test.sql (banc local).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -33,7 +33,6 @@ function corps(source: string, nom: string): string {
 
 const CREATION = corps(ACTIONS, "createCampaignAction");
 const APPEL = CREATION.indexOf('rpc("create_campaign_with_destinations", {');
-const CHEMIN_DIRECT = CREATION.indexOf("// Chemin W1 (MP-4 absente)");
 
 /** Texte de l'appel RPC : de supabase.rpc( à la fin de son objet d'arguments. */
 function appelRpc(): string {
@@ -102,29 +101,24 @@ test("W2 : les champs transmis sont exactement ceux que la fonction lit", () => 
   assert.deepEqual(new Set(clesObjet(depot[1])), lus);
 });
 
-test("W2 : chemin direct (W1) suivi seulement si la fonction est absente ; aucune notification séparée", () => {
-  assert.ok(APPEL >= 0 && CHEMIN_DIRECT > APPEL, "le chemin direct doit suivre l'appel de MP-4");
-  const avant = CREATION.slice(0, APPEL);
-  const blocRpc = CREATION.slice(APPEL, CHEMIN_DIRECT);
-  // Aucune écriture avant l'appel de MP-4.
+test("W2 (D-26) : la fonction seulement ; plus de chemin direct ni de notification séparée", () => {
+  assert.ok(APPEL >= 0, "appel de MP-4 absent");
+  // Aucune écriture directe dans toute l'action : la fonction écrit tout, dans une seule transaction.
   for (const ecriture of [".insert(", ".update(", ".delete(", ".upsert("]) {
-    assert.ok(!avant.includes(ecriture), `écriture ${ecriture} avant l'appel de MP-4`);
-    assert.ok(!blocRpc.includes(ecriture), `écriture ${ecriture} dans le chemin MP-4`);
+    assert.ok(!CREATION.includes(ecriture), `écriture ${ecriture} dans createCampaignAction`);
   }
-  // Fonction présente : l'action rend la main (succès ou erreur) sans atteindre le chemin direct.
-  assert.match(blocRpc, /if \(!isMissingRpcFunction\(viaRpc\.error\)\) \{[\s\S]*return \{[\s\S]*return \{ success: true, message: createdMessage, campaignId: viaRpc\.data \};\n  \}/);
-  // La notification d'ouverture est faite par la fonction, dans la même transaction.
-  assert.ok(!blocRpc.includes("notify_resellers_on_campaign_opened"));
-  assert.match(MP4, /PERFORM public\.notify_resellers_on_campaign_opened\(v_campaign_id\)/);
-  // Message d'erreur : refus métier (P0001) tel quel, sinon message de repli sans détail technique.
-  assert.match(blocRpc, /toUserFacingDbError\(\s*viaRpc\.error,/);
-  // Le chemin W1 est conservé (production tant que MP-4 n'est pas appliquée).
-  const direct = CREATION.slice(CHEMIN_DIRECT);
   for (const table of ["campaigns", "campaign_delivery_zones", "campaign_destinations", "campaign_depots"]) {
-    assert.ok(direct.includes(`.from("${table}")`), `écriture directe dans ${table} absente du chemin W1`);
+    assert.ok(!CREATION.includes(`.from("${table}")`), `accès direct à ${table}`);
   }
+  assert.ok(!CREATION.includes("isMissingRpcFunction"), "plus de repli si la fonction manque");
+  assert.ok(!ACTIONS.includes("// Chemin W1 (MP-4 absente)"));
+  // Résultat : erreur (refus métier P0001 tel quel, sinon message de repli) ou identifiant de la campagne.
+  assert.match(CREATION, /if \(viaRpc\.error \|\| typeof viaRpc\.data !== "string"\) \{[\s\S]*toUserFacingDbError\(\s*viaRpc\.error,/);
+  assert.match(CREATION, /return \{ success: true, message: createdMessage, campaignId: viaRpc\.data \};/);
+  // La notification d'ouverture est faite par la fonction, dans la même transaction.
+  assert.ok(!CREATION.includes("notify_resellers_on_campaign_opened"));
+  assert.match(MP4, /PERFORM public\.notify_resellers_on_campaign_opened\(v_campaign_id\)/);
 });
-
 test("W2 : les refus de l'action du Web figurent mot pour mot dans MP-4", () => {
   const sql = MP4.replace(/''/g, "'");
   const fixes = [...CREATION.slice(0, APPEL).matchAll(/error: "([^"]+)"/g)].map((m) => m[1]);

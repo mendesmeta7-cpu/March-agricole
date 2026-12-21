@@ -121,3 +121,11 @@ test("erreur absente : message par défaut, aucune exception", () => {
   assert.equal(classifyAuthError(undefined), "unknown");
   assert.equal(isAuthRateLimited(null), false);
 });
+
+test("politique de mot de passe : 8 caractères minimum, sans règle de composition (décision du 2026-12-18)", () => {
+  assert.equal(PASSWORD_MIN_LENGTH, 8);
+  assert.equal(
+    weakPasswordMessage(err("weak_password", 422, "Password is too weak", ["length"])),
+    "Le mot de passe doit comporter au moins 8 caractères."
+  );
+});

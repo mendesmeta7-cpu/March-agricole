@@ -62,6 +62,8 @@ interface MarketDemandsAnalysisViewProps {
   /** Lot 2C : productions illisibles — compatibilité inconnue, réponse bloquée. */
   productionsUnavailable?: boolean;
   companyName: string;
+  /** MP-1 / D-12 (Z1) : date du jour de la société, transmise au formulaire de proposition. */
+  deliveryDateToday?: string | null;
 }
 
 type ActiveTab = "general_demands" | "territorial_analysis";
@@ -74,6 +76,7 @@ export default function MarketDemandsAnalysisView({
   companyProductions = [],
   productionsUnavailable = false,
   companyName,
+  deliveryDateToday = null,
 }: MarketDemandsAnalysisViewProps) {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<ActiveTab>("general_demands");
@@ -887,6 +890,7 @@ export default function MarketDemandsAnalysisView({
         demand={selectedDemandForProposal}
         companyProductions={companyProductions}
         onSuccess={handleProposalSuccess}
+        deliveryDateToday={deliveryDateToday}
       />
 
       {/* ─── Dialog de confirmation d'écartement ──────────────────────────── */}

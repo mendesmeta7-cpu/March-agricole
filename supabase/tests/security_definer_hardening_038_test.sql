@@ -17,8 +17,9 @@ INSERT INTO public.profiles (id, role, full_name, onboarding_status) VALUES
   ('00000000-0038-4000-8000-0000000000b1', 'company', 'Essai 038 B', 'completed'),
   ('00000000-0038-4000-8000-0000000000c1', 'reseller', 'Essai 038 C', 'completed'),
   ('00000000-0038-4000-8000-0000000000d1', 'reseller', 'Essai 038 D', 'completed');
-INSERT INTO public.resellers (id, business_name, country_id, province_id)
-SELECT x.id::uuid, x.nom, p.country_id, p.id
+-- Type explicite : le défaut 'wholesaler' est retiré par la 049 (lot Web 3b) ; même valeur qu'avant.
+INSERT INTO public.resellers (id, business_name, country_id, province_id, reseller_type)
+SELECT x.id::uuid, x.nom, p.country_id, p.id, 'wholesaler'
 FROM (SELECT * FROM public.provinces ORDER BY id LIMIT 1) AS p,
      (VALUES ('00000000-0038-4000-8000-0000000000c1', 'Revendeur essai C'),
              ('00000000-0038-4000-8000-0000000000d1', 'Revendeur essai D')) AS x(id, nom);
@@ -162,6 +163,9 @@ SELECT 'NR OBS-4 société B : commande de A introuvable', count(*)::text, count
 FROM public.lookup_order_for_delivery(current_setting('essai.numero'));
 
 -- ── OBS-1 : guard_campaign_business_rules (société B) ───────────────────────────────────────────
+-- D-26 (047) : les insertions directes ci-dessous visent les déclencheurs de campagne ; le chemin de
+-- create_campaign_with_destinations est simulé (réglage local), sans effet avant la 047.
+SELECT set_config('radiza.creation_campagne', 'mp4', true) IS NOT NULL;
 DO $$ BEGIN
   INSERT INTO public.campaigns (company_id, production_id, product_id, title, marketable_quantity, unit, unit_price, start_date, status)
   VALUES ('00000000-0038-4000-9000-0000000000b1', '00000000-0038-4000-c000-0000000000a1', '00000000-0038-4000-b000-000000000001',

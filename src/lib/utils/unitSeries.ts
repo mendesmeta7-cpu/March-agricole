@@ -142,10 +142,31 @@ export function percentagesSummingTo100(values: readonly number[]): number[] {
 // ─── Séries mensuelles par unité ─────────────────────────────────────────────
 
 export interface UnitTrendPoint {
-  /** Date ISO (ou Date) de l'enregistrement. */
-  date: string | Date;
+  /** Date ISO (ou Date) de l'enregistrement. Ignorée si `monthKey` est fourni. */
+  date?: string | Date;
+  /**
+   * Lot UX 4B (ADR-106) : mois « AAAA-MM » déjà calculé par la base (agrégat mensuel dans le
+   * fuseau de la société). Prioritaire sur `date`.
+   */
+  monthKey?: string;
+  /** Lot UX 4B : nombre d'enregistrements représentés par ce point (agrégat). 1 par défaut. */
+  weight?: number;
   quantity: QuantityInput;
   unit: UnitInput;
+}
+
+/** Mois d'un point : `monthKey` s'il est fourni et bien formé, sinon le mois local de `date`. */
+function pointMonthKey(point: { date?: string | Date; monthKey?: string }): string | null {
+  if (point.monthKey !== undefined) {
+    return /^\d{4}-\d{2}$/.test(point.monthKey) ? point.monthKey : null;
+  }
+  return point.date === undefined ? null : monthKeyOf(point.date);
+}
+
+/** Poids d'un point : entier positif, 1 par défaut. */
+function pointWeight(point: { weight?: number }): number {
+  const w = point.weight;
+  return typeof w === "number" && Number.isFinite(w) && w > 0 ? Math.round(w) : 1;
 }
 
 export interface MonthlyUnitSeries {
@@ -179,6 +200,22 @@ export function lastMonthKeys(now: Date, count: number): string[] {
 }
 
 /**
+ * Lot UX 4B : les `count` derniers mois jusqu'au mois de `isoDate` (AAAA-MM-JJ) inclus, calculés
+ * sans fuseau (la date est déjà la date locale de la société). Vide si la date est invalide.
+ */
+export function lastMonthKeysUntil(isoDate: string, count: number): string[] {
+  const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(isoDate);
+  if (!match) return [];
+  const base = Number(match[1]) * 12 + Number(match[2]) - 1;
+  const keys: string[] = [];
+  for (let i = count - 1; i >= 0; i--) {
+    const total = base - i;
+    keys.push(`${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}`);
+  }
+  return keys;
+}
+
+/**
  * Construit une série mensuelle par unité. Les points hors fenêtre sont ignorés ;
  * aucune quantité n'est convertie ni additionnée entre unités.
  * Tri des séries : nombre d'enregistrements décroissant, puis libellé.
@@ -192,10 +229,11 @@ export function buildMonthlySeriesByUnit(
 
   const map = new Map<string, MonthlyUnitSeries>();
   for (const point of points ?? []) {
-    const monthKey = monthKeyOf(point.date);
+    const monthKey = pointMonthKey(point);
     if (monthKey === null) continue;
     const monthIndex = indexByMonth.get(monthKey);
     if (monthIndex === undefined) continue;
+    const weight = pointWeight(point);
 
     const unitKey = normalizeUnit(point.unit);
     const series = map.get(unitKey) ?? {
@@ -208,9 +246,9 @@ export function buildMonthlySeriesByUnit(
     };
     const quantity = toFiniteQuantity(point.quantity) ?? 0;
     series.values[monthIndex] = roundQuantity(series.values[monthIndex] + quantity);
-    series.counts[monthIndex] += 1;
+    series.counts[monthIndex] += weight;
     series.total = roundQuantity(series.total + quantity);
-    series.count += 1;
+    series.count += weight;
     map.set(unitKey, series);
   }
   return sortUnitTotals(Array.from(map.values()));
@@ -218,17 +256,17 @@ export function buildMonthlySeriesByUnit(
 
 /** Nombre d'enregistrements par mois, toutes unités confondues (un décompte, pas un volume). */
 export function countByMonth(
-  points: readonly { date: string | Date }[] | null | undefined,
+  points: readonly { date?: string | Date; monthKey?: string; weight?: number }[] | null | undefined,
   monthKeys: readonly string[]
 ): number[] {
   const counts = monthKeys.map(() => 0);
   const indexByMonth = new Map<string, number>();
   monthKeys.forEach((key, i) => indexByMonth.set(key, i));
   for (const point of points ?? []) {
-    const monthKey = monthKeyOf(point.date);
+    const monthKey = pointMonthKey(point);
     if (monthKey === null) continue;
     const i = indexByMonth.get(monthKey);
-    if (i !== undefined) counts[i] += 1;
+    if (i !== undefined) counts[i] += pointWeight(point);
   }
   return counts;
 }
