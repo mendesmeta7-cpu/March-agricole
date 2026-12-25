@@ -119,6 +119,20 @@ test("configuration produite : une seule identité embarquée ; rien de la produ
   }
 });
 
+test("projet Expo : un seul pour les deux applications ; app.json commun, sans identité d'application", () => {
+  // `eas init` recopie la configuration calculée dans app.json : l'identité de l'essai s'y retrouverait.
+  assert.deepEqual(Object.keys(base.extra), ["eas"]);
+  assert.equal(base.owner, "synapta-sarl");
+  assert.match(base.extra.eas.projectId, /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+  for (const field of ["scheme", "version"]) assert.equal(base[field], undefined, field);
+  assert.equal(base.android.package, undefined);
+  for (const d of [essai, production]) {
+    const c = build.buildAppConfig(base, envOf(d), allImages);
+    assert.deepEqual([c.owner, c.slug, c.extra.eas.projectId], ["synapta-sarl", "radiza-mobile", base.extra.eas.projectId]);
+    assert.equal(c.extra.radiza.variant, d.variant);
+  }
+});
+
 test("app.config.js : branché sur la table, avec l'environnement réel et les fichiers réels", () => {
   const require = createRequire(import.meta.url);
   const make = require("../app.config.js");

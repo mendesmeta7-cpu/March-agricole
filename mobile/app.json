@@ -42,6 +42,12 @@
           "microphonePermission": false
         }
       ]
-    ]
+    ],
+    "owner": "synapta-sarl",
+    "extra": {
+      "eas": {
+        "projectId": "01fd33fc-ecf5-4c96-8974-699c515bb266"
+      }
+    }
   }
 }
