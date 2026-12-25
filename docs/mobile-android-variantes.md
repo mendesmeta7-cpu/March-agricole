@@ -2,7 +2,7 @@
 
 *Phase P6 du plan de mise en production. Créé le 2026-12-25 (P6.2). À lire avant toute fabrication.*
 
-État au 2026-12-25 : le code, les contrôles et les images validées sont en place en local. Aucun compte Expo, aucun APK. Les écritures sont fermées dans les deux applications (politique G2).
+État au 2026-12-25 : le code, les contrôles et les images validées sont en place ; le projet Expo est créé et ses variables sont enregistrées (P6.3). Aucun APK. Les écritures sont fermées dans les deux applications (politique G2).
 
 ## 1. Les deux applications
 
@@ -33,11 +33,11 @@ Tout est défini dans `mobile/config/appVariants.ts`. Ce fichier sert seulement 
 
 **Ouvrir une écriture** demande de changer une ligne de `WRITE_POLICY_BY_APP`, pour une seule application, ainsi que son test, avec l'autorisation écrite du porteur du projet. Ni un profil EAS ni une variable n'ouvre d'écriture. Une politique d'essai branchée par erreur sur la production est remplacée par G2.
 
-## 3. Fabriquer un APK (P6.3 et suivantes)
+## 3. Fabriquer un APK
 
 **Préalables**
-1. **Compte Expo au nom de SYNAPTA**, avec une adresse e-mail durable qui appartient à l'entreprise, un mot de passe unique, la validation en deux étapes et ses codes de secours rangés hors du poste. Un seul projet Expo pour les deux applications.
-2. **Variables EAS**, créées dans leur seul environnement :
+1. **Compte Expo** : connexion avec `synapta_cd`, projet `radiza-mobile` dans l'organisation `synapta-sarl`, commun aux deux applications. Mot de passe unique, validation en deux étapes et codes de secours rangés hors du poste : obligatoires avant de créer une clé de signature.
+2. **Variables EAS**, créées le 2026-12-25, chacune dans son seul environnement :
 
 | Variable | `preview` (essai) | `production` |
 | :--- | :--- | :--- |
@@ -49,12 +49,15 @@ Tout est défini dans `mobile/config/appVariants.ts`. Ce fichier sert seulement 
 3. **Code commité** par le porteur du projet : `eas.json` refuse de fabriquer avec des changements non commités.
 4. **Contenu de l'envoi contrôlé** : `eas build:inspect --platform android --stage archive --profile essai --output <dossier hors du dépôt>`. L'envoi doit contenir seulement `mobile/`, sans `.env`, clé ni test. La liste des exclusions est dans `.easignore`, à la racine : EAS n'applique plus aucun `.gitignore` quand ce fichier existe.
 
-**Commandes**, depuis `mobile/` :
+**Commandes**, dans PowerShell. La première ligne active Node et EAS, puis ouvre `mobile/` :
 
 ```
+. D:\radiza-mobile-env\Activer-RadizaMobile.ps1
 eas build --platform android --profile essai
 eas build --platform android --profile production
 ```
+
+**Ne pas relancer `eas init`** : il recopie dans `app.json` l'identité d'une seule application. Un test échoue dans ce cas.
 
 **APK ou AAB** : l'APK s'installe directement sur un téléphone. L'AAB est le format demandé par Google Play ; il n'est pas utilisé pendant P6.
 

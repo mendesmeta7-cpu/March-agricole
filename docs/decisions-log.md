@@ -3039,5 +3039,6 @@ Ce document recense l'intégralité des décisions d'architecture, de conception
 * **Fabrication et distribution** : EAS dans le cloud, compte Expo au nom de SYNAPTA, code commité obligatoire ; APK installés directement. Google Play et iOS font l'objet de décisions ultérieures.
 * **Signature** : une clé par application, deux copies chiffrées de chacune, dont une indépendante du poste.
 * **Dépendances** : versions prévues par Expo, y compris pour les modules natifs indirects, fixés par `overrides`.
-* **Conséquences** : un site d'essai en HTTPS reste à créer pour ouvrir sur un téléphone les liens des e-mails de l'essai. P6.3 attend une autorisation explicite.
+* **Conséquences** : un site d'essai en HTTPS reste à créer pour ouvrir sur un téléphone les liens des e-mails de l'essai.
 * **Documentation** : `docs/mobile-android-variantes.md` ; pilotage § 30.11.
+* **Suite (P6.3, 2026-12-25)** : le projet Expo appartient à l'organisation `synapta-sarl`, et non au compte personnel `synapta_cd` qui sert à s'y connecter : choix du porteur du projet, pour que le projet et ses clés restent à l'entreprise. Un seul projet, `radiza-mobile`, pour les deux applications. Variables publiques séparées par environnement EAS (`preview` pour l'essai, `production` pour la production). Archive contrôlée avant tout envoi. Conditions posées avant P6.4 : validation en deux étapes du compte Expo confirmée, accès aux liens d'installation décidé, autorisation explicite de fabriquer.

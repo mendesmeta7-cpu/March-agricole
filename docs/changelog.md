@@ -3,6 +3,14 @@
 
 Toutes les modifications notables apportées à ce projet sont consignées dans ce document de manière chronologique.
 
+## [MISE-EN-PRODUCTION-P6.3] - 2026-12-25
+### Projet Expo, Variables et Contrôle de l'Archive (Aucune Fabrication)
+
+* Ajouté : projet Expo `radiza-mobile` dans l'organisation `synapta-sarl`, relié par `owner` et `extra.eas.projectId` dans `mobile/app.json`. Un test vérifie que ce fichier commun ne contient aucune identité d'application.
+* Ajouté chez Expo : cinq variables publiques, deux pour Radiza Essai et trois pour Radiza, relues et identiques aux fichiers locaux.
+* Contrôlé : profils `essai` et `production`, contenu de l'archive (275 fichiers, aucun secret), barrière de fabrication depuis cette archive (9 essais sur 9).
+* Mobile 448/448, TypeScript 0. Aucune archive envoyée, aucun APK, aucun changement Supabase ou Vercel, écritures fermées. Voir pilotage § 30.11 et ADR-109 (suite).
+
 ## [MISE-EN-PRODUCTION-P6.2] - 2026-12-25
 ### Deux Applications Android : Identité, Barrières, Images et Dépendances (Local)
 
