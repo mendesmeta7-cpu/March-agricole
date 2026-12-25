@@ -1,0 +1,34 @@
+# Contenu envoyé à EAS pour fabriquer les applications Android (P6.2).
+# ATTENTION : dès que ce fichier existe, EAS n'applique plus AUCUN .gitignore. Toute exclusion utile
+# doit donc figurer ici. À contrôler avant chaque premier envoi : `eas build:inspect --stage archive`.
+
+# 1. Rien de la racine (site Web, documents, base, historique Git), sauf mobile/.
+/*
+!/mobile
+
+# 2. Dans mobile/ : secrets, valeurs locales et clés de signature, jamais envoyés.
+.env
+.env.*
+credentials.json
+/mobile/credentials
+keystore.properties
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+
+# 3. Dans mobile/ : fichiers générés, tests et fichiers sans rôle dans l'application.
+node_modules
+/mobile/.expo
+/mobile/dist
+/mobile/web-build
+/mobile/android
+/mobile/ios
+/mobile/tests
+*.apk
+*.aab
+*.tsbuildinfo
+*.txt

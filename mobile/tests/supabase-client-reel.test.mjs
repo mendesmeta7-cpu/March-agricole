@@ -69,7 +69,7 @@ function fakeServer(routes) {
 const profileRoute = { body: [{ role: "reseller", onboarding_status: "completed" }] };
 
 function build(server, store = memorySecureStore()) {
-  const db = createRadizaSupabaseClient({ url: URL_PROJET, anonKey: ANON }, createChunkedSecureStorage(store), { fetch: server.fetchImpl });
+  const db = createRadizaSupabaseClient({ url: URL_PROJET, anonKey: ANON }, createChunkedSecureStorage(store), { allowedOrigin: URL_PROJET, fetch: server.fetchImpl });
   return { db, store, auth: authMod.createSupabaseAuthService(db, {}) };
 }
 
@@ -205,7 +205,7 @@ test("vrai client : inscription et mot de passe oublié en PKCE (défi seulement
     "POST /auth/v1/token": { status: 400, body: { code: 400, error_code: "flow_state_not_found", msg: "invalid flow state" } },
   });
   const store = memorySecureStore();
-  const db = createRadizaSupabaseClient({ url: URL_PROJET, anonKey: ANON }, createChunkedSecureStorage(store), { fetch: server.fetchImpl });
+  const db = createRadizaSupabaseClient({ url: URL_PROJET, anonKey: ANON }, createChunkedSecureStorage(store), { allowedOrigin: URL_PROJET, fetch: server.fetchImpl });
   const WEB = "https://web-essai.invalid";
   const auth = authMod.createSupabaseAuthService(db, {
     signUpRedirectUrl: `${WEB}/auth/callback?flow=signup`,
@@ -266,7 +266,7 @@ test("PKCE sûr ou rien : sans WebCrypto, inscription et mot de passe oublié re
   assert.equal(hasSecureWebCrypto(globalThis), true, "Node fournit WebCrypto");
 
   const server = fakeServer({ "POST /auth/v1/token": { body: sessionBody() }, "GET /rest/v1/profiles": profileRoute });
-  const db = createRadizaSupabaseClient({ url: URL_PROJET, anonKey: ANON }, createChunkedSecureStorage(memorySecureStore()), { fetch: server.fetchImpl });
+  const db = createRadizaSupabaseClient({ url: URL_PROJET, anonKey: ANON }, createChunkedSecureStorage(memorySecureStore()), { allowedOrigin: URL_PROJET, fetch: server.fetchImpl });
   const auth = authMod.createSupabaseAuthService(db, { securePkce: false });
   const up = await auth.signUp({ email: "revendeur@essai.invalid", password: "mot-de-passe-essai", fullName: "Revendeur", accountType: "reseller" });
   assert.deepEqual(up, { ok: false, error: { code: "NOT_CONNECTED", message: PKCE_UNAVAILABLE_MESSAGE } });

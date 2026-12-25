@@ -3,6 +3,66 @@
 
 Toutes les modifications notables apportées à ce projet sont consignées dans ce document de manière chronologique.
 
+## [MISE-EN-PRODUCTION-P6.3] - 2026-12-25
+### Projet Expo, Variables et Contrôle de l'Archive (Aucune Fabrication)
+
+* Ajouté : projet Expo `radiza-mobile` dans l'organisation `synapta-sarl`, relié par `owner` et `extra.eas.projectId` dans `mobile/app.json`. Un test vérifie que ce fichier commun ne contient aucune identité d'application.
+* Ajouté chez Expo : cinq variables publiques, deux pour Radiza Essai et trois pour Radiza, relues et identiques aux fichiers locaux.
+* Contrôlé : profils `essai` et `production`, contenu de l'archive (275 fichiers, aucun secret), barrière de fabrication depuis cette archive (9 essais sur 9).
+* Mobile 448/448, TypeScript 0. Aucune archive envoyée, aucun APK, aucun changement Supabase ou Vercel, écritures fermées. Voir pilotage § 30.11 et ADR-109 (suite).
+
+## [MISE-EN-PRODUCTION-P6.2] - 2026-12-25
+### Deux Applications Android : Identité, Barrières, Images et Dépendances (Local)
+
+* Ajouté : configuration des deux applications (`mobile/config/appVariants.ts`, `mobile/app.config.js`, `mobile/eas.json`, `.easignore`) ; contrôle d'identité au démarrage et de la destination de chaque requête ; mention permanente « ESSAI » et ligne de version ; guide `docs/mobile-android-variantes.md`.
+* Ajouté : huit images validées par le porteur du projet (`mobile/assets/variants/`) et `expo-splash-screen`.
+* Modifié : la politique d'écriture est propre à chaque application, en consultation seule (G2) pour les deux. G3-1 est réservée à l'essai et reste non branchée.
+* Modifié : neuf dépendances Expo mises à jour dans le SDK 58 (Expo 58.1.5, React Native 0.88.2) ; trois modules natifs indirects ramenés aux versions prévues par Expo.
+* Modifié : l'aide du code de vérification du mobile n'annonce plus 6 chiffres. Sauvegarde automatique Android désactivée ; autorisation d'affichage par-dessus les autres applications retirée.
+* Tests mobiles 447/447, TypeScript 0. Aucun APK, aucun compte Expo, aucun changement Supabase ou Vercel. Voir pilotage § 30.11 et ADR-109.
+
+## [MISE-EN-PRODUCTION-P5.3] - 2026-12-24
+### E-mails d'Authentification en Production : en Service, Réserves Ouvertes
+
+* Configurés en production par le porteur du projet : SMTP Gmail, expéditeur `Radiza`, plafond volontaire de 15 e-mails par heure, longueur minimale du mot de passe à 8, trois modèles français. Site URL conservée avec sa barre finale.
+* Validés avec de vrais e-mails, liens ouverts depuis Gmail : récupération du mot de passe et confirmation d'inscription. SPF, DKIM et DMARC : PASS sur les deux.
+* Problème ouvert : les deux types d'e-mails arrivent dans Spam, alors que les tests antérieurs au SMTP Gmail arrivaient en boîte principale, à la même adresse. Cause non démontrée : plusieurs éléments ont changé dans la même période.
+* Non testés : parcours Reauthentication (modèle installé), lien ouvert depuis WhatsApp ou Telegram, Magic Link, retour arrière SMTP. CAPTCHA désactivé. Texte « 6 chiffres » à corriger. Voir pilotage § 30.10 et ADR-108 (suite).
+
+## [MISE-EN-PRODUCTION-P5.2] - 2026-12-24
+### SMTP et Modèles Français sur l'Essai : Clos avec Réserves
+
+* Compte Gmail dédié créé par le porteur du projet (P5.1). Sur radiza-essai : SMTP personnalisé actif, plafond volontaire de 5 e-mails par heure, trois modèles français installés, par le porteur du projet.
+* Validés avec de vrais e-mails : récupération du mot de passe et confirmation d'inscription, par la page `/auth/confirm`.
+* Réserves acceptées : retour arrière SMTP non testé ; modèle Reauthentication non testé (à faire en production) ; délivrabilité à surveiller, un premier message ayant été classé en spam.
+* P5.3 : audit préparatoire de la production en lecture seule ; aucune modification de production. Correction du relevé P5.0 : la barre finale de la Site URL n'est pas bloquante. Voir pilotage § 30.10 et ADR-108 (suite).
+
+## [MISE-EN-PRODUCTION-P5.0] - 2026-12-22
+### Relevé Comparatif des Réglages Auth (Lecture Seule)
+
+* Réglages Auth de production et de radiza-essai relevés sans modification ni envoi (réglages publics lus par l'agent ; console relevée à la main par le porteur du projet). Écarts : longueur minimale 6 en production (8 en essai et dans le code), barre oblique finale de la Site URL de production, trois Redirect URLs de production sans utilité ; connexion Google activée seulement en production (attendu). Tout le reste est identique.
+* Routes vérifiées dans le code : l'inscription, le renvoi de la confirmation et le mot de passe oublié transmettent `/auth/callback` ; Google n'utilise que `/auth/callback` ; les modèles français enverront vers `/auth/confirm` (page à bouton, `verifyOtp`), avec des liens construits depuis la Site URL. Le mobile emploie les adresses du Web.
+* Règle de Supabase Auth vérifiée dans son code source : une adresse de retour du même hôte que la Site URL est acceptée sans figurer dans la liste. Proposition, non appliquée : en production, Site URL sans barre finale et une seule Redirect URL `https://march-agricole.vercel.app/auth/callback**`.
+* Passage de 6 à 8 caractères : les comptes existants continuent de se connecter ; 8 caractères exigés seulement au prochain changement de mot de passe, comme le fait déjà l'application.
+* Décisions du porteur du projet consignées : Gmail dédié à titre provisoire, un seul compte avec deux mots de passe d'application, plafonds volontaires de 15 et 5 e-mails par heure. Observations O-P5-1 et O-P5-2 reportées à P8. Voir pilotage § 30.10 et ADR-108 (suite).
+
+## [MISE-EN-PRODUCTION-P4] - 2026-12-21
+### Migration 052 Appliquée en Production ; Envoi de Photo Contrôlé
+
+* Migration 052 (MP-7b) appliquée en production par l'agent, sur autorisation explicite du porteur du projet : un compte connecté ne peut plus déposer une photo de logo, de production ou de produit que dans le dossier d'une société dont il est membre ou créateur ; `catalog/` reste réservé à l'administration. Historique 54 ; Advisor inchangé (1/45/1).
+* Contrôle en ligne : photo ajoutée à un produit depuis W4 par le compte Société de test ; fichier dans le dossier de la société, bon propriétaire, JPEG de 61 555 octets, produit relié, accès public 200 ; les 18 anciens fichiers inchangés et lisibles.
+* Dépôt : 052 rangée sans modification dans `supabase/migrations` (54 fichiers) ; test de l'historique adapté ; Web 268/268, mobile 425/425.
+* S-11 fermé ; G4 franchie. Voir pilotage § 30.9 et ADR-108 (suite).
+
+## [MISE-EN-PRODUCTION-P3] - 2026-12-21
+### W4 Déployé en Production
+
+* Commit, envoi, fusion dans `main` et déploiement Vercel faits par le porteur du projet ; aucun réglage Vercel ni Auth modifié (mêmes variables et mêmes adresses de retour que W3).
+* Contrôles anonymes conformes : pages publiques en 200, espaces réservés renvoyés vers `/login`, données des utilisateurs invisibles aux visiteurs, une seule clé publique dans le code envoyé au navigateur, en-têtes de sécurité présents.
+* Essai connecté d'un compte Société de production, sans écriture : tableau de bord, tendance des demandes, formulaire de proposition et champ « Date de livraison estimée » conformes.
+* Erreur de l'Advisor (vue `v_market_demands_aggregated`) expliquée : antérieure, sans rapport avec W4, correction proposée pour P8.
+* Voir pilotage § 30.8 et ADR-108 (suite).
+
 ## [MISE-EN-PRODUCTION-P2] - 2026-12-21
 ### Neuf Migrations Appliquées en Production (Historique 53)
 

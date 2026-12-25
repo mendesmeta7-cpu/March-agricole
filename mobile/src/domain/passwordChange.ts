@@ -56,8 +56,9 @@ export const PASSWORD_CHANGE_TEXTS = {
   confirm: "Confirmer le nouveau mot de passe",
   confirmPlaceholder: "Répétez le nouveau mot de passe",
   otp: "Code de vérification (OTP)",
-  otpHelper: "Saisissez le code à 6 chiffres reçu dans votre boîte de réception.",
-  otpPlaceholder: "Ex: 123456",
+  // Sans nombre de chiffres (P6.2) : Supabase en envoie 8, réglable par projet. Le Web annonce encore 6.
+  otpHelper: "Saisissez le code reçu dans votre boîte de réception.",
+  otpPlaceholder: "Ex: 12345678",
   codeSentTitle: "Code envoyé",
   sendCode: "Envoyer le code de vérification",
   resendCode: "Renvoyer un code",

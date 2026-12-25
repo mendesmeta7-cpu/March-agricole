@@ -2,8 +2,6 @@
   "expo": {
     "name": "Radiza",
     "slug": "radiza-mobile",
-    "version": "0.1.0",
-    "scheme": "radiza",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -18,7 +16,11 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -40,6 +42,12 @@
           "microphonePermission": false
         }
       ]
-    ]
+    ],
+    "owner": "synapta-sarl",
+    "extra": {
+      "eas": {
+        "projectId": "01fd33fc-ecf5-4c96-8974-699c515bb266"
+      }
+    }
   }
 }

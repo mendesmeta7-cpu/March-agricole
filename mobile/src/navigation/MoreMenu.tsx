@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import { ChevronRight, LogOut } from "lucide-react-native";
 
+import { AppVersionLine } from "@/components/app/AppVersionLine";
 import { AppText, Button, Screen, StatusNotice } from "@/components/ui";
 import { useSignOut } from "@/session/useSignOut";
 import { colors, radius, spacing, touchTarget } from "@/theme";
@@ -55,6 +56,7 @@ export function MoreMenu({ sections, spaceName }: MoreMenuProps) {
         leftIcon={<LogOut size={18} color={colors.textSecondary} />}
         onPress={confirmSignOut}
       />
+      <AppVersionLine />
     </Screen>
   );
 }

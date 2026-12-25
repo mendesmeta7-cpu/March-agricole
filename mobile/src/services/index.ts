@@ -5,6 +5,9 @@
  * Sans configuration Supabase (cas du dépôt), tous les contrats restent « non connectés ». Avec une
  * configuration publique valide, les contrats autorisés passent sur Supabase (supabase/bootstrap.ts).
  */
+import Constants from "expo-constants";
+
+import { readAppIdentity } from "@/config/appIdentity";
 import type { Services } from "./contracts";
 import { createAppServices } from "./supabase/bootstrap";
 import { createUnconnectedServices } from "./unconnected";
@@ -16,11 +19,13 @@ const app = createAppServices(
     EXPO_PUBLIC_SUPABASE_ANON_KEY: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
     EXPO_PUBLIC_WEB_URL: process.env.EXPO_PUBLIC_WEB_URL,
   },
-  createUnconnectedServices()
+  createUnconnectedServices(),
+  // Identité embarquée à la fabrication : l'application ne se connecte qu'à son propre projet (P6.2).
+  readAppIdentity(Constants.expoConfig, __DEV__)
 );
 
 export const services: Services = app.services;
-/** État de la configuration Supabase lue au démarrage (`absent` dans le dépôt). */
+/** État de la connexion décidée au démarrage (`absent` dans le dépôt, `identity-refused` si une barrière a refusé). */
 export const supabaseConfigStatus = app.config;
 
 export type { Services } from "./contracts";

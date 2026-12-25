@@ -9,8 +9,8 @@
 // et enfin MP-3b, version 20261206000043 (ADR-100, 2026-12-14, lot D), appliquées par execute_sql et
 // inscrites dans l'historique, y sont rangées de même. P2 de la mise en production (ADR-108, 2026-12-21) :
 // les 045 à 051, la 053 puis la 036, appliquées par execute_sql et inscrites dans l'historique (53 lignes),
-// y sont rangées de même. Le dossier compte 53 fichiers : les 34 rapprochés, les 3 de la séance 2, les 7 de
-// la phase 3 et les 9 de P2, vérifiés par leur empreinte. La 052 reste préparée (P4).
+// y sont rangées de même, puis la 052 pendant P4 (même jour). Le dossier compte 54 fichiers : les 34 rapprochés,
+// les 3 de la séance 2, les 7 de la phase 3, les 9 de P2 et la 052 de P4, vérifiés par leur empreinte.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -61,11 +61,15 @@ const P2: Record<string, string> = {
   "20261219000053_d23_minimisation_donnees.sql": "cc673491bedfc8264e485956e06dc6a829bfbde042a4dc1af54110a333e01fbf",
   "20261124000036_drop_legacy_company_product_notes.sql": "11b54ada8e102e559b09688bdff9dfc0d06381cddfad276519a8ea3e9384a413",
 };
-const RANGEES = { ...SEANCE_2, ...PHASE_3, ...P2 };
+// Migration de P4 appliquée en production le 2026-12-21 (ADR-108, suite), rangée sans modification.
+const P4: Record<string, string> = {
+  "20261218000052_mp7b_photos_dossier_societe.sql": "e15243e5fb3996855d5f908f99b4a423f9be294de0f5f9c8c41de047326cb0c8",
+};
+const RANGEES = { ...SEANCE_2, ...PHASE_3, ...P2, ...P4 };
 const fichiersC1 = fichiers.filter((f) => !(f in RANGEES));
 
-test("dépôt : 53 migrations appliquées, les 34 du rapprochement C1, les 3 de la séance 2, les 7 de la phase 3 et les 9 de P2, aucune migration préparée parmi elles", () => {
-  assert.equal(fichiers.length, 53);
+test("dépôt : 54 migrations appliquées, les 34 du rapprochement C1, les 3 de la séance 2, les 7 de la phase 3, les 9 de P2 et la 052 de P4, aucune migration préparée parmi elles", () => {
+  assert.equal(fichiers.length, 54);
   assert.deepEqual(fichiers.filter((f) => f in RANGEES), Object.keys(RANGEES).sort());
   for (const [f, sha] of Object.entries(RANGEES)) {
     assert.equal(empreinte(`supabase/migrations/${f}`), sha, `${f} rangé sans modification`);
@@ -73,11 +77,11 @@ test("dépôt : 53 migrations appliquées, les 34 du rapprochement C1, les 3 de 
   }
   assert.equal(fichiersC1.length, 34);
   assert.ok(!fichiersC1.some((f) => /^2026112|^202612/.test(f)));
-  // La 052 (photos dans le dossier de la société) reste préparée jusqu'à P4.
-  assert.ok(!fichiers.some((f) => /^20261218000052_/.test(f)), "052 toujours préparée");
-  assert.ok(existsSync(new URL("supabase/pending/20261218000052_mp7b_photos_dossier_societe.sql", RACINE)), "052 dans supabase/pending");
+  // Plus aucune migration préparée dans supabase/pending (seuls restent les retours arrière et les opérations de contacts).
+  const preparees = readdirSync(new URL("supabase/pending/", RACINE)).filter((f) => /^\d{14}_.+\.sql$/.test(f) && !f.endsWith(".rollback.sql"));
+  assert.deepEqual(preparees, [], "aucune migration encore préparée");
   // La 036 n'a pas de fichier de retour arrière (procédure écrite dans son en-tête).
-  for (const f of [...Object.keys(PHASE_3), ...Object.keys(P2).filter((f) => !/^20261124000036_/.test(f))]) {
+  for (const f of [...Object.keys(PHASE_3), ...Object.keys(P2).filter((f) => !/^20261124000036_/.test(f)), ...Object.keys(P4)]) {
     assert.ok(existsSync(new URL(`supabase/pending/${f.replace(/\.sql$/, ".rollback.sql")}`, RACINE)), `${f} : retour arrière conservé dans supabase/pending`);
   }
 });

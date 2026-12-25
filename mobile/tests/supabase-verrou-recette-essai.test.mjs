@@ -16,9 +16,11 @@ const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const serviceSources = readdirSync(dir).filter((f) => f.endsWith(".ts")).map((f) => readFileSync(new URL(f, dir), "utf8"));
 
 test("recette essai : préparée, NON branchée ; G2 reste la politique en vigueur", () => {
-  assert.equal(gate.MOBILE_WRITE_POLICY, gate.G2_WRITE_POLICY);
-  assert.notEqual(gate.MOBILE_WRITE_POLICY, P);
-  assert.equal(P.essaiOnly, true);
+  for (const policy of Object.values(gate.WRITE_POLICY_BY_APP)) {
+    assert.equal(policy, gate.G2_WRITE_POLICY);
+    assert.notEqual(policy, P);
+  }
+  assert.equal(P.app, "essai");
   assert.ok(Object.isFrozen(P) && Object.isFrozen(P.rpc) && Object.isFrozen(P.tables) && Object.isFrozen(P.auth));
 });
 
@@ -53,7 +55,8 @@ test("recette essai : chaque écriture directe des services est ouverte, et aucu
 });
 
 test("garde-fou : la politique « essai seulement » ne vaut que pour radiza-essai, G2 ailleurs", () => {
-  assert.equal(gate.effectiveWritePolicy(P, gate.ESSAI_PROJECT_ORIGIN), P);
+  const essai = { variant: "essai", supabaseOrigin: gate.ESSAI_PROJECT_ORIGIN };
+  assert.equal(gate.effectiveWritePolicy(P, essai, gate.ESSAI_PROJECT_ORIGIN), P);
   for (const url of [
     "https://abcdefghijklmnopqrst.supabase.co",
     "https://ptbzpnizrjbsmehwhvby.supabase.co.exemple.invalid",
@@ -61,12 +64,17 @@ test("garde-fou : la politique « essai seulement » ne vaut que pour radiza-ess
     "http://ptbzpnizrjbsmehwhvby.supabase.co",
     "",
   ]) {
-    assert.equal(gate.effectiveWritePolicy(P, url), gate.G2_WRITE_POLICY, url);
+    assert.equal(gate.effectiveWritePolicy(P, essai, url), gate.G2_WRITE_POLICY, url);
+    // Même si l'identité déclarait cette adresse, l'adresse de l'essai écrite dans le verrou décide.
+    assert.equal(gate.effectiveWritePolicy(P, { variant: "essai", supabaseOrigin: url }, url), gate.G2_WRITE_POLICY, url);
   }
-  // Les politiques sans marque ne changent pas : G2 et G3-1 restent ce qu'elles sont.
-  assert.equal(gate.effectiveWritePolicy(gate.G2_WRITE_POLICY, "https://abcdefghijklmnopqrst.supabase.co"), gate.G2_WRITE_POLICY);
-  assert.equal(gate.effectiveWritePolicy(gate.G3_1_WRITE_POLICY, gate.ESSAI_PROJECT_ORIGIN), gate.G3_1_WRITE_POLICY);
-  assert.match(read("../src/services/supabase/bootstrap.ts"), /createWriteGatedClient\(db, effectiveWritePolicy\(MOBILE_WRITE_POLICY, reading\.config\.url\)\)/);
+  // G3-1 est réservée à l'essai depuis P6.2 : elle n'ouvre plus rien dans l'application de production.
+  const url = "https://abcdefghijklmnopqrst.supabase.co";
+  const production = { variant: "production", supabaseOrigin: url };
+  assert.equal(gate.effectiveWritePolicy(gate.G2_WRITE_POLICY, production, url), gate.G2_WRITE_POLICY);
+  assert.equal(gate.effectiveWritePolicy(gate.G3_1_WRITE_POLICY, essai, gate.ESSAI_PROJECT_ORIGIN), gate.G3_1_WRITE_POLICY);
+  assert.equal(gate.effectiveWritePolicy(gate.G3_1_WRITE_POLICY, production, url), gate.G2_WRITE_POLICY);
+  assert.match(read("../src/services/supabase/bootstrap.ts"), /const gated = createWriteGatedClient\(db, policy\);/);
 });
 
 test("recette essai : colonnes limitées (notifications, profils, campagnes) et tables fermées refusées", async () => {

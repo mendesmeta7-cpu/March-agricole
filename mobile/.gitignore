@@ -7,12 +7,19 @@ node_modules/
 .expo/
 dist/
 web-build/
+# Applications fabriquées (P6.2) : archivées hors du dépôt
+*.apk
+*.aab
 expo-env.d.ts
 
 # Native
 .kotlin/
 *.orig.*
 *.jks
+*.keystore
+keystore.properties
+credentials.json
+/credentials/
 *.p8
 *.p12
 *.key

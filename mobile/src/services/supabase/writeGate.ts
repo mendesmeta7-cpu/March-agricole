@@ -14,18 +14,20 @@
  * `READ_ONLY_MESSAGE` : les écrans l'affichent déjà comme une action « non envoyée ».
  *
  * Ouvrir une écriture = un lot autorisé par le propriétaire, et la porte correspondante franchie
- * (feuille de route § 4.1 : écritures des demandes et des campagnes après G3) : on modifie
- * `MOBILE_WRITE_POLICY` ET son test (tests/supabase-verrou-ecritures.test.mjs). Ce verrou s'ajoute
- * aux droits de la base (RLS, fonctions) ; il ne les remplace pas.
+ * (feuille de route § 4.1 : écritures des demandes et des campagnes après G3) : on modifie la ligne
+ * d'UNE application dans `WRITE_POLICY_BY_APP` ET son test (tests/supabase-verrou-ecritures.test.mjs).
+ * Ce verrou s'ajoute aux droits de la base (RLS, fonctions) ; il ne les remplace pas.
  *
- * Politique en vigueur : `MOBILE_WRITE_POLICY` = `G2_WRITE_POLICY` (consultation seulement).
- * `G3_1_WRITE_POLICY` est PRÉPARÉE (2026-12-14, pilotage § 24.16), NON BRANCHÉE : l'activer demande
- * l'accord explicite du propriétaire ; ce sera la seule ligne `MOBILE_WRITE_POLICY = …` à changer
- * (avec son test), et le retour à G2 la ligne inverse.
- * `RECETTE_ESSAI_WRITE_POLICY` (2026-12-19) est PRÉPARÉE, NON BRANCHÉE, sur le même principe : toutes
- * les écritures du mobile, pour la recette complète sur radiza-essai. Marquée « essai seulement » :
- * `effectiveWritePolicy` la remplace par G2 dès que l'application vise un autre projet que l'essai.
+ * Deux applications (P6.2, 2026-12-25) : chaque politique qui ouvre une écriture nomme l'application à
+ * laquelle elle est réservée (`app`) ; `effectiveWritePolicy` la remplace par G2 dans l'autre
+ * application, ou si l'adresse visée n'est pas celle de l'application. Ni le profil de fabrication ni
+ * une variable d'environnement n'ouvrent une écriture : seule une ligne de code, testée et autorisée.
+ *
+ * En vigueur pour les DEUX applications : `G2_WRITE_POLICY` (consultation seulement).
+ * `G3_1_WRITE_POLICY` (2026-12-14, pilotage § 24.16) et `RECETTE_ESSAI_WRITE_POLICY` (2026-12-19) sont
+ * PRÉPARÉES, NON BRANCHÉES et réservées à l'essai. Aucune politique d'écriture n'existe pour la production.
  */
+import { ESSAI_PROJECT_ORIGIN, type AppIdentity, type AppVariant } from "@/config/appIdentity";
 import type { AuthClientLike, DbClient, DbError, DbQuery, DbResponse, StorageClientLike } from "./client";
 import { READ_ONLY_CODE, READ_ONLY_MESSAGE } from "./errors";
 
@@ -67,17 +69,13 @@ export interface WritePolicy {
   /** Facultatif : envois de fichiers ouverts, compartiment par compartiment (sinon aucun). */
   storage?: Readonly<Record<string, readonly StorageWrite[]>>;
   /**
-   * Facultatif : politique réservée à l'environnement d'essai. Hors de `ESSAI_PROJECT_ORIGIN`,
-   * `effectiveWritePolicy` la remplace par la consultation seule (G2), quelle que soit la ligne branchée.
+   * Application à laquelle la politique est réservée. Une politique qui ouvre une écriture sans nommer
+   * son application est remplacée par la consultation seule (G2) : l'oubli ferme, il n'ouvre pas.
    */
-  essaiOnly?: true;
+  app?: AppVariant;
 }
 
-/**
- * Adresse du projet d'essai (radiza-essai, option A du 2026-12-14). Seule adresse où une politique
- * « essai seulement » s'applique ; comparée à l'adresse normalisée de config.ts (https, sans « / » final).
- */
-export const ESSAI_PROJECT_ORIGIN = "https://ptbzpnizrjbsmehwhvby.supabase.co";
+export { ESSAI_PROJECT_ORIGIN };
 
 /** Porte G2 : consultation seulement. Aucune écriture ouverte. */
 export const G2_WRITE_POLICY: WritePolicy = Object.freeze({
@@ -98,6 +96,8 @@ export const G2_WRITE_POLICY: WritePolicy = Object.freeze({
  */
 export const G3_1_WRITE_POLICY: WritePolicy = Object.freeze({
   phase: "G3-1 : demandes (Revendeur) et campagnes sans modification (Société)",
+  // Réservée à l'essai depuis P6.2 : sans cette ligne, la brancher aurait ouvert ces écritures en production.
+  app: "essai",
   rpc: Object.freeze([
     "create_general_demand",
     "update_demand",
@@ -119,11 +119,11 @@ export const G3_1_WRITE_POLICY: WritePolicy = Object.freeze({
  * contrôlées par tests/supabase-verrou-recette-essai.test.mjs), y compris la création de compte, le
  * mot de passe oublié et le renvoi de l'e-mail (qui exigent encore un fournisseur PKCE natif).
  * Colonnes limitées là où l'écriture est simple ; catalogue et productions : la base reste juge
- * (RLS *_manage, gardes trg_guard_production_*). Jamais en production : voir `essaiOnly`.
+ * (RLS *_manage, gardes trg_guard_production_*). Jamais en production : voir `app`.
  */
 export const RECETTE_ESSAI_WRITE_POLICY: WritePolicy = Object.freeze({
   phase: "Recette complète du mobile sur radiza-essai (essai seulement)",
-  essaiOnly: true,
+  app: "essai",
   rpc: Object.freeze([
     "cancel_account_deletion_request",
     "cancel_demand",
@@ -168,17 +168,34 @@ export const RECETTE_ESSAI_WRITE_POLICY: WritePolicy = Object.freeze({
   }),
 });
 
-/**
- * Politique réellement appliquée pour le projet visé : une politique « essai seulement » ne vaut que
- * pour `ESSAI_PROJECT_ORIGIN` ; partout ailleurs (production comprise), consultation seule (G2).
- */
-export function effectiveWritePolicy(policy: WritePolicy, projectUrl: string): WritePolicy {
-  if (policy.essaiOnly !== true) return policy;
-  return projectUrl === ESSAI_PROJECT_ORIGIN ? policy : G2_WRITE_POLICY;
+/** `true` si la politique ouvre au moins une écriture, un envoi de fichier ou une opération Auth. */
+export function opensWrites(policy: WritePolicy): boolean {
+  const some = (lists: readonly (readonly unknown[])[]) => lists.some((list) => list.length > 0);
+  return some([policy.rpc, policy.auth, ...Object.values(policy.tables), ...Object.values(policy.storage ?? {})]);
 }
 
-/** Politique remise à l'amorçage (bootstrap.ts). EN VIGUEUR : G2. */
-export const MOBILE_WRITE_POLICY: WritePolicy = G2_WRITE_POLICY;
+/**
+ * Politique réellement appliquée : elle ne vaut que dans l'application qu'elle nomme, sur le projet de
+ * cette application, et une politique d'essai seulement sur `ESSAI_PROJECT_ORIGIN` (écrite ici, sans
+ * dépendre de la configuration). Dans tout autre cas, consultation seule (G2).
+ */
+export function effectiveWritePolicy(
+  policy: WritePolicy,
+  identity: Pick<AppIdentity, "variant" | "supabaseOrigin">,
+  projectUrl: string
+): WritePolicy {
+  if (!opensWrites(policy)) return policy;
+  const sameApp = policy.app !== undefined && policy.app === identity.variant;
+  const sameProject = projectUrl === identity.supabaseOrigin;
+  const essaiProject = projectUrl === ESSAI_PROJECT_ORIGIN;
+  return sameApp && sameProject && (policy.app === "essai") === essaiProject ? policy : G2_WRITE_POLICY;
+}
+
+/** Politique de chaque application, remise à l'amorçage (bootstrap.ts). EN VIGUEUR : G2 pour les deux. */
+export const WRITE_POLICY_BY_APP: Readonly<Record<AppVariant, WritePolicy>> = Object.freeze({
+  essai: G2_WRITE_POLICY,
+  production: G2_WRITE_POLICY,
+});
 
 function readOnlyError(): DbError {
   return { code: READ_ONLY_CODE, message: READ_ONLY_MESSAGE, details: null, hint: null, status: null, name: "RadizaReadOnly" };
