@@ -22,12 +22,18 @@
 import { createClient } from "@supabase/supabase-js";
 import type { DbClient, DbError } from "./client";
 import type { SupabasePublicConfig } from "./config";
+import { createDestinationGuardedFetch } from "./destinationGuard";
 import type { AuthStorage } from "./sessionStorage";
 
 /** Clé de la session dans le stockage (caractères admis par expo-secure-store). */
 export const SESSION_STORAGE_KEY = "radiza.auth";
 
 export interface RealClientOptions {
+  /**
+   * Seule adresse que ce client peut joindre : celle de l'identité de l'application, et non celle de
+   * la configuration, pour que les deux se contrôlent l'une l'autre (destinationGuard.ts, P6.2).
+   */
+  allowedOrigin: string;
   /** `fetch` à employer (tests) ; par défaut celui de React Native. */
   fetch?: typeof fetch;
 }
@@ -42,7 +48,7 @@ export type PasswordVerifier = (email: string, password: string) => Promise<{ er
  * session de l'appareil n'est ni lue ni remplacée. Créé par l'amorçage seulement si la politique
  * d'écriture en cours ouvre le changement du mot de passe.
  */
-export function createPasswordVerifier(config: Pick<SupabasePublicConfig, "url" | "anonKey">, options: RealClientOptions = {}): PasswordVerifier {
+export function createPasswordVerifier(config: Pick<SupabasePublicConfig, "url" | "anonKey">, options: RealClientOptions): PasswordVerifier {
   return async (email, password) => {
     const client = createClient(config.url, config.anonKey, {
       auth: {
@@ -51,7 +57,7 @@ export function createPasswordVerifier(config: Pick<SupabasePublicConfig, "url" 
         autoRefreshToken: false,
         detectSessionInUrl: false,
       },
-      global: options.fetch ? { fetch: options.fetch } : undefined,
+      global: { fetch: createDestinationGuardedFetch(options.allowedOrigin, options.fetch) },
     });
     const { error } = await client.auth.signInWithPassword({ email, password });
     if (error) return { error: error as unknown as DbError };
@@ -68,7 +74,7 @@ export function createPasswordVerifier(config: Pick<SupabasePublicConfig, "url" 
 export function createRadizaSupabaseClient(
   config: Pick<SupabasePublicConfig, "url" | "anonKey">,
   storage: AuthStorage,
-  options: RealClientOptions = {}
+  options: RealClientOptions
 ): DbClient {
   const client = createClient(config.url, config.anonKey, {
     auth: {
@@ -79,7 +85,7 @@ export function createRadizaSupabaseClient(
       detectSessionInUrl: false,
       flowType: "pkce",
     },
-    global: options.fetch ? { fetch: options.fetch } : undefined,
+    global: { fetch: createDestinationGuardedFetch(options.allowedOrigin, options.fetch) },
   });
   // Les services n'emploient que le sous-ensemble décrit par `DbClient` (client.ts). Les types de
   // supabase-js découpent ce sous-ensemble en plusieurs constructeurs de requête : la conversion est

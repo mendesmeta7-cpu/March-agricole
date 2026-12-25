@@ -2,6 +2,7 @@ import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { FlaskConical, LogIn, UserPlus } from "lucide-react-native";
 
+import { AppVersionLine } from "@/components/app/AppVersionLine";
 import { AppText, BrandLogo, Button, Screen } from "@/components/ui";
 import { enterPreview, PREVIEW_AVAILABLE } from "@/preview/store";
 import { useSession } from "@/session/SessionProvider";
@@ -56,6 +57,7 @@ export default function WelcomeScreen() {
       <AppText variant="caption" align="center" tone="muted" style={styles.footer}>
         Développé par Synapta • © 2026 Radiza
       </AppText>
+      <AppVersionLine />
 
       {/* D-21 : jamais d'aperçu de démonstration quand une session réelle est ouverte. */}
       {PREVIEW_AVAILABLE && !realSession ? (

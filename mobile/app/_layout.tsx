@@ -2,6 +2,7 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { EnvironmentMark } from "@/components/app/EnvironmentMark";
 import { useStackAnimation } from "@/navigation/transitions";
 import { SessionProvider } from "@/session/SessionProvider";
 import { colors } from "@/theme";
@@ -21,6 +22,7 @@ export default function RootLayout() {
             animation,
           }}
         />
+        <EnvironmentMark />
       </SessionProvider>
     </SafeAreaProvider>
   );

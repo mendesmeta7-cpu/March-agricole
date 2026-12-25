@@ -178,7 +178,8 @@ test("signatures : la référence de production est complète et lisible", () =>
 /**
  * Lot Web 3b-3c (ADR-106, 2026-12-18) : fonctions créées par les migrations en attente
  * (supabase/pending), pas encore appliquées en production. Depuis P2 (ADR-108, 2026-12-21), les
- * fonctions de ces lots sont en production et dans la référence ; seule la 052 reste en attente.
+ * fonctions de ces lots sont en production et dans la référence ; depuis P4 (052), plus aucune migration
+ * n'est en attente.
  */
 function signaturesEnAttente(): Map<string, Signature> {
   const dossier = "supabase/pending";

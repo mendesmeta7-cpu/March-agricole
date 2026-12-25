@@ -58,5 +58,9 @@ Un e-mail envoyé avant le changement de modèle garde l'ancien lien (`/auth/v1/
 ## Envoi des e-mails (SMTP)
 
 Le serveur d'envoi intégré de Supabase est limité à quelques e-mails par heure et n'écrit qu'aux
-adresses de l'équipe du projet. L'ouverture à de vrais utilisateurs demande un fournisseur SMTP et
-un domaine d'envoi (S-15) : décision du propriétaire, non encore rendue.
+adresses de l'équipe du projet.
+
+Depuis P5.2 et P5.3 (décembre 2026), l'essai et la production envoient par un compte Gmail dédié, à
+titre provisoire, et les trois modèles y sont installés. En production, les e-mails arrivent pour
+l'instant dans Spam (cause non démontrée, pilotage § 30.10). Un domaine d'envoi et un fournisseur
+spécialisé restent à choisir avant l'ouverture au public (S-15).

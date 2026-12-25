@@ -1,7 +1,7 @@
 # Tableau de pilotage — Missions A (sauvegarde et sécurité Supabase) et B (intégration Web + Mobile)
 
 *Memory Bank — Plateforme Agricole V1 Expérimentale*
-*Mis à jour le 2026-12-21 : **P2 terminé** : les 9 migrations (045 à 051, 053, 036) appliquées en production, historique 53 = 53 fichiers du dépôt ; Advisor 1/45/1 (4 avertissements attendus) ; fichiers rangés dans `supabase/migrations`, référence des signatures relevée de nouveau (47 fonctions) ; Web 268/268, mobile 425/425, § 30.7. **Suite : P3** (déploiement de W4). **P1 terminé** (commit `3781f59` vérifié, synchronisé avec GitHub ; sauvegarde complète de la production `2026-12-21_005642Z`, A2/A3 0, 18/18 fichiers, configuration scellée, copie sur D: identique ; connexion par le Session pooler, le poste n'ayant plus d'IPv6), § 30.6. **Plan P0 à P8 validé** par le porteur du projet ; **P0 terminé** (essai : mot de passe 8, Site URL vérifiée ; recette « renvoi + N-3 » conforme ; modèles d'e-mail reportés à P5, Supabase exigeant un SMTP personnalisé pour les modifier), § 30.5. *Mis à jour le 2026-12-20 : **recette du mobile validée** par le porteur du projet (réserves M-R1 acceptées, sans séance R5) ; plan de préparation de la mise en production proposé, § 30. Avant, le même jour : recette du mobile sur Expo Go (radiza-essai), blocs 1 à 5, écritures W1 à W15 prouvées dans l'essai, W16 refusée (429, 60 s), fin d'inscription faite sur le Web, retour à G2 contrôlé ; § 29.10. *Créé le 2026-12-03, à la suite de la directive « Accélération parallèle des missions A et B ». Document unique de pilotage : il remplace les rapports intermédiaires. Les autres documents de la Memory Bank (`development-status.md`, `changelog.md`, feuille de route, audit) sont mis à jour une seule fois, de façon centralisée, après validation (§ 12). Mis à jour le 2026-12-03 après les décisions du propriétaire du même jour, puis le 2026-12-06 (décisions de référence du propriétaire, § 5.2 et § 5.3 ; travaux locaux, § 15 ; recentrage sur la mise en production, § 16), puis le 2026-12-07 (MP-4, W2 partie campagnes, dossier G0 et séance 1 préparée, § 17 ; consignation des décisions D-01, D-02, D-03 et D-06 de G0 dans ADR-088, complétée le même jour avec les décisions du propriétaire sur D-01 et D-06, et séance 1 rendue exécutable, § 18 ; séance 1 exécutée sur autorisation expresse, § 19 ; G0 clôturée, séance 2 préparée et répétée, mission B, checklist, § 20), puis le 2026-12-08 (séance 2 lancée : opérations préalables conformes, aucune migration, § 21), puis le 2026-12-09 (préalables renouvelés, C1-A puis C1-B appliquées par `execute_sql` et conformes, historique de 34 lignes, § 21.11 à § 21.14 ; 034 appliquée et finalisée, historique de 35 lignes, § 21.15 et § 21.16 ; 037 refusée par le connecteur, appliquée par le propriétaire dans le SQL Editor et finalisée, historique de 36 lignes, § 21.17 à § 21.19 ; fiche de la 035 préparée, § 21.20 ; questions du propriétaire et test d'accès ajouté, § 21.21 ; 035 autorisée à 23:57 UTC mais non exécutée, préalables périmés, § 21.22), puis le 2026-12-10 (préalables renouvelés, C2 sans référence à jour, exception accordée, § 21.23 ; 035 appliquée par `execute_sql` et contrôlée, test d'accès exécuté par le propriétaire dans le SQL Editor après refus du connecteur, recette Web validée par le propriétaire, 035 inscrite et finalisée, historique de 37 lignes pour 37 fichiers, séance 2 terminée, § 21.24 ; clôture : journal des sauvegardes, copie du conteneur sur D:, rapport, ADR-090, documents centralisés, G1 proposée, séance 3 préparée, lot mobile, § 22 ; G1 franchie, D-08 rendue, séance 3 ouverte, § 22.5), puis le 2026-12-12 (W1 publiée, contrôles après W1, recette Web, G2 autorisée, lot mobile G2 et `mobile/.env.local`, G2 en attente des essais réels, § 23 ; séance d'essai faite, journaux analysés, G2 validée, ADR-095, exécution de la phase 3 commencée, § 24), puis le 2026-12-13 (038 appliquée, ADR-096, § 24.3 ; validation fonctionnelle de la 038, § 24.4 ; quatre grands lots et dépendances, § 24.5 ; lot A, MP-6 préparée et vérifiée au banc v2, § 24.6 ; décisions sur le lot A, D-P3-5 rendue (option 2), lots B à D préparés, § 24.7 ; sauvegarde du jour faite par l'agent à la demande du porteur du projet, MP-6 appliquée, contrôlée et inscrite, S-12 fermé, historique de 39 lignes pour 39 fichiers, lot A terminé, ADR-097, § 24.8 ; lot B : inventaire des coordonnées lu en production en lecture seule, défaut de l'inventaire sur un créateur sans numéro corrigé en local et prouvé au banc v3 (29/29), comparaison de V1 et V2, V2 recommandée, MP-2, MP-5 et correction non autorisées, § 24.9), puis le 2026-12-14 (D-P3-4 rendue : V2 ; sauvegarde du jour `2026-12-14_014651Z` faite par l'agent ; MP-2 puis MP-5, sous sa forme sans DROP, appliquées, contrôlées et inscrites, historique de 41 lignes pour 41 fichiers ; inventaire corrigé relu en lecture seule, nombres attendus 5 / 5 / 6 ; correction V2 préparée, non autorisée ; ADR-098, § 24.10 ; banc des lots C et D sur l'image de la production après MP-5, 0 anomalie, contrôle des déclencheurs d'événements préparé, § 24.11 ; correction V2 appliquée sur autorisation, 0 copie restante, lot B terminé, § 24.12 ; lot C autorisé, nouvelle sauvegarde `2026-12-14_022501Z` faite par l'agent, MP-3a puis MP-4 appliquées, contrôlées et inscrites, historique de 43 lignes pour 43 fichiers, lot C terminé, ADR-099, § 24.13 ; messages gardés, lot D lancé, W2 vérifiée, MP-3b appliquée, contrôlée et inscrite, historique de 44 lignes pour 44 fichiers, lot D terminé, ADR-100, § 24.14 ; lot E réalisé en local : chemins directs des demandes retirés du Web, commentaires corrigés, signatures vérifiées contre la production, `security-rules.md` et audit à jour, Web 203 / 203 et mobile 360 / 360, plan d'exécution de G3, ADR-101, § 24.15 ; lot E validé, puis fusionné et déployé par le porteur du projet (`10b112f`), contrôles en ligne conformes ; G3-1 préparée sans activation : fonctions examinées, politique G3-1 préparée et non branchée, batterie SQL 39 / 39 et banc sans anomalie, banc sur copie restaurée préparé, 15 scénarios Expo Go, prérequis de l'environnement d'essai (aucune place gratuite libre), ADR-102, § 24.16 ; option A : CHARIS MINISTRIES en pause, `radiza-essai` créé, 44 migrations appliquées par `psql` sur l'essai seulement, empreinte identique à la production hors écarts connus, Web local et Expo Go branchés sur l'essai, contrôles G3-1 39 / 39 sur l'essai sans donnée résiduelle, G3-1 non activée, ADR-102 (suite), § 24.17), puis le 2026-12-15 (recette G3-1 sur l'essai, § 24.18 ; finalisation du Web, lot 1, en local, ADR-103, § 25), puis du 2026-12-16 au 2026-12-18 (recette connectée du lot 1 sur l'essai, S1 à S9 conformes, lot 1 validé par le porteur du projet, constat N-2, § 25.8), puis le 2026-12-18 (W3 déployé par le porteur du projet, vérifications en lecture seule, recette en ligne reportée aux recettes finales, § 25.9 ; finalisation du Web, lot 2, partie code, en local : liens d'e-mail en deux temps, modèles d'e-mail, mot de passe de 8 caractères, ADR-104, § 26 ; mission de finalisation Web puis mobile, lot Web 3a en local : déconnexion de l'appareil seul, « Fermer toutes les sessions », renvoi de l'e-mail de confirmation, D-26 (code), MP-7a, fiche SMTP et domaine, ADR-105, § 27 ; phase Mobile, lots M7 et M8 en local : accès et compte alignés sur le Web, écritures de la Société, date de livraison estimée, politique de recette « essai seulement », N-3 vérifié, ADR-107, § 29 ; suite : 053 sur l'essai, dépendances QR, caméra, photos et expo-crypto installées, photos, QR, scanner et changement du mot de passe sur le mobile, procédure et écritures de la recette Expo Go à accepter, § 29.8 et § 29.9).*
+*Mis à jour le 2026-12-25 : **P6.2 terminé en local** : deux applications Android, Radiza Essai et Radiza, quatre barrières, images validées et intégrées, neuf dépendances Expo mises à jour ; écritures fermées (G2) ; aucun compte Expo, aucun APK ; § 30.11. 2026-12-24 : **P5.3 en service en production, réserves ouvertes** : SMTP Gmail, plafond de 15 e-mails par heure, longueur minimale du mot de passe à 8, trois modèles français installés, confirmation et récupération validées ; les e-mails arrivent en spam, cause non démontrée ; § 30.10. **P5.2 clos avec réserves** : SMTP Gmail, plafond de 5 e-mails par heure et modèles français en service sur l'essai ; récupération et confirmation d'inscription validées ; réserves : retour arrière SMTP non testé, modèle Reauthentication non testé, délivrabilité à surveiller (un premier message en spam) ; § 30.10. **P5.1 terminé** (compte Gmail dédié). **P5.0 terminé** (2026-12-22) : relevé comparatif des réglages Auth de production et d'essai, en lecture seule, sans modification ni envoi ; écarts : longueur minimale 6 en production (8 attendu), barre oblique finale de la Site URL de production, trois Redirect URLs de production sans utilité ; routes d'authentification vérifiées dans le code ; § 30.10. **Suite : P5.1** (compte Gmail dédié et deux mots de passe d'application, par le porteur du projet), après validation. **P4 terminé** (2026-12-21) : 052 appliquée en production (historique 54 = 54 fichiers du dépôt) ; photo envoyée depuis W4 par le compte Société de test, rangée dans le dossier de la société, contrôlée et conforme ; S-11 fermé, G4 franchie ; § 30.9. **Suite : P5** (Auth de production), à examiner séparément. **P3 terminé** : W4 déployé en production par le porteur du projet (Vercel « Ready ») ; contrôles anonymes conformes ; essai connecté d'un compte Société sans écriture conforme, champ « Date de livraison estimée » présent comme attendu ; aucune anomalie bloquante, § 30.8. **Suite : P4** (052 et photos), à examiner séparément. **P2 terminé** : les 9 migrations (045 à 051, 053, 036) appliquées en production, historique 53 = 53 fichiers du dépôt ; Advisor 1/45/1 (4 avertissements attendus) ; fichiers rangés dans `supabase/migrations`, référence des signatures relevée de nouveau (47 fonctions) ; Web 268/268, mobile 425/425, § 30.7. **Suite : P3** (déploiement de W4). **P1 terminé** (commit `3781f59` vérifié, synchronisé avec GitHub ; sauvegarde complète de la production `2026-12-21_005642Z`, A2/A3 0, 18/18 fichiers, configuration scellée, copie sur D: identique ; connexion par le Session pooler, le poste n'ayant plus d'IPv6), § 30.6. **Plan P0 à P8 validé** par le porteur du projet ; **P0 terminé** (essai : mot de passe 8, Site URL vérifiée ; recette « renvoi + N-3 » conforme ; modèles d'e-mail reportés à P5, Supabase exigeant un SMTP personnalisé pour les modifier), § 30.5. *Mis à jour le 2026-12-20 : **recette du mobile validée** par le porteur du projet (réserves M-R1 acceptées, sans séance R5) ; plan de préparation de la mise en production proposé, § 30. Avant, le même jour : recette du mobile sur Expo Go (radiza-essai), blocs 1 à 5, écritures W1 à W15 prouvées dans l'essai, W16 refusée (429, 60 s), fin d'inscription faite sur le Web, retour à G2 contrôlé ; § 29.10. *Créé le 2026-12-03, à la suite de la directive « Accélération parallèle des missions A et B ». Document unique de pilotage : il remplace les rapports intermédiaires. Les autres documents de la Memory Bank (`development-status.md`, `changelog.md`, feuille de route, audit) sont mis à jour une seule fois, de façon centralisée, après validation (§ 12). Mis à jour le 2026-12-03 après les décisions du propriétaire du même jour, puis le 2026-12-06 (décisions de référence du propriétaire, § 5.2 et § 5.3 ; travaux locaux, § 15 ; recentrage sur la mise en production, § 16), puis le 2026-12-07 (MP-4, W2 partie campagnes, dossier G0 et séance 1 préparée, § 17 ; consignation des décisions D-01, D-02, D-03 et D-06 de G0 dans ADR-088, complétée le même jour avec les décisions du propriétaire sur D-01 et D-06, et séance 1 rendue exécutable, § 18 ; séance 1 exécutée sur autorisation expresse, § 19 ; G0 clôturée, séance 2 préparée et répétée, mission B, checklist, § 20), puis le 2026-12-08 (séance 2 lancée : opérations préalables conformes, aucune migration, § 21), puis le 2026-12-09 (préalables renouvelés, C1-A puis C1-B appliquées par `execute_sql` et conformes, historique de 34 lignes, § 21.11 à § 21.14 ; 034 appliquée et finalisée, historique de 35 lignes, § 21.15 et § 21.16 ; 037 refusée par le connecteur, appliquée par le propriétaire dans le SQL Editor et finalisée, historique de 36 lignes, § 21.17 à § 21.19 ; fiche de la 035 préparée, § 21.20 ; questions du propriétaire et test d'accès ajouté, § 21.21 ; 035 autorisée à 23:57 UTC mais non exécutée, préalables périmés, § 21.22), puis le 2026-12-10 (préalables renouvelés, C2 sans référence à jour, exception accordée, § 21.23 ; 035 appliquée par `execute_sql` et contrôlée, test d'accès exécuté par le propriétaire dans le SQL Editor après refus du connecteur, recette Web validée par le propriétaire, 035 inscrite et finalisée, historique de 37 lignes pour 37 fichiers, séance 2 terminée, § 21.24 ; clôture : journal des sauvegardes, copie du conteneur sur D:, rapport, ADR-090, documents centralisés, G1 proposée, séance 3 préparée, lot mobile, § 22 ; G1 franchie, D-08 rendue, séance 3 ouverte, § 22.5), puis le 2026-12-12 (W1 publiée, contrôles après W1, recette Web, G2 autorisée, lot mobile G2 et `mobile/.env.local`, G2 en attente des essais réels, § 23 ; séance d'essai faite, journaux analysés, G2 validée, ADR-095, exécution de la phase 3 commencée, § 24), puis le 2026-12-13 (038 appliquée, ADR-096, § 24.3 ; validation fonctionnelle de la 038, § 24.4 ; quatre grands lots et dépendances, § 24.5 ; lot A, MP-6 préparée et vérifiée au banc v2, § 24.6 ; décisions sur le lot A, D-P3-5 rendue (option 2), lots B à D préparés, § 24.7 ; sauvegarde du jour faite par l'agent à la demande du porteur du projet, MP-6 appliquée, contrôlée et inscrite, S-12 fermé, historique de 39 lignes pour 39 fichiers, lot A terminé, ADR-097, § 24.8 ; lot B : inventaire des coordonnées lu en production en lecture seule, défaut de l'inventaire sur un créateur sans numéro corrigé en local et prouvé au banc v3 (29/29), comparaison de V1 et V2, V2 recommandée, MP-2, MP-5 et correction non autorisées, § 24.9), puis le 2026-12-14 (D-P3-4 rendue : V2 ; sauvegarde du jour `2026-12-14_014651Z` faite par l'agent ; MP-2 puis MP-5, sous sa forme sans DROP, appliquées, contrôlées et inscrites, historique de 41 lignes pour 41 fichiers ; inventaire corrigé relu en lecture seule, nombres attendus 5 / 5 / 6 ; correction V2 préparée, non autorisée ; ADR-098, § 24.10 ; banc des lots C et D sur l'image de la production après MP-5, 0 anomalie, contrôle des déclencheurs d'événements préparé, § 24.11 ; correction V2 appliquée sur autorisation, 0 copie restante, lot B terminé, § 24.12 ; lot C autorisé, nouvelle sauvegarde `2026-12-14_022501Z` faite par l'agent, MP-3a puis MP-4 appliquées, contrôlées et inscrites, historique de 43 lignes pour 43 fichiers, lot C terminé, ADR-099, § 24.13 ; messages gardés, lot D lancé, W2 vérifiée, MP-3b appliquée, contrôlée et inscrite, historique de 44 lignes pour 44 fichiers, lot D terminé, ADR-100, § 24.14 ; lot E réalisé en local : chemins directs des demandes retirés du Web, commentaires corrigés, signatures vérifiées contre la production, `security-rules.md` et audit à jour, Web 203 / 203 et mobile 360 / 360, plan d'exécution de G3, ADR-101, § 24.15 ; lot E validé, puis fusionné et déployé par le porteur du projet (`10b112f`), contrôles en ligne conformes ; G3-1 préparée sans activation : fonctions examinées, politique G3-1 préparée et non branchée, batterie SQL 39 / 39 et banc sans anomalie, banc sur copie restaurée préparé, 15 scénarios Expo Go, prérequis de l'environnement d'essai (aucune place gratuite libre), ADR-102, § 24.16 ; option A : CHARIS MINISTRIES en pause, `radiza-essai` créé, 44 migrations appliquées par `psql` sur l'essai seulement, empreinte identique à la production hors écarts connus, Web local et Expo Go branchés sur l'essai, contrôles G3-1 39 / 39 sur l'essai sans donnée résiduelle, G3-1 non activée, ADR-102 (suite), § 24.17), puis le 2026-12-15 (recette G3-1 sur l'essai, § 24.18 ; finalisation du Web, lot 1, en local, ADR-103, § 25), puis du 2026-12-16 au 2026-12-18 (recette connectée du lot 1 sur l'essai, S1 à S9 conformes, lot 1 validé par le porteur du projet, constat N-2, § 25.8), puis le 2026-12-18 (W3 déployé par le porteur du projet, vérifications en lecture seule, recette en ligne reportée aux recettes finales, § 25.9 ; finalisation du Web, lot 2, partie code, en local : liens d'e-mail en deux temps, modèles d'e-mail, mot de passe de 8 caractères, ADR-104, § 26 ; mission de finalisation Web puis mobile, lot Web 3a en local : déconnexion de l'appareil seul, « Fermer toutes les sessions », renvoi de l'e-mail de confirmation, D-26 (code), MP-7a, fiche SMTP et domaine, ADR-105, § 27 ; phase Mobile, lots M7 et M8 en local : accès et compte alignés sur le Web, écritures de la Société, date de livraison estimée, politique de recette « essai seulement », N-3 vérifié, ADR-107, § 29 ; suite : 053 sur l'essai, dépendances QR, caméra, photos et expo-crypto installées, photos, QR, scanner et changement du mot de passe sur le mobile, procédure et écritures de la recette Expo Go à accepter, § 29.8 et § 29.9).*
 
 Règles qui s'appliquent aux deux missions : aucune migration appliquée, aucune donnée de production modifiée, aucune politique RLS changée en production, aucun déploiement, aucun secret touché, aucune commande Git, aucune destruction de volume (R:, S:, `S:\r1`, `S:\r2`), pas de B4, aucun démontage par l'agent ; copies supplémentaires des sauvegardes **sur D: seulement**, autorisées par D-01 le 2026-12-07 (ADR-088), D: n'étant pas un support indépendant (même disque physique que R: et C:).
 
@@ -4009,3 +4009,322 @@ Leçon : les préalables des migrations suivantes comparent les corps existants 
 * **Tests adaptés** : `c1MigrationHistory`, `c2PrivateNotes`, `d23SuppressionCompte`, `estimatedDeliveryDate`, `rpcSignatures`, et un commentaire du test du verrou mobile. Web **268 / 268**, `tsc` 0 ; mobile **425 / 425**, `tsc` 0 ; `MOBILE_WRITE_POLICY` toujours G2.
 * **Dépendance levée** : « aucune version du Web W4 ni du mobile visant la production avant la 045 ». W3 reste en ligne et fonctionne : il n'utilise aucune des nouveautés, et la colonne retirée par la 036 n'est lue nulle part dans son code.
 * **À commiter avec P3** : les fichiers rangés, les tests, la référence des signatures et la documentation.
+
+### 30.8 Exécution : P3, déploiement de W4 (2026-12-21, terminé)
+
+**Préparation (agent, lecture seule)** :
+
+* W4 lit les mêmes variables d'environnement que W1/W3 et emploie les mêmes adresses de retour Auth (`/auth/callback?flow=signup`, `/auth/callback?flow=recovery…`) : aucun réglage Vercel ni Auth à changer.
+* `git status` lu en lecture seule sur autorisation : branche `preparation/deploiement-v1`, synchronisée avec GitHub, 29 lignes attendues (11 modifiés, 9 retirés de `supabase/pending`, les 9 mêmes ajoutés dans `supabase/migrations`), aucun autre fichier.
+* Erreur de l'Advisor expliquée au porteur du projet : vue `v_market_demands_aggregated` (« Security Definer View »), antérieure à P2 et à W4, lue par W3 et W4 à l'identique (3 pages Société) ; visiteurs refusés, comptes connectés en lecture seule, totaux sans identifiant ; vue non modifiable. Risques résiduels : lisible par les revendeurs (décision n° 4 et n° 10 de § 5.3 en attente) ; totaux d'une seule demande (3 lignes sur 3 le 2026-12-21). Sans rapport avec P3, **non corrigée** ; correction proposée pour la revue de sécurité de P8 (fonction réservée aux sociétés à la place de la vue ; `security_invoker` seul casserait l'analyse des sociétés). Décisions attendues : réserver l'analyse aux sociétés ; masquer ou non les totaux d'une seule demande.
+
+**Étapes 3.1 à 3.4 (porteur du projet)** : vérification des fichiers, commit, envoi sur `preparation/deploiement-v1`, demande de fusion et fusion dans `main` sur GitHub, déploiement Vercel jusqu'à « Ready ». L'agent n'a lancé aucune commande Git d'écriture ; le commit et la demande de fusion n'ont pas été relevés par l'agent.
+
+**Étape 3.5 : contrôles anonymes (agent, GET et HEAD seulement, aucun compte, aucune écriture)** :
+
+| Contrôle | Résultat |
+| :--- | :--- |
+| Version en ligne | W4 : `/resend-confirmation` (propre à W4) 200 ; graphiques retirés de l'accueil absents ; seul le projet de production est visé, aucune trace de l'essai |
+| Pages publiques | 11 pages en 200 (accueil, connexion, inscriptions, mot de passe oublié, renvoi de l'e-mail, nouveau mot de passe, confidentialité, conditions, accès refusé) ; page de la campagne active 200 ; page d'une société 200 ; image de l'accueil 200 ; page inexistante 404 ; `/auth/confirm` sans jeton 307 vers `/login?error=invalid_link`, avec jeton factice 200 (page à bouton, `Referrer-Policy: no-referrer`, aucune mise en cache, aucune vérification sans clic) |
+| Espaces réservés | 11 adresses (tableau de bord, Société, Revendeur, administration dont les suppressions de compte, notifications) : 307 vers `/login?redirect=…` ; `/onboarding` vers `/login` (middleware actif) |
+| API, données publiques | Visibles comme prévu par les règles d'accès : 73 produits, 9 catégories, 8 bannières, 1 pays, 26 provinces, 1 campagne (la seule active sur 18), 1 destination, 1 zone, 12 productions publiques, 12 produits de sociétés actifs ; sociétés : identifiant et nom seulement (6), téléphone, e-mail, adresse et `*` refusés |
+| API, données des utilisateurs | 0 ligne : profils, revendeurs, demandes, propositions, commandes, lignes de commande, notifications, réservations, journal d'audit |
+| API, objets fermés au visiteur | Refusés (401) : demandes de suppression de compte (051), notes privées, dépôts de campagne, sauvegarde des profils, analyse agrégée, membres des sociétés ; nouvelles fonctions de P2 fermées au visiteur (relevé des droits du jour), non appelées |
+| Code envoyé au navigateur | 14 fichiers JS (829 Ko) : une seule clé, publique (`anon`) de la production ; aucune clé secrète, aucun `service_role`, aucun secret Cloudinary (la seule occurrence de `sb_secret_` est un test de format de la bibliothèque Supabase) ; aucune adresse e-mail ni numéro de téléphone dans les pages publiques lues |
+| En-têtes | HSTS 2 ans, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, CSP `frame-ancestors 'none'` |
+
+**Étape 3.5 : essai connecté (porteur du projet, compte Société de production, aucune écriture)** : connexion réussie ; tableau de bord accessible ; tendance des demandes affichée (050) ; formulaire de proposition accessible, productions réelles dans la liste ; champ « Date de livraison estimée » présent. Aucune proposition envoyée.
+
+**Champ « Date de livraison estimée » : état attendu.** Il vient de MP-1 (D-12, ADR-106), livré par W4 dans les deux formulaires de proposition (`CompanyDemandProposalModal`, `CompanyDemandDetailView`, composant `EstimatedDeliveryDateField`). Il repose sur la 045 (colonne facultative `demand_responses.estimated_delivery_date`, fonction `company_local_today`, garde `guard_demand_response_write` qui refuse une date passée) et sur la 046 (fuseau des 26 provinces). Les 6 sociétés de production ont une date locale (contrôles de P2) : le champ est actif, avec le texte « À partir d'aujourd'hui, selon la date locale de votre société. » et, pour plus petite date, le jour de la société ; il ne serait grisé, avec un texte « Indisponible… », que si le fuseau manquait. La date est vérifiée trois fois : calendrier, action serveur (`checkEstimatedDeliveryDate`), garde de la base.
+
+**Observations mineures, antérieures à W4, non bloquantes** :
+
+* en-tête `X-Powered-By: Next.js` (révèle la technologie ; réglage d'une ligne, à prévoir au durcissement de P8) ;
+* lecture anonyme de `company_members` : erreur « permission denied for table companies » au lieu d'une liste vide (aucune donnée exposée) ;
+* page publique d'une société : titre d'onglet générique ;
+* analyse agrégée des demandes : voir plus haut.
+
+**Reste pour les recettes finales (P8)** : recette en ligne de S-06 (L1 à L6, dont la session de plus d'une heure) ; ligne « ƒ Middleware » du journal de construction Vercel.
+
+**Suite** : P4 (052 puis contrôle de l'envoi des photos), présentée séparément, après examen de ce bilan par le porteur du projet.
+
+### 30.9 Exécution : P4, migration 052 et contrôle d'un envoi de photo (2026-12-21, terminé)
+
+**Préparation (agent, lecture seule)** :
+
+* Les six envois de photos d'une société dans W4 utilisent déjà `{dossier}/{identifiant de la société}/{uuid}.{ext}` (logos, productions, produits) ; `catalog/` reste réservé à l'administration ; l'onboarding n'envoie aucun fichier.
+* 18 fichiers existants (catalog 13, company-products 1, logos 2, productions 1, products 1), tous aux anciens chemins hors dossier de société et créés entre le 2026-09-10 et le 2026-10-19 : ils restent lisibles, la 052 ne contrôle que les nouveaux envois.
+* Les 7 autres règles d'accès aux fichiers sont identiques entre l'essai et la production ; le rôle `postgres` est autorisé à gérer les règles de `storage.objects` (`supautils.policy_grants`).
+* Scripts écrits dans `D:\radiza-mise-en-production\P4\052\` (0 préalables, 1 application, 2 contrôles, 3 historique, 9 retour arrière) ; contrôles essayés à blanc sur l'essai.
+
+**Application (agent, sur autorisation explicite du porteur du projet, `execute_sql`)** :
+
+| Étape | Résultat |
+| :--- | :--- |
+| 0. Préalables (lecture seule) | Historique 53 ; règle d'insertion de `public-assets` = 030 (`24b106ad…`), pas encore restreinte ; 7 autres règles conformes ; fonction `is_company_member_or_creator` présente ; `postgres` autorisé ; 18 fichiers |
+| 1. Application | Contenu exact du fichier (sha256 `e15243e5…`) en une transaction : réussie |
+| 2. Contrôles (lecture seule) | Règle d'insertion identique à celle de l'essai (`e2308ffa…`), INSERT pour `public` ; 8 règles ; 7 autres inchangées ; 18 fichiers inchangés |
+| 3. Historique | Ligne de la 052 ajoutée par le bloc gardé : **historique 54** |
+| Advisor | 1 erreur, 45 avertissements, 1 information : inchangé |
+
+**Envoi d'une photo (porteur du projet, W4, compte Société de test)** : photo ajoutée à un produit existant de la société depuis « Catalogue produits », « Modifier », « Photo personnalisée de votre société », « Enregistrer ».
+
+**Contrôles de l'agent (lecture seule)** :
+
+| # | Contrôle | Résultat |
+| :--- | :--- | :--- |
+| 1 | Emplacement | `company-products/<société>/<uuid>.jpg` ; le 2e dossier est l'identifiant d'une société existante |
+| 2 | Propriétaire | Le compte qui a créé la société, membre « owner », rattaché à cette seule société |
+| 3 | Format et taille | `image/jpeg` (signature JPEG), 61 555 octets (limite 5 Mo) |
+| 4 | Produit | Un seul produit, de la même société, pointe vers le fichier (adresse du stockage de production) ; seul produit de société modifié ce jour-là (sur 12) |
+| 5 | Accès public | Adresse publique sans connexion : 200, `image/jpeg`, 61 555 octets, empreinte MD5 égale à l'ETag du stockage ; optimiseur d'images de W4 : 200 |
+| 6 | Autres fichiers | Toujours 18, même répartition par dossier ; aucun modifié depuis sa création (dates de modification égales aux dates de création) |
+| — | Règle | Toujours `e2308ffa…`, 8 règles |
+
+Limite de la preuve : avant P4, les fichiers avaient été comptés par dossier, sans empreinte individuelle ; l'absence de changement repose sur les comptes et sur les dates de modification.
+
+Observation sans lien avec P4 : l'adresse publique renvoie `Cache-Control: private, no-cache` pour la nouvelle photo comme pour une ancienne photo du catalogue (métadonnée `max-age=3600` enregistrée pour les 19 fichiers) ; comportement de la plateforme, rien n'a été modifié.
+
+**Dépôt (local, aucune opération Git)** : `20261218000052_mp7b_photos_dossier_societe.sql` rangé sans modification dans `supabase/migrations` (54 fichiers, empreinte vérifiée) ; son retour arrière reste dans `supabase/pending`, où ne reste plus aucune migration préparée (seulement les retours arrière et les deux scripts des contacts des sociétés). `tests/unit/c1MigrationHistory.test.ts` : 54 migrations, groupe P4, contrôle « aucune migration préparée » ; commentaire de `tests/unit/rpcSignatures.test.ts` mis à jour. Web 268/268, TypeScript 0 ; mobile 425/425.
+
+**Constats et portes** :
+
+* **S-11 fermé** en production : un compte connecté ne peut plus déposer une photo de logo, de production ou de produit hors du dossier d'une société dont il est membre ou créateur.
+* **G4 franchie** avec la validation de P4 par le porteur du projet (critère du § 30.2) : MP-7a déployée avec W4 et vérifiée par l'envoi, MP-7b (052) appliquée, D-14 rendue (format des chemins, ADR-105 ; photo de profil du Revendeur laissée sur le Web, ADR-107).
+* G4 n'ouvre pas à elle seule les envois de photos du mobile en production : le mobile reste en `G2_WRITE_POLICY` ; la politique d'écriture de production est à préparer en P6 et attend aussi G3 (recette de W2 au premier usage réel).
+
+**Données** : la photo ajoutée est une donnée réelle de la société de test en production ; son sort sera décidé avec les autres données d'essai en P7 (D-22).
+
+**Suite** : P5, Auth de production (fournisseur SMTP et domaine, modèles en français vers `/auth/confirm`, longueur minimale 8, URL de production, limites d'envoi), à présenter séparément ; décision SMTP attendue.
+
+### 30.10 Exécution : P5, Auth de production et e-mails (ouvert le 2026-12-22)
+
+**Décisions du porteur du projet** :
+
+* envoi des e-mails d'authentification par un compte Gmail dédié à Radiza (mot de passe d'application), à titre provisoire, puis par un domaine professionnel plus tard (2026-12-21) ;
+* un seul compte Gmail, avec deux mots de passe d'application distincts, « Supabase essai » et « Supabase production », révocables séparément (2026-12-22) ;
+* plafonds d'envoi de 15 e-mails par heure en production et de 5 en essai. Ce sont des **plafonds volontaires**, choisis par le porteur du projet : ils ne sont imposés ni par Gmail (environ 500 messages par jour) ni par Supabase (30 par heure par défaut une fois un serveur SMTP personnalisé configuré) (2026-12-21) ;
+* déroulement P5.0 à P5.5 validé, chaque étape sensible restant soumise à une autorisation explicite (2026-12-21).
+
+#### P5.0 Relevé comparatif des réglages Auth (2026-12-22, terminé, lecture seule)
+
+Méthode : réglages publics des deux projets lus par l'agent (`/auth/v1/settings`, sans afficher de clé) ; réglages de la console relevés à la main par le porteur du projet, sans enregistrement. Aucune modification, aucun envoi.
+
+| Réglage | radiza-essai | Production | Constat |
+| :--- | :--- | :--- | :--- |
+| Site URL | `http://localhost:3000` | `https://march-agricole.vercel.app/` | Différence attendue ; **barre oblique finale** en production, à retirer avant les modèles (voir plus bas) |
+| Redirect URLs | aucune | `https://march-agricole.vercel.app/**` ; `https://march-agricole.vercel.app/auth/callback` ; `http://localhost:3000/auth/callback` | Aucune n'est nécessaire (analyse plus bas) |
+| Confirm email | activé | activé | Identique |
+| Connexion Google | désactivée | activée | Différence attendue (Google n'est configuré qu'en production) |
+| Téléphone, anonyme, SAML, passkeys | désactivés | désactivés | Identique |
+| Secure email change | activé | activé | Identique ; Radiza n'a pas de fonction de changement d'adresse |
+| Secure password change | désactivé | désactivé | Identique ; observation O-P5-1 |
+| Minimum password length | 8 | **6** | **Écart** : 8 en production à l'étape P5.3 |
+| Password requirements | aucun caractère imposé | aucun caractère imposé | Identique |
+| Email OTP Expiration | 3 600 s (1 h) | 3 600 s (1 h) | Identique ; conforme à la recommandation de Supabase (1 h au plus) |
+| Email OTP Length | 8 | 8 | Identique |
+| SMTP personnalisé | désactivé | désactivé | Identique (serveur d'envoi intégré) |
+| Modèles d'e-mail | anglais, par défaut | anglais, par défaut | Identique ; modèles français en P5.2 et P5.3 |
+| Envoi d'e-mails | 2 par heure | 2 par heure | Identique ; limite du serveur intégré, réglable seulement avec un SMTP personnalisé (5 et 15 prévus) |
+| Inscriptions et connexions | 30 | 30 | Identique ; par tranche de 5 minutes et par adresse IP ; observation O-P5-2 |
+| Vérifications de jetons | 30 | 30 | Identique ; par tranche de 5 minutes et par adresse IP |
+| Rafraîchissements de session | 150 | 150 | Identique ; par tranche de 5 minutes et par adresse IP |
+| CAPTCHA | désactivé | désactivé | Identique |
+| Protection contre les mots de passe divulgués | désactivée | désactivée | Identique ; réservée aux offres payantes de Supabase |
+
+**Routes réellement utilisées par le code** (vérifiées le 2026-12-22) :
+
+| Parcours | Appel | Adresse de retour transmise à Supabase | Où le lien aboutit |
+| :--- | :--- | :--- | :--- |
+| Inscription Web (Société, Revendeur) et renvoi de la confirmation | `signUp`, `resend` (`src/lib/actions/auth.ts`) | `<site>/auth/callback?flow=signup` | Aujourd'hui `/auth/callback` ; avec les modèles français, `/auth/confirm` |
+| Mot de passe oublié (Web) | `resetPasswordForEmail` (même fichier) | `<site>/auth/callback?flow=recovery&type=recovery&next=/reset-password` | Idem, puis `/reset-password` |
+| Connexion Google (Web seulement) | `signInWithOAuth` (`src/components/auth/GoogleSignInButton.tsx`) | `<site>/auth/callback?flow=oauth&provider=google`, suivi de `&role=company` ou `&role=reseller` depuis les pages d'inscription | Toujours `/auth/callback` |
+| Mobile : inscription, renvoi, mot de passe oublié | mêmes appels (`mobile/src/services/supabase/auth.ts`) | Adresses du Web, construites depuis `EXPO_PUBLIC_WEB_URL` (https obligatoire) ; sans cette variable, aucune adresse (Supabase utilise alors la Site URL) | Pages du Web |
+| Mobile : Google | aucun | — | — |
+
+`<site>` est l'adresse fournie par `NEXT_PUBLIC_APP_URL` : `https://march-agricole.vercel.app` en ligne (constaté le 2026-12-22 par une lecture anonyme : lien canonique de `/privacy`), `http://localhost:3000` sur le poste. Le schéma `radiza://` du mobile n'est employé par aucun parcours d'authentification.
+
+**`/auth/callback` et `/auth/confirm`** :
+
+* `/auth/callback` reçoit un **code** à usage unique, après que Supabase a lui-même vérifié le lien (`/auth/v1/verify`) ou terminé la connexion Google. Le serveur échange ce code contre une session (`exchangeCodeForSession`), ce qui exige un secret conservé dans le navigateur qui a fait la demande (PKCE). Conséquences : un lien de confirmation ouvert dans un autre navigateur ou sur un autre appareil aboutit à « lien expiré » ; un lien ouvert par l'aperçu d'une messagerie est consommé (N-2). C'est la route des e-mails actuels (modèles anglais) et, durablement, celle de Google.
+* `/auth/confirm` reçoit directement le **jeton** du lien (`token_hash` et `type`), placé par les modèles français (`{{ .SiteURL }}/auth/confirm?…`). La page ne vérifie rien à l'ouverture : elle affiche un bouton, et seul l'envoi du formulaire (POST `/auth/confirm/verify`) vérifie le jeton auprès de Supabase (`verifyOtp`). Le lien fonctionne donc sur n'importe quel appareil et résiste aux aperçus des messageries. Cette route est en ligne depuis W4, mais aucun e-mail n'y envoie tant que les modèles français ne sont pas collés.
+* Les deux routes aboutissent au même résultat : après une confirmation d'inscription, session fermée et `/login?verified=true` ; après une récupération, preuve de récupération puis `/reset-password`.
+* Les liens des modèles français sont construits à partir de la Site URL : la liste des Redirect URLs ne s'applique pas à eux.
+
+**Règle d'acceptation des adresses de retour** (code source de Supabase Auth, `internal/utilities/request.go` et `internal/conf/configuration.go`, branche `master`, lus le 2026-12-22) : une adresse est acceptée (1) si elle a le même hôte, le même protocole et le même port que la Site URL (port quelconque pour `localhost`), ou (2) si elle correspond à un motif de la liste Redirect URLs. Dans un motif, `*` ne traverse ni `/` ni `.`, et `**` traverse tout ; la comparaison porte sur l'adresse entière, paramètres compris (seul le fragment `#…` est retiré). Une adresse refusée est remplacée par la Site URL. Confirmation pratique : l'essai fonctionne sans aucune Redirect URL (recette du Web des 18 et 19 décembre).
+
+**Analyse des Redirect URLs de production** :
+
+* toutes les adresses de retour de Radiza en production sont sur `https://march-agricole.vercel.app`, hôte de la Site URL : la règle (1) suffit à les accepter ;
+* `https://march-agricole.vercel.app/**` n'ajoute donc aucune permission tant que la Site URL reste sur cet hôte, et il n'autorise aucun autre site (le motif exige `/` juste après `vercel.app`). Il n'est pas dangereux, mais il est inutile et plus large que le besoin réel ;
+* `https://march-agricole.vercel.app/auth/callback`, écrit sans motif, ne correspond à aucune adresse de Radiza, qui portent toutes des paramètres : sans effet ;
+* `http://localhost:3000/auth/callback` : sans effet pour la même raison. Il date des essais `next start` faits sur le poste avec les clés de production (W1) ; depuis P0, le poste vise l'essai.
+
+**Proposition (non appliquée, à décider)** :
+
+| Projet | Site URL | Redirect URLs |
+| :--- | :--- | :--- |
+| Production | `https://march-agricole.vercel.app`, sans barre finale | Une seule entrée, `https://march-agricole.vercel.app/auth/callback**`, à la place des trois actuelles. Inutile tant que la Site URL ne change pas, elle rend le besoin explicite et maintient Google et les liens déjà envoyés si la Site URL change un jour (domaine professionnel) |
+| radiza-essai | `http://localhost:3000` (inchangée) | Aucune (inchangé) |
+| Mobile (P6) | — | Aucune entrée propre : le mobile emploie les adresses du Web ; `EXPO_PUBLIC_WEB_URL` devra valoir l'adresse de production dans la version Android |
+
+Moment : avec la correction de la Site URL, au début de P5.3 (option A), ou plus tard en P8 (option B : la liste actuelle fonctionne).
+
+**Barre oblique finale de la Site URL** : aujourd'hui sans effet visible (la règle compare l'hôte ; la Site URL ne sert que de repli). Avec les modèles français, les liens deviendraient `https://march-agricole.vercel.app//auth/confirm?…` (double barre), dont le traitement par l'hébergement n'est pas garanti. La barre doit donc être retirée **avant** de coller les modèles ; c'est déjà la première action prévue en P5.3.
+
+**Passage de 6 à 8 caractères en production** :
+
+* les comptes existants continuent de se connecter. Supabase ne contrôle la longueur qu'à la création et au changement d'un mot de passe. À la connexion, il ajoute seulement une indication `weakPassword` à une réponse réussie (bibliothèque installée : `@supabase/auth-js` 2.116 sur le Web, 2.120 sur le mobile), et Radiza n'utilise pas cette indication. Les écrans de connexion du Web et du mobile ne contrôlent pas la longueur ;
+* aucune réinitialisation forcée, aucun message, aucune session fermée ;
+* on ne peut pas savoir quels comptes ont 6 ou 7 caractères (Supabase ne conserve qu'une empreinte bcrypt), et ce n'est pas nécessaire ;
+* au prochain changement ou à la prochaine réinitialisation, 8 caractères au moins : c'est déjà exigé par le Web (2026-12-18) et le mobile (2026-12-19), donc aucun changement visible ;
+* comptes Google sans mot de passe : non concernés ;
+* effet utile : l'écart entre le serveur (6) et l'application (8) est fermé ; aujourd'hui, un appel direct à l'API, hors de Radiza, peut encore créer un compte avec 6 ou 7 caractères ;
+* réversible immédiatement dans la console.
+
+**Observations, sans changement en P5** :
+
+* **O-P5-1** : « Secure password change » est désactivé dans les deux projets. Supabase n'exige alors aucun code de réauthentification pour changer un mot de passe ; les contrôles (mot de passe actuel, ou code envoyé par e-mail pour un compte Google) sont faits par Radiza (`src/lib/actions/security.ts`, mobile). À examiner avec la revue de sécurité de P8.
+* **O-P5-2** : limites par adresse IP. Les connexions et les inscriptions du Web sont faites par le serveur Vercel (actions serveur de `src/lib/actions/auth.ts`), de même que les rafraîchissements de session du middleware. Pour ces appels, Supabase voit donc l'adresse de Vercel, partagée entre les utilisateurs du Web, et non celle de chaque personne. Les limites de 30 et de 150 par tranche de 5 minutes peuvent ainsi être atteintes plus tôt qu'attendu au lancement. À réexaminer en P8, avant le trafic réel : relever les limites, ou transmettre l'adresse de l'utilisateur, ce qui exige une clé secrète côté serveur (décision à part).
+
+**Suite** : P5.1, création par le porteur du projet du compte Gmail dédié, de la validation en deux étapes et des deux mots de passe d'application, après validation de ce relevé. Aucune configuration ni aucun envoi n'est autorisé à ce stade.
+
+#### P5.1 Compte Gmail dédié (2026-12-22, terminé)
+
+Compte Gmail à usage personnel créé par le porteur du projet, au nom de SYNAPTA : téléphone et adresse de récupération renseignés, validation en deux étapes activée, codes de secours conservés, envoi et réception manuels essayés, page des mots de passe d'application accessible, aucune alerte de Google. Aucun mot de passe d'application créé à cette étape. Adresse, mots de passe et codes n'ont été transmis ni à l'agent ni au dépôt.
+
+#### P5.2 SMTP et modèles français sur radiza-essai (2026-12-23 et 2026-12-24, clos avec réserves)
+
+Plan complet autorisé par le porteur du projet, qui a fait toutes les manipulations. L'agent n'a rien modifié : il a lu les journaux de l'essai (adresses masquées) et des totaux de comptes. **Clôture décidée le 2026-12-24 par le porteur du projet.**
+
+**Configuration** :
+
+| Élément | Prévu | Constat |
+| :--- | :--- | :--- |
+| SMTP personnalisé | activé | **Prouvé** : le plafond automatique passe de 2 à 30 le 23/12 à 12:49 UTC, ce qui n'arrive qu'à l'activation |
+| Plafond d'envoi | 5 par heure (volontaire) | **Prouvé** : passé de 30 à 5 à 12:59 UTC ; inchangé depuis |
+| Serveur et port | `smtp.gmail.com`, `465` (repli `587`) | Envois acceptés ; port retenu non communiqué |
+| Expéditeur | adresse Gmail dédiée, « Radiza (essai) » | Non communiqué |
+| Modèles français | Confirm signup, Reset password, Reauthentication, objets préfixés `[Essai]` | Liens français **prouvés** pour les deux premiers (vérification par `/auth/confirm`) ; objets et contenus installés non relus par l'agent |
+| Inchangés | Site URL `http://localhost:3000`, aucune Redirect URL, longueur minimale 8, confirmation obligatoire, Google désactivé | Confirmation et Google relus le 24/12 (réglages publics) |
+
+**Tests** (heures UTC) :
+
+| Test | Trace | Résultat |
+| :--- | :--- | :--- |
+| Premier envoi, 23/12 à 13:02 | demande de récupération acceptée, environ 1,4 s | Envoyé |
+| Récupération du mot de passe, 24/12 de 01:32 à 01:35 | demande, vérification du lien, mot de passe changé, connexion | **Validé** par le porteur du projet |
+| Second envoi de récupération, 24/12 à 01:50 | demande acceptée | Envoyé ; lien non utilisé, expiré |
+| Confirmation d'inscription, 24/12 de 01:56 à 01:57 | inscription, puis vérification du lien | **Validé** par le porteur du projet |
+| Renvoi de la confirmation, 24/12 à 02:03 | réponse acceptée en 0,07 s, aucun compte en attente | Non concluant : aucun e-mail n'a dû partir |
+
+Quatre e-mails envoyés au total, sans dépasser le plafond et sans erreur dans les journaux.
+
+**Réserves acceptées à la clôture** :
+
+* **Retour arrière SMTP non testé**, par décision du porteur du projet : étape facultative, la configuration d'essai qui fonctionne n'est pas perturbée. Reste donc inconnu ce que deviennent les modèles français et le plafond quand le SMTP personnalisé est désactivé.
+* **Modèle Reauthentication non testé** : le code n'est demandé que par un compte Google sans mot de passe, et Google est désactivé sur l'essai. À tester en production (P5.4).
+* **Délivrabilité à surveiller** : un premier message a été classé en spam. Résultats SPF, DKIM et DMARC non communiqués ; à relever au premier envoi de production.
+
+**Points sans réponse, non bloquants** : la copie des modèles d'origine de l'essai n'a pas été trouvée à l'emplacement prévu sur D: (les modèles d'origine de Supabase sont publics) ; deux enregistrements de réglages, le 24/12 à 01:45 et à 02:01 UTC, ne sont pas expliqués.
+
+**État final de l'essai** : SMTP personnalisé actif, plafond 5, modèles français en place, un compte d'essai de plus et le mot de passe d'un compte d'essai changé (données gardées). Aucune migration, aucun déploiement, aucun fichier de code modifié, production non touchée.
+
+#### P5.3 Production : SMTP et modèles français (2026-12-24, en service, réserves ouvertes)
+
+* **Audit préparatoire** fait le 2026-12-24. Les pages visées par les modèles sont en ligne : `/auth/confirm` répond pour les types `email` et `recovery`, `/reset-password` répond, un lien sans jeton est renvoyé vers `/login?error=invalid_link`. Comptes de production : 17, dont 14 avec mot de passe et 3 avec Google seulement ; dernier e-mail de confirmation le 2026-11-29.
+* **Correction du relevé P5.0** (plus haut) : une adresse à double barre (`//auth/confirm?…`) est redirigée par le site vers la bonne adresse, paramètres conservés (308, essayé en ligne avec un jeton factice). La barre finale de la Site URL n'est donc pas bloquante ; la retirer reste préférable.
+* **Conséquence de l'activation du SMTP** : avant elle, Supabase n'écrivait qu'aux adresses de l'équipe du projet ; depuis, l'inscription par e-mail est possible pour toute adresse. Le plafond de 15 par heure est commun à tout le projet et peut être épuisé par un tiers tant que le CAPTCHA est désactivé.
+
+**Configuration** (faite et rapportée par le porteur du projet ; les réglages Auth ne sont pas lisibles par l'agent) :
+
+| Réglage | Valeur |
+| :--- | :--- |
+| SMTP personnalisé | activé, `smtp.gmail.com`, port `465` ; mot de passe d'application jamais communiqué |
+| Expéditeur | `Radiza`, adresse Gmail dédiée, sans mention « via » |
+| Plafond d'envoi | 15 e-mails par heure (volontaire) |
+| Longueur minimale du mot de passe | 8 |
+| Site URL | conservée avec sa barre finale ; les liens à double barre sont redirigés par le site (308) |
+| Connexion Google | activée |
+| Modèles français | Confirm signup, Reset password et Reauthentication installés |
+| Modèles d'origine | copiés dans `D:\radiza-mise-en-production\P5\production-avant-P5.3` ; HTML identique à celui publié par Supabase (contrôlé par l'agent) |
+
+**Contrôles en production** (rapportés par le porteur du projet) :
+
+| Contrôle | Résultat |
+| :--- | :--- |
+| Récupération : modèle français, lien ouvert depuis Gmail, `/reset-password`, nouveau mot de passe, connexion | Réussi |
+| Confirmation d'inscription : modèle français, lien ouvert depuis Gmail, message de confirmation | Réussi |
+| SPF, DKIM, DMARC sur les deux e-mails | PASS, PASS, PASS |
+| Arrivée en boîte principale | **Échec** : les deux e-mails arrivent dans Spam |
+| Reauthentication | Modèle installé, parcours complet **non testé** |
+| Lien ouvert depuis WhatsApp ou Telegram | **Non testé** |
+
+**Classement en spam : faits confirmés**
+
+* Gmail affiche le même avertissement sur les deux e-mails : « Ce message est semblable à des messages identifiés comme spam par le passé. »
+* SPF, DKIM et DMARC passent sur les deux e-mails : l'échec d'authentification est écarté.
+* Avant le SMTP Gmail, les e-mails de test arrivaient en boîte principale, **à la même adresse Gmail destinataire** que les tests actuels. L'adresse destinataire n'explique donc pas la différence.
+* Dans la même période, plusieurs éléments ont changé : expéditeur (domaine `supabase.io`, puis compte Gmail créé le 2026-12-22), langue et objet, présentation, domaine du lien (`supabase.co`, puis `vercel.app`).
+* Les modèles d'origine étaient eux aussi en HTML partiel, avec une adresse cachée derrière un lien. Ces défauts ne suffisent donc pas à expliquer le changement.
+
+**Classement en spam : hypothèses, aucune démontrée**
+
+| Hypothèse | Plausibilité |
+| :--- | :--- |
+| L'ensemble du message ressemble à du hameçonnage (raison affichée par Gmail, trait en cause inconnu) | Forte |
+| Compte expéditeur neuf, sans réputation | Moyenne à forte |
+| Lien en `vercel.app`, hébergement partagé | Moyenne |
+| Les premiers messages classés en spam entraînent les suivants dans la même boîte | Moyenne |
+| Double barre dans le lien ; HTML partiel ou sans version texte | Faible |
+
+La corrélation avec le changement de SMTP est constatée ; la causalité ne l'est pas.
+
+**Classement en spam : à vérifier**, sans désactiver le SMTP de production
+
+1. Sans envoi : où sont arrivés les quatre e-mails de l'essai (le premier, du 23/12, est très probablement parti avec le modèle anglais) et les e-mails manuels du 2026-12-22 ; si un e-mail de production est parti entre l'activation du SMTP et l'installation des modèles français ; si « Non spam » a déjà été utilisé dans cette boîte.
+2. Sur autorisation : trois envois manuels au plus vers une boîte neuve, en changeant un seul élément à la fois (compte expéditeur, puis présence du lien).
+3. Sur autorisation et si nécessaire : un modèle d'origine remis sur l'essai, SMTP Gmail conservé.
+
+**Réserves ouvertes** :
+
+* **Délivrabilité en boîte principale non résolue**, cause non démontrée. Le critère de P5 « e-mail reçu hors indésirables » (§ 30.2) n'est pas rempli.
+* **Reauthentication** non testé de bout en bout.
+* **Lien ouvert depuis une messagerie** (WhatsApp, Telegram) non testé : la recette N-2 en ligne reste à faire.
+* **Magic Link** non modifié et non testé (non employé par Radiza).
+* **CAPTCHA** toujours désactivé en production ; à activer avant l'ouverture au public.
+* **Longueur du code** : Radiza annonce 6 chiffres, Supabase en envoie 8. Saisie possible, texte à corriger dans une livraison ultérieure.
+* **Retour arrière SMTP** jamais essayé.
+* **Connexion Google** : essai réel après les changements non communiqué ; à faire dans la recette P5.4.
+
+**Données** : le compte créé pour le test d'inscription est une donnée de production ; son sort sera décidé en P7.
+
+**Suite** : P5.3 n'est pas clos. Le porteur du projet prévoit de passer à P6 (application Android) ; les réserves ci-dessus restent à lever avant l'ouverture au public.
+
+### 30.11 Exécution : P6, application Android (ouvert le 2026-12-24)
+
+**P6.0 et P6.1, lecture seule (24 et 25 décembre 2026)** : état des lieux, puis architecture. Décisions du porteur du projet :
+
+* **Deux applications Android distinctes**, installables ensemble, issues d'un seul code et d'un seul projet Expo : « Radiza Essai » (`cd.synapta.radiza.essai`, projet radiza-essai) et « Radiza » (`cd.synapta.radiza`, production). Version 0.2.0, numéro 1 pour chacune.
+* **APK installés directement.** Google Play est reporté à une décision distincte : ni compte développeur, ni frais, ni publication pendant P6. iOS hors de P6.
+* Compte Expo au nom de SYNAPTA, avec une adresse durable et une authentification sécurisée ; deux sauvegardes chiffrées des clés de signature.
+* Une adresse HTTPS est à prévoir pour les e-mails de l'essai, inutilisables sur un téléphone tant que la Site URL de l'essai est `localhost`.
+
+**P6.2, préparation locale (25 décembre 2026)**
+
+| Barrière | Fichiers | Rôle |
+| :--- | :--- | :--- |
+| 1. Fabrication | `mobile/config/appVariants.ts`, `mobile/app.config.js` | arrêt si l'application n'est pas nommée, si l'adresse, la clé ou le site est d'un autre projet, si une image manque |
+| 2. Démarrage | `mobile/src/config/appIdentity.ts`, `connectionGuard.ts` | aucune connexion si l'identité et la configuration ne concordent pas ; développement sur l'essai seulement |
+| 3. Requêtes et écritures | `destinationGuard.ts`, `writeGate.ts` | aucune requête vers un autre projet ; politique d'écriture propre à chaque application |
+| 4. Serveur | RLS des deux projets | relue sans modification : active sur toutes les tables, 52 politiques identiques |
+
+* **Écritures** : `WRITE_POLICY_BY_APP` vaut G2 pour les deux applications. G3-1 reste non branchée et devient réservée à l'essai : auparavant, la brancher aurait ouvert ces écritures aussi en production. Aucune politique d'écriture n'existe pour la production.
+* **Images** : maquettes validées le 25 décembre 2026, huit PNG de 1024 × 1024 dans `mobile/assets/variants/`. La forme de l'icône est choisie par le téléphone.
+* **Dépendances** : `expo` 58.0.26 → 58.1.5, `expo-router` 58.0.32 → 58.1.2, `react-native` 0.88.1 → 0.88.2, `react-native-screens` 4.30.1 → 4.31.0, `@expo/metro-runtime` 58.0.17 → 58.0.19, `expo-image` 58.0.18 → 58.0.19, `expo-linking` 58.0.17 → 58.0.18, `expo-secure-store` 58.0.3 → 58.0.4, `expo-status-bar` 58.0.5 → 58.0.6 ; `expo-splash-screen` ajouté.
+* **Écart trouvé et corrigé** : trois modules natifs indirects, compilés dans l'APK mais non utilisés par Radiza, étaient plus récents que les versions prévues par Expo, et l'outil d'Expo ne le signale pas. Ils sont ramenés à ces versions par `overrides` : `react-native-reanimated` 4.8.0 → 4.7.1, `react-native-worklets` 0.14.0 → 0.13.3, `react-native-gesture-handler` 3.5.0 → 3.3.0. Un test contrôle la concordance.
+* **Vérifications** : tests mobiles 447/447, TypeScript 0 erreur ; 16 protections retirées une par une dans une copie, 16 détectées ; fabrication refusée avec les vraies valeurs croisées ; clé d'un projet refusée par l'autre serveur dans les deux sens (HTTP 401) ; lots JavaScript des deux applications produits après la mise à jour, sans adresse ni clé de production dans Radiza Essai.
+
+**Non vérifié** : aucun APK n'existe. Icônes, écran de démarrage, mention « ESSAI » et comportement des nouvelles versions n'ont pas été vus sur un téléphone.
+
+**Suite** : commit par le porteur du projet, obligatoire avant toute fabrication ; puis P6.3 (compte Expo, outil EAS, variables, contrôle de l'envoi), sur autorisation explicite. Procédures : `docs/mobile-android-variantes.md`.

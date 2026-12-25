@@ -49,9 +49,12 @@ test("messages : ceux de security.ts du Web, mot pour mot ; libellés de Securit
   }
   const drawer = readWeb("src/components/security/SecurityPasswordDrawer.tsx");
   for (const [key, value] of Object.entries(pc.PASSWORD_CHANGE_TEXTS)) {
-    if (key === "title" || key === "cancel") continue;
+    // P6.2 : le Web annonce encore « 6 chiffres » alors que Supabase en envoie 8 ; le mobile est corrigé,
+    // le Web le sera dans une prochaine livraison (pilotage § 30.10).
+    if (key === "title" || key === "cancel" || key === "otpHelper" || key === "otpPlaceholder") continue;
     assert.ok(drawer.includes(value), `${key} : ${value}`);
   }
+  assert.doesNotMatch(pc.PASSWORD_CHANGE_TEXTS.otpHelper, /\d/, "aucun nombre de chiffres annoncé");
   assert.equal(PASSWORD_MIN_LENGTH, 8);
 });
 
@@ -171,8 +174,8 @@ test("verrou G2 : statut lisible, mais aucun envoi de code, aucune vérification
   assert.ok(!gate.G3_1_WRITE_POLICY.auth.includes("updateUser"));
   assert.ok(gate.READ_ONLY_RPCS.includes("auth_user_has_password"));
   const boot = read("../src/services/supabase/bootstrap.ts");
-  assert.match(boot, /const passwordWritesOpen = effectiveWritePolicy\(MOBILE_WRITE_POLICY, reading\.config\.url\)\.auth\.includes\("updateUser"\);/);
-  assert.match(boot, /const verifyPassword = passwordWritesOpen \? createPasswordVerifier\(reading\.config\) : undefined;/);
+  assert.match(boot, /const passwordWritesOpen = policy\.auth\.includes\("updateUser"\);/);
+  assert.match(boot, /const verifyPassword = passwordWritesOpen \? createPasswordVerifier\(reading\.config, \{ allowedOrigin \}\) : undefined;/);
 });
 
 test("vérificateur : client temporaire, session en mémoire refermée aussitôt, rien d'enregistré sur l'appareil", async () => {
@@ -195,7 +198,7 @@ test("vérificateur : client temporaire, session en mémoire refermée aussitôt
     if (u.pathname === "/auth/v1/logout") return new Response(null, { status: 204 });
     throw new Error(`Route non prévue : ${u.pathname}`);
   };
-  const verify = real.createPasswordVerifier({ url: "https://projet-essai.supabase.invalid", anonKey: fakeJwt({ role: "anon" }) }, { fetch: fetchImpl });
+  const verify = real.createPasswordVerifier({ url: "https://projet-essai.supabase.invalid", anonKey: fakeJwt({ role: "anon" }) }, { allowedOrigin: "https://projet-essai.supabase.invalid", fetch: fetchImpl });
   assert.deepEqual(await verify(EMAIL, "Ancien-essai-1"), { error: null });
   assert.deepEqual(requests, ["POST /auth/v1/token?grant_type=password", "POST /auth/v1/logout?scope=local"]);
   const refus = await verify(EMAIL, "faux");

@@ -1,0 +1,20 @@
+{
+  "cli": {
+    "requireCommit": true,
+    "appVersionSource": "local"
+  },
+  "build": {
+    "essai": {
+      "distribution": "internal",
+      "environment": "preview",
+      "env": { "APP_VARIANT": "essai" },
+      "android": { "buildType": "apk" }
+    },
+    "production": {
+      "distribution": "internal",
+      "environment": "production",
+      "env": { "APP_VARIANT": "production" },
+      "android": { "buildType": "apk" }
+    }
+  }
+}

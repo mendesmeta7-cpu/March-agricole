@@ -58,18 +58,28 @@ function decodeBase64Url(input: string): string | null {
   }
 }
 
-/** Rôle porté par une clé au format JWT, ou `null` si la clé n'est pas un JWT lisible. */
-export function jwtRole(key: string): string | null {
+/** Champ texte du contenu public d'une clé au format JWT, ou `null` si la clé n'est pas un JWT lisible. */
+function jwtClaim(key: string, claim: "role" | "ref"): string | null {
   const parts = key.split(".");
   if (parts.length !== 3 || !parts[1]) return null;
   const payload = decodeBase64Url(parts[1]);
   if (!payload) return null;
   try {
-    const parsed = JSON.parse(payload) as { role?: unknown };
-    return typeof parsed.role === "string" ? parsed.role : null;
+    const value = (JSON.parse(payload) as Record<string, unknown> | null)?.[claim];
+    return typeof value === "string" ? value : null;
   } catch {
     return null;
   }
+}
+
+/** Rôle porté par une clé au format JWT, ou `null` si la clé n'est pas un JWT lisible. */
+export function jwtRole(key: string): string | null {
+  return jwtClaim(key, "role");
+}
+
+/** Référence du projet Supabase qui a émis la clé (P6.2, connectionGuard.ts), ou `null`. */
+export function jwtProjectRef(key: string): string | null {
+  return jwtClaim(key, "ref");
 }
 
 function httpsOrigin(value: string): string | null {

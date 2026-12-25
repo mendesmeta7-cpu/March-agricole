@@ -40,7 +40,7 @@ function assertLocked(result, label) {
 }
 
 const config = { url: "https://exemple-essai.supabase.co", anonKey: "sb_publishable_essai", webUrl: "https://web-essai.example" };
-function gatedServices(f, policy = gate.MOBILE_WRITE_POLICY) {
+function gatedServices(f, policy = gate.WRITE_POLICY_BY_APP.production) {
   return supa.createSupabaseServices(gate.createWriteGatedClient(f.client, policy), {
     config,
     contracts: supa.MOBILE_ENABLED_CONTRACTS,
@@ -50,12 +50,18 @@ function gatedServices(f, policy = gate.MOBILE_WRITE_POLICY) {
 
 // ── Politique de la porte G2 ───────────────────────────────────────────────────────────────────
 test("porte G2 : politique figée, aucune écriture ouverte (tables, fonctions, création de compte, e-mail)", () => {
-  const p = gate.MOBILE_WRITE_POLICY;
-  assert.match(p.phase, /^G2/);
-  assert.deepEqual([...p.rpc], []);
-  assert.deepEqual(Object.keys(p.tables), []);
-  assert.deepEqual([...p.auth], []);
-  assert.ok(Object.isFrozen(p) && Object.isFrozen(p.rpc) && Object.isFrozen(p.tables) && Object.isFrozen(p.auth));
+  // P6.2 : une ligne par application ; les deux restent en consultation seule.
+  assert.deepEqual(Object.keys(gate.WRITE_POLICY_BY_APP).sort(), ["essai", "production"]);
+  assert.ok(Object.isFrozen(gate.WRITE_POLICY_BY_APP));
+  for (const p of Object.values(gate.WRITE_POLICY_BY_APP)) {
+    assert.match(p.phase, /^G2/);
+    assert.deepEqual([...p.rpc], []);
+    assert.deepEqual(Object.keys(p.tables), []);
+    assert.deepEqual([...p.auth], []);
+    assert.equal(p.storage, undefined);
+    assert.equal(gate.opensWrites(p), false);
+    assert.ok(Object.isFrozen(p) && Object.isFrozen(p.rpc) && Object.isFrozen(p.tables) && Object.isFrozen(p.auth));
+  }
 });
 
 test("fonctions de lecture transmises : exactement cinq, toutes employées par le mobile, aucune écriture dans leur définition", () => {
@@ -127,7 +133,7 @@ test("chaque fonction SQL appelée par le mobile est classée : lecture transmis
 // ── Comportement du client verrouillé ────────────────────────────────────────────────────────────
 test("client verrouillé : lectures transmises telles quelles ; écritures refusées sans atteindre le client", async () => {
   const f = fakeDb({ responses: { campaigns: [{ data: [{ id: "c-1" }], error: null }], "rpc:get_campaigns_available_quantity": [{ data: [], error: null }] } });
-  const db = gate.createWriteGatedClient(f.client, gate.MOBILE_WRITE_POLICY);
+  const db = gate.createWriteGatedClient(f.client, gate.WRITE_POLICY_BY_APP.production);
 
   const r = await db.from("campaigns").select("id").eq("status", "active").order("created_at").limit(1);
   assert.deepEqual(r, { data: [{ id: "c-1" }], error: null });
@@ -156,7 +162,7 @@ test("client verrouillé : lectures transmises telles quelles ; écritures refus
 
 test("client verrouillé : connexion, session et déconnexion transmises ; création de compte et e-mail de réinitialisation refusés", async () => {
   const f = fakeDb({ auth: { signInWithPassword: { data: { user: { id: USER }, session: session.data.session }, error: null } } });
-  const db = gate.createWriteGatedClient(f.client, gate.MOBILE_WRITE_POLICY);
+  const db = gate.createWriteGatedClient(f.client, gate.WRITE_POLICY_BY_APP.production);
   await db.auth.getSession();
   await db.auth.getUser();
   await db.auth.signInWithPassword({ email: "compte@essai.invalid", password: "essai-seulement" });
@@ -270,7 +276,8 @@ test("Auth par le client verrouillé : connexion réussie (rôle lu), inscriptio
 // ── Branchement ──────────────────────────────────────────────────────────────────────────────────
 test("amorçage : les services ne reçoivent que le client verrouillé ; aucun autre client n'est créé", () => {
   const boot = read("../src/services/supabase/bootstrap.ts");
-  assert.match(boot, /const gated = createWriteGatedClient\(db, effectiveWritePolicy\(MOBILE_WRITE_POLICY, reading\.config\.url\)\);/);
+  assert.match(boot, /const policy = effectiveWritePolicy\(WRITE_POLICY_BY_APP\[identity\.variant\], identity, reading\.config\.url\);/);
+  assert.match(boot, /const gated = createWriteGatedClient\(db, policy\);/);
   assert.match(boot, /createSupabaseServices\(gated, \{/);
   assert.doesNotMatch(boot, /createSupabaseServices\(db\b/);
   // Seul bootstrap.ts crée le vrai client et compose les services de l'application.

@@ -99,11 +99,12 @@ async function runG31Writes(s) {
 
 // ── Politique en vigueur et politique préparée ───────────────────────────────────────────────────
 test("en vigueur : G2 ; G3-1 préparée mais référencée nulle part ailleurs que dans le verrou", () => {
-  assert.equal(gate.MOBILE_WRITE_POLICY, gate.G2_WRITE_POLICY, "MOBILE_WRITE_POLICY reste la politique G2");
-  assert.match(gate.MOBILE_WRITE_POLICY.phase, /^G2/);
-  assert.notEqual(gate.MOBILE_WRITE_POLICY, gate.G3_1_WRITE_POLICY);
+  for (const [app, policy] of Object.entries(gate.WRITE_POLICY_BY_APP)) {
+    assert.equal(policy, gate.G2_WRITE_POLICY, `${app} reste en consultation seule (G2)`);
+    assert.notEqual(policy, gate.G3_1_WRITE_POLICY);
+  }
   const src = read("../src/services/supabase/writeGate.ts");
-  assert.match(src, /export const MOBILE_WRITE_POLICY: WritePolicy = G2_WRITE_POLICY;/, "une seule ligne à changer pour activer, et à rétablir pour revenir");
+  assert.match(src, /= Object\.freeze\(\{\n  essai: G2_WRITE_POLICY,\n  production: G2_WRITE_POLICY,\n\}\);/, "une seule ligne à changer par application, et à rétablir pour revenir");
   const files = [];
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -119,7 +120,7 @@ test("en vigueur : G2 ; G3-1 préparée mais référencée nulle part ailleurs q
     if (name.endsWith("/services/supabase/writeGate.ts")) continue;
     assert.doesNotMatch(readFileSync(file, "utf8"), /G3_1_WRITE_POLICY/, `${name} : G3-1 branchée hors du verrou`);
   }
-  assert.match(read("../src/services/supabase/bootstrap.ts"), /const gated = createWriteGatedClient\(db, effectiveWritePolicy\(MOBILE_WRITE_POLICY, reading\.config\.url\)\);/);
+  assert.match(read("../src/services/supabase/bootstrap.ts"), /effectiveWritePolicy\(WRITE_POLICY_BY_APP\[identity\.variant\], identity, reading\.config\.url\)/);
 });
 
 test("G3-1 : exactement huit fonctions, la seule table campaigns en update du seul status, aucune opération Auth ; figée", () => {
