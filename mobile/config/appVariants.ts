@@ -41,7 +41,7 @@ export const APP_VARIANTS: Readonly<Record<AppVariant, Readonly<VariantDefinitio
     applicationId: "cd.synapta.radiza.essai",
     scheme: "radiza-essai",
     version: "0.2.0",
-    versionCode: 1,
+    versionCode: 2,
     supabaseOrigin: "https://ptbzpnizrjbsmehwhvby.supabase.co",
     // Site d'essai HTTPS à décider avant la recette complète (docs/mobile-android-variantes.md § 6).
     webOrigin: null,
@@ -228,7 +228,8 @@ export function buildAppConfig(base: BaseConfig, env: BuildEnv, fileExists: (pat
         variant: definition.variant,
         applicationId: definition.applicationId,
         supabaseOrigin: definition.supabaseOrigin,
-        webOrigin: definition.webOrigin,
+        // Texte vide si aucun site : dans la configuration embarquée, Expo remplace `null` par `{}`.
+        webOrigin: definition.webOrigin ?? "",
       },
     },
   };
