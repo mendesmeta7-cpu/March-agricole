@@ -297,3 +297,14 @@ test("modules natifs : versions prévues par Expo, y compris les modules indirec
     assert.ok(ok, `${name} ${entry.version}, attendu ${range}`);
   }
 });
+
+test("outils React Native : même version que react-native, sinon Expo refuse d'installer les paquets", () => {
+  // worklets accepte n'importe quelle version de @react-native/metro-config : npm prendrait la dernière.
+  // npm 11, sur le poste, tolère l'écart ; npm 10, utilisé par Expo pour fabriquer, refuse le fichier de verrou.
+  const pkg = JSON.parse(read("../package.json"));
+  const lock = JSON.parse(read("../package-lock.json")).packages;
+  assert.equal(pkg.overrides?.["@react-native/metro-config"], "$react-native");
+  const { version } = lock["node_modules/react-native"];
+  const others = Object.entries(lock).filter(([path, entry]) => /node_modules\/@react-native\/[^/]+$/.test(path) && entry.version !== version);
+  assert.deepEqual(others.map(([path, entry]) => `${path} ${entry.version}`), []);
+});

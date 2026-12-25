@@ -140,4 +140,6 @@ La fabrication est refusée si un seul fichier manque. **La forme de l'icône (c
 1. Lister les écarts : `npx expo install --check`, depuis `mobile/`.
 2. Cette commande ne regarde que les dépendances directes. Trois modules natifs arrivent par `expo-router` et sont compilés dans l'APK : `react-native-gesture-handler`, `react-native-reanimated` et `react-native-worklets`. Leur version est fixée dans `overrides` de `mobile/package.json`.
 3. Après chaque mise à jour d'Expo, recopier ces trois versions depuis `node_modules/expo/bundledNativeModules.json`. Un test échoue tant qu'elles ne correspondent pas.
-4. Relancer tous les tests et le contrôle des types, puis fabriquer d'abord Radiza Essai.
+4. `@react-native/metro-config` suit la version de `react-native` grâce à `$react-native` dans `overrides`. Sans cette ligne, `react-native-worklets` fait installer la dernière version de cet outil : npm 11 (ce poste) l'accepte, mais npm 10, utilisé par Expo, refuse alors le fichier de verrou et la fabrication s'arrête. Un test le contrôle.
+5. Contrôler `package-lock.json` avec la version de npm d'Expo, sans rien installer : copier `package.json`, `package-lock.json` et `.npmrc` dans un dossier vide, puis `npx npm@10.9.9 ci --dry-run --ignore-scripts`. La version à utiliser figure dans la documentation d'Expo, page « Infrastructure », image `sdk-58`.
+6. Relancer tous les tests et le contrôle des types, puis fabriquer d'abord Radiza Essai.
