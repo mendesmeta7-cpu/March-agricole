@@ -4,8 +4,11 @@
 import "./helpers/aliases.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fakeJwt } from "./helpers/fakeSupabase.mjs";
 
@@ -36,9 +39,10 @@ test("identités décidées : identifiants, noms, schémas et versions distincts
   assert.deepEqual([essai.applicationId, production.applicationId], ["cd.synapta.radiza.essai", "cd.synapta.radiza"]);
   assert.deepEqual([essai.name, production.name], ["Radiza Essai", "Radiza"]);
   for (const field of ["applicationId", "name", "scheme", "supabaseOrigin", "webOrigin"]) assert.notEqual(essai[field], production[field], field);
+  // Numéro Android : 1 de plus à chaque APK diffusé, pour l'application concernée seulement.
+  assert.deepEqual([essai.versionCode, production.versionCode], [2, 1]);
   for (const d of [essai, production]) {
     assert.equal(d.version, "0.2.0");
-    assert.equal(d.versionCode, 1);
     assert.match(d.applicationId, /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/);
     assert.match(d.supabaseOrigin, /^https:\/\/[a-z]{20}\.supabase\.co$/);
   }
@@ -111,7 +115,7 @@ test("configuration produite : une seule identité embarquée ; rien de la produ
   assert.ok(!prod.includes(refOf(essai.supabaseOrigin)), "référence d'essai absente de la configuration de production");
   for (const d of [essai, production]) {
     const c = build.buildAppConfig(base, envOf(d), allImages);
-    assert.deepEqual(c.extra.radiza, { variant: d.variant, applicationId: d.applicationId, supabaseOrigin: d.supabaseOrigin, webOrigin: d.webOrigin });
+    assert.deepEqual(c.extra.radiza, { variant: d.variant, applicationId: d.applicationId, supabaseOrigin: d.supabaseOrigin, webOrigin: d.webOrigin ?? "" });
     assert.deepEqual([c.name, c.scheme, c.version, c.android.versionCode], [d.name, d.scheme, d.version, d.versionCode]);
     assert.equal(c.android.allowBackup, false);
     assert.deepEqual(c.android.blockedPermissions, ["android.permission.SYSTEM_ALERT_WINDOW"]);
@@ -207,6 +211,31 @@ test("démarrage : identité relue de la configuration produite par la fabricati
   assert.deepEqual(identityOf(production, true), { status: "refused", reason: "production inaccessible en développement" });
 });
 
+test("démarrage : configuration écrite dans l'APK par Expo → identité acceptée et connexion prête", () => {
+  // Expo évalue la configuration avant de l'embarquer et change certaines valeurs : `null` devient `{}`.
+  // Le premier APK d'essai (2026-12-25) refusait ainsi de se connecter. Les autres tests lisent la sortie
+  // de buildAppConfig ; celui-ci exécute le script d'expo-constants qui écrit le fichier embarqué.
+  const root = fileURLToPath(new URL("..", import.meta.url));
+  const out = mkdtempSync(join(tmpdir(), "radiza-config-"));
+  try {
+    for (const d of [essai, production]) {
+      const env = envOf(d);
+      const args = ["--no-warnings", join(root, "node_modules/expo-constants/scripts/getAppConfig.js"), root, out, "android", "false", "production"];
+      execFileSync(process.execPath, args, { cwd: root, env: { ...process.env, ...env, EXPO_NO_DOTENV: "1" }, stdio: "pipe" });
+      const written = JSON.parse(readFileSync(join(out, "app.config"), "utf8"));
+      assert.deepEqual(written.extra.radiza, embedded(d).extra.radiza, `${d.name} : identité modifiée par Expo`);
+      const app = id.readAppIdentity(written, false);
+      assert.equal(app.status, "ready", app.reason);
+      assert.deepEqual({ ...app.identity }, { variant: d.variant, applicationId: d.applicationId, supabaseOrigin: d.supabaseOrigin, webOrigin: d.webOrigin });
+      const decision = guard.decideConnection(env, app);
+      assert.equal(decision.status, "ready", decision.reason);
+      assert.equal(decision.config.url, d.supabaseOrigin);
+    }
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
 test("démarrage : identité absente, incomplète ou croisée → refusée", () => {
   const with_ = (d, radiza, android = {}) => {
     const c = embedded(d);
@@ -227,6 +256,9 @@ test("démarrage : identité absente, incomplète ou croisée → refusée", () 
     with_(production, { supabaseOrigin: undefined }),
     with_(production, { webOrigin: "http://march-agricole.example" }),
     with_(production, { webOrigin: undefined }),
+    with_(essai, { webOrigin: undefined }),
+    with_(essai, { webOrigin: null }),
+    with_(essai, { webOrigin: {} }),
   ];
   cases.forEach((c, i) => assert.equal(id.readAppIdentity(c, false).status, "refused", `cas ${i}`));
 });

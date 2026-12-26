@@ -61,10 +61,11 @@ export function readAppIdentity(expoConfig: unknown, development: boolean): AppI
   if (typeof supabaseOrigin !== "string" || !SUPABASE_ORIGIN.test(supabaseOrigin)) return refused("projet non conforme");
   // Dans les deux sens : l'essai ne vise que son projet, la production ne vise jamais celui de l'essai.
   if ((variant === "essai") !== (supabaseOrigin === ESSAI_PROJECT_ORIGIN)) return refused("projet d'une autre application");
-  if (webOrigin !== null && (typeof webOrigin !== "string" || !WEB_ORIGIN.test(webOrigin))) return refused("site Web non conforme");
+  // Texte vide : aucun site. Toute autre valeur, absence comprise, refuse l'identité.
+  if (typeof webOrigin !== "string" || (webOrigin !== "" && !WEB_ORIGIN.test(webOrigin))) return refused("site Web non conforme");
   if (development && variant !== "essai") return refused("production inaccessible en développement");
 
-  return { status: "ready", identity: Object.freeze({ variant, applicationId, supabaseOrigin, webOrigin }) };
+  return { status: "ready", identity: Object.freeze({ variant, applicationId, supabaseOrigin, webOrigin: webOrigin || null }) };
 }
 
 /** Texte affiché sous le menu et sur l'accueil : quelle application, quelle version, quel environnement. */

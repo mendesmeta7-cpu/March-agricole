@@ -3,6 +3,17 @@
 
 Toutes les modifications notables apportées à ce projet sont consignées dans ce document de manière chronologique.
 
+## [MISE-EN-PRODUCTION-P6.4] - 2026-12-26
+### Radiza Essai 0.2.0 (2) sur Téléphone : Recette en Consultation Validée, avec Réserves
+
+* Fabriqués avec EAS, pour Radiza Essai seulement : 0.2.0 (1), commit `a908598`, puis **0.2.0 (2)**, commit `f7b560c`. Même clé de signature, deux copies chiffrées de cette clé.
+* Corrigé avant le premier envoi : `package-lock.json` refusé par npm 10.9.9 (Expo). Outils `@react-native/*` alignés par `overrides` ; test ajouté.
+* **Corrigé entre les deux APK** : le premier refusait toute connexion. Expo remplace `null` par `{}` dans la configuration embarquée, et l'application ne reconnaissait plus son identité. L'absence de site Web est désormais un texte vide (`mobile/config/appVariants.ts`, `mobile/src/config/appIdentity.ts`) ; un test exécute le script d'Expo qui écrit cette configuration.
+* Validés sur un TECNO SPARK 20 Pro+ avec 0.2.0 (2) : installation et mise à jour, icône, écran de démarrage, mention « ESSAI », connexion et consultation Revendeur et Société, ouverture de la caméra, refus des modifications.
+* Non testés : écritures acceptées, lecture d'un vrai QR code, texte de « Mot de passe oublié » (non communiqué), « Fermer toutes les sessions », absence d'Internet, mode sombre, autres téléphones.
+* Réserves : base d'essai non relue après les essais ; site HTTPS de l'essai à créer ; APK de 124 Mo à alléger ; seconde copie de la clé laissée dans le lecteur du poste et non ouverte ; vérification des développeurs Android à préparer.
+* Mobile 450/450, TypeScript 0. Écritures fermées dans les deux applications, aucun APK de production, aucun changement Supabase ou Vercel. Voir pilotage § 30.11 et ADR-109 (suite).
+
 ## [MISE-EN-PRODUCTION-P6.3] - 2026-12-25
 ### Projet Expo, Variables et Contrôle de l'Archive (Aucune Fabrication)
 

@@ -2,7 +2,7 @@
 
 *Phase P6 du plan de mise en production. Créé le 2026-12-25 (P6.2). À lire avant toute fabrication.*
 
-État au 2026-12-25 : le code, les contrôles et les images validées sont en place ; le projet Expo est créé et ses variables sont enregistrées (P6.3). Aucun APK. Les écritures sont fermées dans les deux applications (politique G2).
+État au 2026-12-26 : Radiza Essai **0.2.0 (2)** est installée sur un téléphone et sa recette en consultation est validée (P6.4), avec des éléments non testés et des réserves : pilotage § 30.11. Aucun APK de Radiza (production) n'existe. Les écritures sont fermées dans les deux applications (politique G2). Versions fabriquées : § 10.
 
 ## 1. Les deux applications
 
@@ -14,11 +14,14 @@
 | Projet Supabase | radiza-essai | production |
 | Profil EAS | `essai` | `production` |
 | Environnement EAS | `preview` | `production` |
-| Première version | 0.2.0 (1) | 0.2.0 (1) |
+| Première version | 0.2.0 (1) | 0.2.0 (1), à fabriquer |
+| Version en cours | 0.2.0 (2) | aucune |
 
 Les identifiants sont différents : Android traite donc Radiza Essai et Radiza comme deux applications sans lien. Elles s'installent côte à côte et chacune a son propre stockage. **Un identifiant ne change plus après la première installation chez un utilisateur.**
 
 Tout est défini dans `mobile/config/appVariants.ts`. Ce fichier sert seulement à la fabrication : l'application ne l'importe jamais, car il contient les adresses des deux projets.
+
+**Valeurs embarquées** (`extra.radiza`) : toujours un texte, vide si la valeur n'existe pas. **Jamais `null`** : Expo le remplace par `{}` dans l'APK, et l'application refuse alors de se connecter. C'est le défaut du premier APK, 0.2.0 (1), corrigé dans 0.2.0 (2). Un test exécute le script d'Expo qui écrit ces valeurs.
 
 ## 2. Les quatre barrières
 
@@ -70,7 +73,10 @@ Avec les outils déjà présents dans `D:\Android\Sdk\build-tools\36.0.0` :
 1. `aapt2 dump badging <fichier.apk>` : identifiant, nom, version et autorisations. `SYSTEM_ALERT_WINDOW` doit être absente.
 2. `apksigner verify --print-certs <fichier.apk>` : l'empreinte du certificat doit être la même à chaque version d'une application, et différente entre les deux applications.
 3. Recherche des adresses, après avoir **décompressé** une copie de l'APK (c'est une archive ZIP) : la référence du projet de production ne doit figurer dans aucun fichier de Radiza Essai. L'inverse n'est pas attendu : le code commun nomme le projet d'essai, y compris dans Radiza.
-4. `certutil -hashfile <fichier.apk> SHA256` : empreinte notée dans le registre des versions, avec le commit.
+4. `certutil -hashfile <fichier.apk> SHA256` : empreinte notée dans le registre des versions (§ 10), avec le commit.
+5. **Décision de connexion** : rejouer `readAppIdentity` puis `decideConnection` avec le fichier `assets/app.config` de l'APK et les valeurs publiques de son projet. Le résultat doit être `ready`, et un refus avec les valeurs de l'autre projet. Sans ce point, le premier APK avait été déclaré conforme à tort.
+
+Le script `D:\radiza-mise-en-production\P6\outils\controle-apk.mjs <apk> <essai|production>` fait ces cinq contrôles sans afficher de valeur. Il est hors du dépôt.
 
 Le point 1 est indispensable : l'application vérifie l'identifiant inscrit dans sa configuration, pas celui que rapporte Android.
 
@@ -88,6 +94,8 @@ Après installation, le menu « Plus » et l'accueil affichent le nom, la versio
 3. Copie 2 : support chiffré **indépendant de ce poste**, rangé ailleurs. Le mot de passe de chiffrement est conservé séparément.
 4. Supprimer les fichiers en clair du projet.
 5. Vérifier chaque copie : `keytool -list -v -keystore <fichier>` doit donner la même empreinte SHA-256 que l'APK (§ 4, point 2).
+
+**État au 2026-12-26** : une seule clé existe, celle de Radiza Essai. Copie 1 sur le volume BitLocker du poste, relue et conforme à l'APK. Copie 2 : fichier chiffré entier recopié sur une carte mémoire, empreintes identiques. Réserves : cette carte reste dans le lecteur du poste, et l'ouverture de la copie 2 n'a pas été essayée. Une nouvelle copie sera nécessaire quand la clé de Radiza (production) existera.
 
 **Google Play, plus tard** : choisir de fournir notre propre clé lors de l'inscription. Sinon Google signe avec une autre clé, et les APK déjà installés ne pourront pas être mis à jour depuis le Play Store.
 
@@ -143,3 +151,14 @@ La fabrication est refusée si un seul fichier manque. **La forme de l'icône (c
 4. `@react-native/metro-config` suit la version de `react-native` grâce à `$react-native` dans `overrides`. Sans cette ligne, `react-native-worklets` fait installer la dernière version de cet outil : npm 11 (ce poste) l'accepte, mais npm 10, utilisé par Expo, refuse alors le fichier de verrou et la fabrication s'arrête. Un test le contrôle.
 5. Contrôler `package-lock.json` avec la version de npm d'Expo, sans rien installer : copier `package.json`, `package-lock.json` et `.npmrc` dans un dossier vide, puis `npx npm@10.9.9 ci --dry-run --ignore-scripts`. La version à utiliser figure dans la documentation d'Expo, page « Infrastructure », image `sdk-58`.
 6. Relancer tous les tests et le contrôle des types, puis fabriquer d'abord Radiza Essai.
+
+## 10. Registre des versions
+
+| Application | Version | Date | Commit | Fabrication EAS | SHA-256 de l'APK | État |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Radiza Essai | 0.2.0 (1) | 2026-12-25 | `a908598` | `26368546-db9e-4de9-adf5-18e310d24563` | `58d5680a8e5425590129442a2c4ec39649dbb0640151d0acfdfcd28537de320a` | **ne pas utiliser** : connexion impossible |
+| Radiza Essai | 0.2.0 (2) | 2026-12-25 | `f7b560c` | `7e1990d6-7169-426f-81ea-2ce66e4e6f5a` | `d84746997104056baf6b6762ab5dcee5f6ec5c18ce0c301cadf68b59789774bc` | recette en consultation validée le 2026-12-26 |
+
+Empreinte SHA-256 du certificat de Radiza Essai, identique pour les deux : `fa879bcc4a04321ca8e5f02ed0430e09b6fd7c042fbd557ecc494a9a632d7aeb`. Copies des APK : `D:\radiza-mise-en-production\P6\apk`. Prochain numéro Android de Radiza Essai : 3.
+
+**Adresse directe d'un APK chez Expo** : elle se télécharge sans connexion, même si la page de fabrication en demande une. Ne pas la partager.
