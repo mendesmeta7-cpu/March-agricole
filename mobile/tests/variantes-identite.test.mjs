@@ -180,9 +180,8 @@ test("eas.json : deux profils APK internes, environnements distincts, aucune val
   assert.deepEqual(Object.keys(eas.build).sort(), ["essai", "production"]);
   assert.deepEqual([eas.build.essai.environment, eas.build.production.environment], ["preview", "production"]);
   for (const [name, p] of Object.entries(eas.build)) {
-    // Essai (2026-12-26) : APK allégé aux deux familles de processeurs des téléphones (propriété Gradle de React Native).
-    const processors = name === "essai" ? { ORG_GRADLE_PROJECT_reactNativeArchitectures: "arm64-v8a,armeabi-v7a" } : {};
-    assert.deepEqual(p.env, { APP_VARIANT: name, ...processors }, "l'application et ses processeurs seulement");
+    // APK allégés aux deux familles de processeurs des téléphones (propriété Gradle de React Native) : essai, puis production (P6.5).
+    assert.deepEqual(p.env, { APP_VARIANT: name, ORG_GRADLE_PROJECT_reactNativeArchitectures: "arm64-v8a,armeabi-v7a" }, "l'application et ses processeurs seulement");
     assert.equal(p.distribution, "internal");
     assert.equal(p.android.buildType, "apk");
   }
