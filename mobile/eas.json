@@ -7,7 +7,10 @@
     "essai": {
       "distribution": "internal",
       "environment": "preview",
-      "env": { "APP_VARIANT": "essai" },
+      "env": {
+        "APP_VARIANT": "essai",
+        "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a,armeabi-v7a"
+      },
       "android": { "buildType": "apk" }
     },
     "production": {

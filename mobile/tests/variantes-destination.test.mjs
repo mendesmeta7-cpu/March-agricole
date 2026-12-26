@@ -96,7 +96,7 @@ test("politique : elle ne vaut que dans l'application qu'elle nomme, sur le proj
   assert.deepEqual(open, ["recette / essai / essai", "G3-1 / essai / essai", "future / production / production"]);
 });
 
-test("aucune politique n'est écrite pour la production ; les deux politiques préparées nomment l'essai", () => {
+test("aucune politique n'est écrite pour la production ; les deux politiques d'écriture nomment l'essai", () => {
   const policies = Object.values(gate).filter((v) => v !== null && typeof v === "object" && "phase" in v && "rpc" in v);
   assert.equal(policies.length, 3);
   for (const p of policies) {

@@ -1,5 +1,6 @@
 // Porte G3, étape G3-1 (pilotage § 24.16, 2026-12-14) : politique PRÉPARÉE, NON BRANCHÉE.
-// Ce fichier prouve : (1) que la politique en vigueur reste celle de G2 ; (2) que G3-1 n'ouvrirait que
+// Ce fichier prouve : (1) que G3-1 n'est en vigueur dans aucune application et que la production reste
+// celle de G2 (Radiza Essai suit la politique de recette depuis le 2026-12-26) ; (2) que G3-1 n'ouvrirait que
 // les écritures listées (demandes du Revendeur, campagnes de la Société sans modification) ; (3) que
 // chacune existe en production avec EXECUTE pour authenticated seulement (relevé du 2026-12-14) ;
 // (4) que le retour à G2 referme tout. Double du client (helpers/fakeSupabase.mjs) : aucun réseau.
@@ -98,13 +99,11 @@ async function runG31Writes(s) {
 }
 
 // ── Politique en vigueur et politique préparée ───────────────────────────────────────────────────
-test("en vigueur : G2 ; G3-1 préparée mais référencée nulle part ailleurs que dans le verrou", () => {
-  for (const [app, policy] of Object.entries(gate.WRITE_POLICY_BY_APP)) {
-    assert.equal(policy, gate.G2_WRITE_POLICY, `${app} reste en consultation seule (G2)`);
-    assert.notEqual(policy, gate.G3_1_WRITE_POLICY);
-  }
+test("en vigueur : production en G2, essai en recette ; G3-1 référencée nulle part ailleurs que dans le verrou", () => {
+  assert.equal(gate.WRITE_POLICY_BY_APP.production, gate.G2_WRITE_POLICY, "production en consultation seule (G2)");
+  for (const [app, policy] of Object.entries(gate.WRITE_POLICY_BY_APP)) assert.notEqual(policy, gate.G3_1_WRITE_POLICY, app);
   const src = read("../src/services/supabase/writeGate.ts");
-  assert.match(src, /= Object\.freeze\(\{\n  essai: G2_WRITE_POLICY,\n  production: G2_WRITE_POLICY,\n\}\);/, "une seule ligne à changer par application, et à rétablir pour revenir");
+  assert.match(src, /= Object\.freeze\(\{\n  essai: RECETTE_ESSAI_WRITE_POLICY,\n  production: G2_WRITE_POLICY,\n\}\);/, "une seule ligne à changer par application, et à rétablir pour revenir");
   const files = [];
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {

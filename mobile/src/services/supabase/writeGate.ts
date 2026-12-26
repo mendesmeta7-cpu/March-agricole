@@ -23,9 +23,13 @@
  * application, ou si l'adresse visée n'est pas celle de l'application. Ni le profil de fabrication ni
  * une variable d'environnement n'ouvrent une écriture : seule une ligne de code, testée et autorisée.
  *
- * En vigueur pour les DEUX applications : `G2_WRITE_POLICY` (consultation seulement).
- * `G3_1_WRITE_POLICY` (2026-12-14, pilotage § 24.16) et `RECETTE_ESSAI_WRITE_POLICY` (2026-12-19) sont
- * PRÉPARÉES, NON BRANCHÉES et réservées à l'essai. Aucune politique d'écriture n'existe pour la production.
+ * EN VIGUEUR :
+ * - Radiza Essai : `RECETTE_ESSAI_WRITE_POLICY`, ouverte le 2026-12-26 sur autorisation du propriétaire,
+ *   après la revue des protections de radiza-essai (fonctions, RLS, déclencheurs, stockage) ;
+ * - Radiza (production) : `G2_WRITE_POLICY`, consultation seulement. Aucune politique d'écriture n'existe
+ *   pour elle.
+ * `G3_1_WRITE_POLICY` (2026-12-14, pilotage § 24.16) reste préparée, non branchée et réservée à l'essai.
+ * Refermer l'essai = remettre `G2_WRITE_POLICY` sur sa ligne de `WRITE_POLICY_BY_APP`.
  */
 import { ESSAI_PROJECT_ORIGIN, type AppIdentity, type AppVariant } from "@/config/appIdentity";
 import type { AuthClientLike, DbClient, DbError, DbQuery, DbResponse, StorageClientLike } from "./client";
@@ -114,10 +118,11 @@ export const G3_1_WRITE_POLICY: WritePolicy = Object.freeze({
 });
 
 /**
- * Recette complète du mobile sur radiza-essai (2026-12-19) : PRÉPARÉE, NON BRANCHÉE. Ouvre toutes
+ * Recette complète du mobile sur radiza-essai (2026-12-19) : BRANCHÉE pour Radiza Essai depuis le
+ * 2026-12-26, après la recette sur Expo Go des 19 et 20 décembre (pilotage § 29.10). Ouvre toutes
  * les écritures que font les services (fonctions et tables relevées dans src/services/supabase,
  * contrôlées par tests/supabase-verrou-recette-essai.test.mjs), y compris la création de compte, le
- * mot de passe oublié et le renvoi de l'e-mail (qui exigent encore un fournisseur PKCE natif).
+ * mot de passe oublié et le renvoi de l'e-mail (PKCE natif : expo-crypto, voir bootstrap.ts).
  * Colonnes limitées là où l'écriture est simple ; catalogue et productions : la base reste juge
  * (RLS *_manage, gardes trg_guard_production_*). Jamais en production : voir `app`.
  */
@@ -191,9 +196,12 @@ export function effectiveWritePolicy(
   return sameApp && sameProject && (policy.app === "essai") === essaiProject ? policy : G2_WRITE_POLICY;
 }
 
-/** Politique de chaque application, remise à l'amorçage (bootstrap.ts). EN VIGUEUR : G2 pour les deux. */
+/**
+ * Politique de chaque application, remise à l'amorçage (bootstrap.ts), qui la fait encore passer par
+ * `effectiveWritePolicy`. EN VIGUEUR : écritures ouvertes dans Radiza Essai seulement ; production en G2.
+ */
 export const WRITE_POLICY_BY_APP: Readonly<Record<AppVariant, WritePolicy>> = Object.freeze({
-  essai: G2_WRITE_POLICY,
+  essai: RECETTE_ESSAI_WRITE_POLICY,
   production: G2_WRITE_POLICY,
 });
 
