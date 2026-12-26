@@ -2,7 +2,7 @@
 
 *Phase P6 du plan de mise en production. Créé le 2026-12-25 (P6.2). À lire avant toute fabrication.*
 
-État au 2026-12-26 : Radiza Essai **0.2.0 (2)** est installée sur un téléphone et sa recette en consultation est validée (P6.4), avec des éléments non testés et des réserves : pilotage § 30.11. Aucun APK de Radiza (production) n'existe. Les écritures sont fermées dans les deux applications (politique G2). Versions fabriquées : § 10.
+État au 2026-12-26 : Radiza Essai **0.2.0 (3)** est installée sur un téléphone. Ses écritures sont **ouvertes, vers radiza-essai seulement**, et leur recette est conforme, avec des éléments non testés et des réserves : pilotage § 30.11. Radiza (production) reste en consultation seule (politique G2) et n'a encore aucun APK. Versions fabriquées : § 10.
 
 ## 1. Les deux applications
 
@@ -15,7 +15,8 @@
 | Profil EAS | `essai` | `production` |
 | Environnement EAS | `preview` | `production` |
 | Première version | 0.2.0 (1) | 0.2.0 (1), à fabriquer |
-| Version en cours | 0.2.0 (2) | aucune |
+| Version en cours | 0.2.0 (3) | aucune |
+| Écritures | ouvertes depuis 0.2.0 (3) | fermées (G2) |
 
 Les identifiants sont différents : Android traite donc Radiza Essai et Radiza comme deux applications sans lien. Elles s'installent côte à côte et chacune a son propre stockage. **Un identifiant ne change plus après la première installation chez un utilisateur.**
 
@@ -35,6 +36,8 @@ Tout est défini dans `mobile/config/appVariants.ts`. Ce fichier sert seulement 
 **Les barrières 1 à 3 protègent des erreurs, pas d'un attaquant** : elles s'exécutent dans une application que chacun peut modifier. Seule la barrière 4 protège les données.
 
 **Ouvrir une écriture** demande de changer une ligne de `WRITE_POLICY_BY_APP`, pour une seule application, ainsi que son test, avec l'autorisation écrite du porteur du projet. Ni un profil EAS ni une variable n'ouvre d'écriture. Une politique d'essai branchée par erreur sur la production est remplacée par G2.
+
+**En vigueur depuis le 2026-12-26** : `RECETTE_ESSAI_WRITE_POLICY` pour Radiza Essai, `G2_WRITE_POLICY` pour Radiza. Pour refermer l'essai, remettre `G2_WRITE_POLICY` sur sa ligne et adapter les tests ; il faut ensuite fabriquer et installer un nouvel APK, car un APK déjà installé garde sa politique.
 
 ## 3. Fabriquer un APK
 
@@ -64,6 +67,8 @@ eas build --platform android --profile production
 
 **APK ou AAB** : l'APK s'installe directement sur un téléphone. L'AAB est le format demandé par Google Play ; il n'est pas utilisé pendant P6.
 
+**Processeurs** : l'APK d'essai contient seulement `arm64-v8a` et `armeabi-v7a`, les téléphones 64 et 32 bits, grâce à la variable `ORG_GRADLE_PROJECT_reactNativeArchitectures` du profil `essai` de `eas.json`. Sa taille est divisée par deux. Il peut ne pas s'installer sur un émulateur `x86`. Le profil `production` garde les quatre familles pour l'instant.
+
 **Versions** : augmenter `versionCode` de 1 à chaque APK diffusé, pour l'application concernée seulement. Android refuse une mise à jour dont le numéro est inférieur.
 
 ## 4. Contrôler un APK avant de l'installer
@@ -76,7 +81,7 @@ Avec les outils déjà présents dans `D:\Android\Sdk\build-tools\36.0.0` :
 4. `certutil -hashfile <fichier.apk> SHA256` : empreinte notée dans le registre des versions (§ 10), avec le commit.
 5. **Décision de connexion** : rejouer `readAppIdentity` puis `decideConnection` avec le fichier `assets/app.config` de l'APK et les valeurs publiques de son projet. Le résultat doit être `ready`, et un refus avec les valeurs de l'autre projet. Sans ce point, le premier APK avait été déclaré conforme à tort.
 
-Le script `D:\radiza-mise-en-production\P6\outils\controle-apk.mjs <apk> <essai|production>` fait ces cinq contrôles sans afficher de valeur. Il est hors du dépôt.
+Le script `D:\radiza-mise-en-production\P6\outils\controle-apk.mjs <apk> <essai|production>` fait ces cinq contrôles sans afficher de valeur. Il vérifie aussi les processeurs et la politique d'écriture : ouverte pour l'essai, fermée pour la production, et jamais ouverte vers l'autre projet. Cette politique est lue dans le code du projet : lancer le script sur le commit de l'APK. Il est hors du dépôt.
 
 Le point 1 est indispensable : l'application vérifie l'identifiant inscrit dans sa configuration, pas celui que rapporte Android.
 
@@ -116,7 +121,7 @@ Après installation, le menu « Plus » et l'accueil affichent le nom, la versio
 - Le site d'essai sera visible sur Internet. Il faut le protéger ou empêcher son indexation. Une protection par connexion Vercel bloquerait les liens reçus sur le téléphone.
 - Ne pas utiliser les déploiements de prévisualisation du projet Vercel actuel : leur adresse change et ils risquent de porter les variables de production.
 
-**En attendant**, les liens de l'essai s'ouvrent sur le poste. La connexion et la consultation dans l'APK n'en dépendent pas.
+**En attendant**, les liens de l'essai s'ouvrent sur le poste. La connexion, la consultation et les écritures dans l'APK n'en dépendent pas ; seule l'ouverture des liens reçus par e-mail en dépend.
 
 ## 7. Faire évoluer Radiza
 
@@ -157,8 +162,9 @@ La fabrication est refusée si un seul fichier manque. **La forme de l'icône (c
 | Application | Version | Date | Commit | Fabrication EAS | SHA-256 de l'APK | État |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | Radiza Essai | 0.2.0 (1) | 2026-12-25 | `a908598` | `26368546-db9e-4de9-adf5-18e310d24563` | `58d5680a8e5425590129442a2c4ec39649dbb0640151d0acfdfcd28537de320a` | **ne pas utiliser** : connexion impossible |
-| Radiza Essai | 0.2.0 (2) | 2026-12-25 | `f7b560c` | `7e1990d6-7169-426f-81ea-2ce66e4e6f5a` | `d84746997104056baf6b6762ab5dcee5f6ec5c18ce0c301cadf68b59789774bc` | recette en consultation validée le 2026-12-26 |
+| Radiza Essai | 0.2.0 (2) | 2026-12-25 | `f7b560c` | `7e1990d6-7169-426f-81ea-2ce66e4e6f5a` | `d84746997104056baf6b6762ab5dcee5f6ec5c18ce0c301cadf68b59789774bc` | recette en consultation validée le 2026-12-26 ; remplacée par 0.2.0 (3) |
+| Radiza Essai | 0.2.0 (3) | 2026-12-26 | `e8df6ed` | `08a762aa-ebea-4efb-a2cc-79771d7c8370` | `b22587cfef72d4eaf8eb4be1bf3fc5abca1535dee44b5b63a4be7549bff12615` | **en cours** : écritures d'essai ouvertes, recette conforme le 2026-12-26 |
 
-Empreinte SHA-256 du certificat de Radiza Essai, identique pour les deux : `fa879bcc4a04321ca8e5f02ed0430e09b6fd7c042fbd557ecc494a9a632d7aeb`. Copies des APK : `D:\radiza-mise-en-production\P6\apk`. Prochain numéro Android de Radiza Essai : 3.
+Empreinte SHA-256 du certificat de Radiza Essai, identique pour les trois : `fa879bcc4a04321ca8e5f02ed0430e09b6fd7c042fbd557ecc494a9a632d7aeb`. Copies des APK : `D:\radiza-mise-en-production\P6\apk`. Prochain numéro Android de Radiza Essai : 4.
 
 **Adresse directe d'un APK chez Expo** : elle se télécharge sans connexion, même si la page de fabrication en demande une. Ne pas la partager.

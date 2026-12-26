@@ -3,6 +3,18 @@
 
 Toutes les modifications notables apportées à ce projet sont consignées dans ce document de manière chronologique.
 
+## [MISE-EN-PRODUCTION-P6.4-ECRITURES] - 2026-12-26
+### Radiza Essai 0.2.0 (3) : Écritures Ouvertes vers l'Essai Seulement, Recette Conforme
+
+* Modifié : `mobile/src/services/supabase/writeGate.ts` ouvre les écritures de Radiza Essai (`RECETTE_ESSAI_WRITE_POLICY`). Radiza (production) reste en consultation seule (G2) ; G3-1 reste non branchée.
+* Modifié : numéro Android 3 pour l'essai (`mobile/config/appVariants.ts`) ; APK d'essai limité aux processeurs de téléphone 64 et 32 bits (`mobile/eas.json`), soit 61,4 Mo contre 123,8 Mo.
+* Tests adaptés, un test ajouté : la même demande passe dans Radiza Essai et reste bloquée dans Radiza. Mobile 451/451, TypeScript 0. Commit `e8df6ed`.
+* Revue préalable des protections de radiza-essai, en lecture seule : suffisantes pour l'essai, sans migration ni modification de RLS.
+* Validés sur un TECNO SPARK 20 Pro+ et contrôlés dans la base d'essai ou ses journaux : demande, commande, annulation, suivi, livraison par QR code, photos, « Mot de passe oublié », profil de la société.
+* Non testés dans cet APK : propositions, campagnes, productions, création et suppression de compte, changement de mot de passe, fin d'inscription, profil du revendeur, lien d'e-mail ouvert sur le téléphone, coupure de réseau, mode sombre, autres téléphones, « Fermer toutes les sessions ».
+* Constats non corrigés : société non notifiée d'une annulation par le revendeur ; règle de modification des fichiers de `public-assets` à resserrer avant l'ouverture au public ; reprise d'une commande après une coupure de réseau à étudier.
+* Aucun APK de production, aucun changement Supabase ou Vercel. Voir pilotage § 30.11 et ADR-109 (suite).
+
 ## [MISE-EN-PRODUCTION-P6.4] - 2026-12-26
 ### Radiza Essai 0.2.0 (2) sur Téléphone : Recette en Consultation Validée, avec Réserves
 
