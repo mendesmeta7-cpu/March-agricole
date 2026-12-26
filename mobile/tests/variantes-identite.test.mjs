@@ -40,7 +40,7 @@ test("identités décidées : identifiants, noms, schémas et versions distincts
   assert.deepEqual([essai.name, production.name], ["Radiza Essai", "Radiza"]);
   for (const field of ["applicationId", "name", "scheme", "supabaseOrigin", "webOrigin"]) assert.notEqual(essai[field], production[field], field);
   // Numéro Android : 1 de plus à chaque APK diffusé, pour l'application concernée seulement.
-  assert.deepEqual([essai.versionCode, production.versionCode], [2, 1]);
+  assert.deepEqual([essai.versionCode, production.versionCode], [3, 1]);
   for (const d of [essai, production]) {
     assert.equal(d.version, "0.2.0");
     assert.match(d.applicationId, /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/);
@@ -180,7 +180,9 @@ test("eas.json : deux profils APK internes, environnements distincts, aucune val
   assert.deepEqual(Object.keys(eas.build).sort(), ["essai", "production"]);
   assert.deepEqual([eas.build.essai.environment, eas.build.production.environment], ["preview", "production"]);
   for (const [name, p] of Object.entries(eas.build)) {
-    assert.deepEqual(p.env, { APP_VARIANT: name }, "seule l'application est nommée");
+    // Essai (2026-12-26) : APK allégé aux deux familles de processeurs des téléphones (propriété Gradle de React Native).
+    const processors = name === "essai" ? { ORG_GRADLE_PROJECT_reactNativeArchitectures: "arm64-v8a,armeabi-v7a" } : {};
+    assert.deepEqual(p.env, { APP_VARIANT: name, ...processors }, "l'application et ses processeurs seulement");
     assert.equal(p.distribution, "internal");
     assert.equal(p.android.buildType, "apk");
   }

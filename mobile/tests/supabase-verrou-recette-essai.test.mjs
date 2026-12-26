@@ -1,6 +1,7 @@
-// Politique de recette complète du mobile sur radiza-essai (2026-12-19) : PRÉPARÉE, NON BRANCHÉE.
-// Vérifie qu'elle couvre exactement les écritures des services, qu'elle ne s'applique qu'au projet
-// d'essai (garde-fou effectiveWritePolicy, branché dans bootstrap.ts) et que G2 reste en vigueur.
+// Politique de recette complète du mobile (2026-12-19), en vigueur dans Radiza Essai depuis le 2026-12-26.
+// Vérifie qu'elle n'est branchée que pour Radiza Essai, qu'elle couvre exactement les écritures des
+// services, qu'elle ne s'applique qu'au projet d'essai (garde-fou effectiveWritePolicy, branché dans
+// bootstrap.ts) et que l'application de production reste en G2.
 // Double du client (helpers/fakeSupabase.mjs) : aucun réseau.
 import "./helpers/aliases.mjs";
 import { test } from "node:test";
@@ -8,6 +9,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { fakeDb } from "./helpers/fakeSupabase.mjs";
 
+const { APP_VARIANTS } = await import("../config/appVariants.ts");
 const gate = await import("../src/services/supabase/writeGate.ts");
 const { READ_ONLY_CODE } = await import("../src/services/supabase/errors.ts");
 const P = gate.RECETTE_ESSAI_WRITE_POLICY;
@@ -15,13 +17,30 @@ const dir = new URL("../src/services/supabase/", import.meta.url);
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const serviceSources = readdirSync(dir).filter((f) => f.endsWith(".ts")).map((f) => readFileSync(new URL(f, dir), "utf8"));
 
-test("recette essai : préparée, NON branchée ; G2 reste la politique en vigueur", () => {
-  for (const policy of Object.values(gate.WRITE_POLICY_BY_APP)) {
-    assert.equal(policy, gate.G2_WRITE_POLICY);
-    assert.notEqual(policy, P);
-  }
+test("en vigueur : la recette dans Radiza Essai seulement ; Radiza (production) reste en G2", () => {
+  assert.deepEqual(Object.keys(gate.WRITE_POLICY_BY_APP).sort(), ["essai", "production"]);
+  assert.equal(gate.WRITE_POLICY_BY_APP.essai, P);
+  assert.equal(gate.WRITE_POLICY_BY_APP.production, gate.G2_WRITE_POLICY);
   assert.equal(P.app, "essai");
-  assert.ok(Object.isFrozen(P) && Object.isFrozen(P.rpc) && Object.isFrozen(P.tables) && Object.isFrozen(P.auth));
+  assert.ok(Object.isFrozen(gate.WRITE_POLICY_BY_APP));
+  assert.ok(Object.isFrozen(P) && Object.isFrozen(P.rpc) && Object.isFrozen(P.tables) && Object.isFrozen(P.auth) && Object.isFrozen(P.storage) && Object.isFrozen(P.updateColumns));
+});
+
+test("en vigueur : politique appliquée avec l'identité réelle de chaque application, sur chaque projet", async () => {
+  const { essai, production } = APP_VARIANTS;
+  const effective = (app, url) =>
+    gate.effectiveWritePolicy(gate.WRITE_POLICY_BY_APP[app], { variant: app, supabaseOrigin: APP_VARIANTS[app].supabaseOrigin }, url);
+  assert.equal(effective("essai", essai.supabaseOrigin), P);
+  assert.equal(effective("essai", production.supabaseOrigin), gate.G2_WRITE_POLICY, "Radiza Essai ne peut rien écrire en production");
+  for (const url of [production.supabaseOrigin, essai.supabaseOrigin]) assert.equal(effective("production", url), gate.G2_WRITE_POLICY);
+  // Une même demande : transmise dans Radiza Essai, refusée avant tout envoi dans Radiza.
+  for (const [app, reached] of [["essai", 1], ["production", 0]]) {
+    const f = fakeDb({ responses: { "rpc:create_general_demand": [{ data: "d1", error: null }] } });
+    const db = gate.createWriteGatedClient(f.client, effective(app, APP_VARIANTS[app].supabaseOrigin));
+    const { error } = await db.rpc("create_general_demand", {});
+    assert.equal(error?.code ?? null, reached ? null : READ_ONLY_CODE, app);
+    assert.equal(f.calls.length, reached, app);
+  }
 });
 
 test("recette essai : exactement les fonctions d'écriture appelées par les services", () => {

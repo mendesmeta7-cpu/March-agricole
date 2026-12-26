@@ -50,18 +50,19 @@ function gatedServices(f, policy = gate.WRITE_POLICY_BY_APP.production) {
 
 // ── Politique de la porte G2 ───────────────────────────────────────────────────────────────────
 test("porte G2 : politique figée, aucune écriture ouverte (tables, fonctions, création de compte, e-mail)", () => {
-  // P6.2 : une ligne par application ; les deux restent en consultation seule.
+  // P6.2 : une ligne par application. Depuis le 2026-12-26, seule la production reste en consultation seule ;
+  // la politique de Radiza Essai est contrôlée par tests/supabase-verrou-recette-essai.test.mjs.
   assert.deepEqual(Object.keys(gate.WRITE_POLICY_BY_APP).sort(), ["essai", "production"]);
   assert.ok(Object.isFrozen(gate.WRITE_POLICY_BY_APP));
-  for (const p of Object.values(gate.WRITE_POLICY_BY_APP)) {
-    assert.match(p.phase, /^G2/);
-    assert.deepEqual([...p.rpc], []);
-    assert.deepEqual(Object.keys(p.tables), []);
-    assert.deepEqual([...p.auth], []);
-    assert.equal(p.storage, undefined);
-    assert.equal(gate.opensWrites(p), false);
-    assert.ok(Object.isFrozen(p) && Object.isFrozen(p.rpc) && Object.isFrozen(p.tables) && Object.isFrozen(p.auth));
-  }
+  const p = gate.WRITE_POLICY_BY_APP.production;
+  assert.equal(p, gate.G2_WRITE_POLICY);
+  assert.match(p.phase, /^G2/);
+  assert.deepEqual([...p.rpc], []);
+  assert.deepEqual(Object.keys(p.tables), []);
+  assert.deepEqual([...p.auth], []);
+  assert.equal(p.storage, undefined);
+  assert.equal(gate.opensWrites(p), false);
+  assert.ok(Object.isFrozen(p) && Object.isFrozen(p.rpc) && Object.isFrozen(p.tables) && Object.isFrozen(p.auth));
 });
 
 test("fonctions de lecture transmises : exactement cinq, toutes employées par le mobile, aucune écriture dans leur définition", () => {
