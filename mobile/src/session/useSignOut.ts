@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Alert } from "react-native";
 
+import { confirmAction } from "@/components/ui";
+import { push } from "@/notifications/push";
 import { exitPreview } from "@/preview/store";
 import { services } from "@/services";
 import { useSession } from "./SessionProvider";
@@ -18,6 +19,8 @@ export function useSignOut(spaceName: string) {
   const signOut = async () => {
     setSigningOut(true);
     setError(null);
+    // Ce téléphone ne doit plus recevoir les notifications de ce compte (ADR-110).
+    await push.beforeSignOut();
     const result = await services.auth.signOut();
     setSigningOut(false);
     if (result.ok) {
@@ -26,15 +29,14 @@ export function useSignOut(spaceName: string) {
     } else setError(result.error.message);
   };
 
-  const confirmSignOut = () => {
-    Alert.alert(
-      "Confirmation de déconnexion",
-      `Êtes-vous certain de vouloir vous déconnecter de votre espace ${spaceName} ?`,
-      [
-        { text: "Annuler", style: "cancel" },
-        { text: "Oui, me déconnecter", style: "destructive", onPress: () => void signOut() },
-      ]
-    );
+  const confirmSignOut = async () => {
+    const confirmed = await confirmAction({
+      title: "Confirmation de déconnexion",
+      message: `Êtes-vous certain de vouloir vous déconnecter de votre espace ${spaceName} ?`,
+      consequence: "Rien n'est supprimé : vous retrouverez tout à votre prochaine connexion.",
+      confirmLabel: "Me déconnecter",
+    });
+    if (confirmed) await signOut();
   };
 
   return { signingOut, error, confirmSignOut };

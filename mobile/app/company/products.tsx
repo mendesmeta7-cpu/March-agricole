@@ -1,20 +1,20 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { Alert, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { Package, Plus, Search } from "lucide-react-native";
 
-import { ChipTabs, CompanyProductCard, failureNotice, type ActionNotice } from "@/components/company";
+import { CompanyProductCard, announce, failureNotice } from "@/components/company";
 import {
-  ActiveFilters,
   AppText,
   Button,
   DataList,
+  ExpandableText,
+  FilterBar,
   FilterGroup,
   FilterSheet,
-  FilterTrigger,
   SearchField,
-  StatusNotice,
+  confirmAction,
   type ActiveFilter,
 } from "@/components/ui";
 import {
@@ -31,41 +31,36 @@ import {
 } from "@/domain/companyCatalog";
 import { haptics } from "@/haptics";
 import { useCompanyProducts } from "@/hooks/company";
-import { formatQuantity } from "@/lib/format";
+import { useListMemory } from "@/hooks/useListMemory";
+import { useReloadOnFocus } from "@/hooks/useReloadOnFocus";
+import { formatQuantityWithUnit } from "@/lib/format";
 import { UNEXPECTED_ERROR, type ResourceState } from "@/lib/resource";
+import { resultCount } from "@/lib/resultCount";
 import { companyRoutes } from "@/navigation/companyRoutes";
 import { PreviewBanner } from "@/preview/PreviewBanner";
 import type { Result, ServerMessage } from "@/services";
 import { useServices } from "@/services/useServices";
-import { colors, forest, gray, radius, spacing } from "@/theme";
+import { colors, forest, gray, iconSize, radius, spacing } from "@/theme";
+
+const NOUN = { one: "produit", many: "produits", none: "Aucun" } as const;
 
 /**
  * Catalogue produits de la Société (CompanyProductsView du Web, S-02 du guide) : indicateurs
- * (productions liées, volume déclaré par unité), segments Tous / Actifs / Archivés, recherche,
- * filtre de catégorie, cartes avec « Modifier », « Archiver » ou « Réactiver » et « Supprimer »
+ * (productions liées, volume déclaré par unité), recherche, pastilles Tous / Actifs / Archivés,
+ * filtre de catégorie (retrouvés au retour sur l'écran), cartes avec « Modifier », « Archiver » ou « Réactiver » et « Supprimer »
  * (confirmé). Le serveur décide : un produit rattaché à des productions n'est jamais supprimé.
  */
 export default function CompanyProductsScreen() {
   const router = useRouter();
   const services = useServices();
   const { state, reload } = useCompanyProducts();
-  const [filters, setFilters] = useState<ProductFilters>(NO_PRODUCT_FILTERS);
+  const [filters, setFilters] = useListMemory<ProductFilters>("societe-catalogue", NO_PRODUCT_FILTERS);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<ActionNotice | null>(null);
   const busy = useRef(false);
 
   // Relecture au retour sur l'écran (après un ajout ou une modification).
-  const firstFocus = useRef(true);
-  useFocusEffect(
-    useCallback(() => {
-      if (firstFocus.current) {
-        firstFocus.current = false;
-        return;
-      }
-      reload();
-    }, [reload])
-  );
+  useReloadOnFocus(reload);
 
   const items = state.status === "success" ? state.data : null;
   const stats = useMemo(() => (items ? productStats(items) : null), [items]);
@@ -76,62 +71,78 @@ export default function CompanyProductsScreen() {
   const set = <K extends keyof ProductFilters>(key: K, value: ProductFilters[K]) => setFilters((f) => ({ ...f, [key]: value }));
   const reset = () => setFilters(NO_PRODUCT_FILTERS);
   const categoryOptions = [{ value: "all", label: CATALOG_TEXTS.allCategories }, ...categories.map((c) => ({ value: c, label: c }))];
-  const active: ActiveFilter[] =
-    filters.category !== "all"
+  const statusLabels = {
+    all: CATALOG_TEXTS.segmentAll,
+    active: CATALOG_TEXTS.segmentActive,
+    inactive: CATALOG_TEXTS.segmentInactive,
+  } as const;
+  const active: ActiveFilter[] = [
+    ...(filters.status !== "all"
+      ? [{ key: "status", label: "Statut", value: statusLabels[filters.status], onRemove: () => set("status", "all") }]
+      : []),
+    ...(filters.category !== "all"
       ? [{ key: "category", label: CATALOG_TEXTS.filterCategory, value: filters.category, onRemove: () => set("category", "all") }]
-      : [];
+      : []),
+  ];
 
-  const send = async (item: CompanyProductItem, action: "toggle" | "delete") => {
-    if (busy.current) return;
-    busy.current = true;
-    setBusyId(item.id);
-    setNotice(null);
-    let result: Result<ServerMessage>;
-    try {
-      result =
-        action === "toggle"
-          ? await services.companyProducts.setActive(item.id, !item.isActive)
-          : await services.companyProducts.remove(item.id);
-    } catch {
-      result = { ok: false, error: UNEXPECTED_ERROR };
-    }
-    busy.current = false;
-    setBusyId(null);
-    if (result.ok) {
-      haptics.success();
-      const name = productDisplayName(item);
-      setNotice({
-        variant: "info",
-        title: action === "toggle" ? CATALOG_TEXTS.toggledTitle(name, !item.isActive) : CATALOG_TEXTS.deletedTitle(name),
-        description: result.data.message || (action === "toggle" ? toggleSuccessMessage(!item.isActive) : ""),
+  const send = useCallback(
+    async (item: CompanyProductItem, action: "toggle" | "delete") => {
+      if (busy.current) return;
+      busy.current = true;
+      setBusyId(item.id);
+      let result: Result<ServerMessage>;
+      try {
+        result =
+          action === "toggle"
+            ? await services.companyProducts.setActive(item.id, !item.isActive)
+            : await services.companyProducts.remove(item.id);
+      } catch {
+        result = { ok: false, error: UNEXPECTED_ERROR };
+      }
+      busy.current = false;
+      setBusyId(null);
+      if (result.ok) {
+        haptics.success();
+        const name = productDisplayName(item);
+        announce({
+          variant: "info",
+          title: action === "toggle" ? CATALOG_TEXTS.toggledTitle(name, !item.isActive) : CATALOG_TEXTS.deletedTitle(name),
+          description: result.data.message || (action === "toggle" ? toggleSuccessMessage(!item.isActive) : ""),
+        });
+        reload();
+        return;
+      }
+      // Envoi refusé ou échoué, « non connecté » compris (ADR-075).
+      haptics.error();
+      announce(failureNotice(result.error, action === "toggle" ? CATALOG_TEXTS.statusFailed : CATALOG_TEXTS.deleteFailed));
+    },
+    [services, reload]
+  );
+  const openEdit = useCallback((item: CompanyProductItem) => router.push(companyRoutes.productEdit(item.id)), [router]);
+  const toggle = useCallback((item: CompanyProductItem) => void send(item, "toggle"), [send]);
+  const remove = useCallback(
+    async (item: CompanyProductItem) => {
+      const confirmed = await confirmAction({
+        title: CATALOG_TEXTS.deleteTitle,
+        message: CATALOG_TEXTS.deleteDescription(productDisplayName(item), item.productionsCount),
+        confirmLabel: CATALOG_TEXTS.deleteConfirm,
+        tone: "danger",
       });
-      reload();
-      return;
-    }
-    // Envoi refusé ou échoué, « non connecté » compris (ADR-075).
-    haptics.error();
-    setNotice(failureNotice(result.error, action === "toggle" ? CATALOG_TEXTS.statusFailed : CATALOG_TEXTS.deleteFailed));
-  };
-
-  const confirmDelete = (item: CompanyProductItem) => {
-    Alert.alert(CATALOG_TEXTS.deleteTitle, CATALOG_TEXTS.deleteDescription(productDisplayName(item), item.productionsCount), [
-      { text: "Annuler", style: "cancel" },
-      { text: CATALOG_TEXTS.deleteConfirm, style: "destructive", onPress: () => void send(item, "delete") },
-    ]);
-  };
+      if (confirmed) void send(item, "delete");
+    },
+    [send]
+  );
 
   const volumeText = stats
     ? stats.volumeByUnit.length === 0
       ? "0"
-      : stats.volumeByUnit.map((u) => `${formatQuantity(u.total)} ${u.unitLabel}`).join(" · ")
+      : stats.volumeByUnit.map((u) => formatQuantityWithUnit(u.total, u.unitLabel)).join(" · ")
     : null;
 
   const header = (
     <View style={styles.header}>
       <PreviewBanner />
-      <AppText variant="small" tone="muted">
-        {CATALOG_TEXTS.description(CATALOG_TEXTS.companyFallback)}
-      </AppText>
+      <ExpandableText>{CATALOG_TEXTS.description(CATALOG_TEXTS.companyFallback)}</ExpandableText>
       {items && items.length > 0 ? (
         <Button
           label={CATALOG_TEXTS.addAction}
@@ -140,7 +151,6 @@ export default function CompanyProductsScreen() {
           onPress={() => router.push(companyRoutes.productAdd)}
         />
       ) : null}
-      {notice ? <StatusNotice variant={notice.variant} title={notice.title} description={notice.description} appear /> : null}
 
       {stats && items && items.length > 0 ? (
         <View style={styles.stats}>
@@ -169,46 +179,57 @@ export default function CompanyProductsScreen() {
         </View>
       ) : null}
 
-      {stats && items && items.length > 0 ? (
-        <>
-          <ChipTabs<ProductStatusFilter>
-            label="Statut des produits"
-            tabs={[
-              { value: "all", label: CATALOG_TEXTS.segmentAll, count: stats.total },
-              { value: "active", label: CATALOG_TEXTS.segmentActive, count: stats.active, hint: CATALOG_TEXTS.activeHint },
-              ...(stats.inactive > 0 ? [{ value: "inactive" as const, label: CATALOG_TEXTS.segmentInactive, count: stats.inactive }] : []),
-            ]}
-            selected={filters.status}
-            onSelect={(value) => set("status", value)}
-          />
-          <View style={styles.searchRow}>
-            <View style={styles.flex}>
-              <SearchField
-                value={filters.search}
-                onChangeText={(value) => set("search", value)}
-                placeholder={CATALOG_TEXTS.searchPlaceholder}
-                accessibilityLabel={CATALOG_TEXTS.searchPlaceholder}
-              />
-            </View>
-            <FilterTrigger activeCount={active.length} onPress={() => setFiltersOpen(true)} />
-          </View>
-          <ActiveFilters filters={active} />
-        </>
+      {items && items.length > 0 ? (
+        <SearchField
+          value={filters.search}
+          onChangeText={(value) => set("search", value)}
+          placeholder={CATALOG_TEXTS.searchPlaceholder}
+          accessibilityLabel={CATALOG_TEXTS.searchPlaceholder}
+        />
       ) : null}
     </View>
   );
 
+  const bar =
+    stats && items && items.length > 0 ? (
+      <FilterBar<ProductStatusFilter>
+        label="Statut des produits"
+        chips={[
+          { value: "all", label: statusLabels.all, count: stats.total },
+          { value: "active", label: statusLabels.active, count: stats.active },
+          ...(stats.inactive > 0 ? [{ value: "inactive" as const, label: statusLabels.inactive, count: stats.inactive }] : []),
+        ]}
+        selected={filters.status}
+        onSelect={(value) => set("status", value)}
+        toggles={
+          categories.length > 1
+            ? categories.map((c) => ({
+                key: c,
+                label: c,
+                active: filters.category === c,
+                onToggle: () => set("category", filters.category === c ? "all" : c),
+              }))
+            : []
+        }
+        onOpenFilters={() => setFiltersOpen(true)}
+        active={active}
+        onReset={reset}
+        searching={filters.search.trim() !== ""}
+        result={resultCount(filtered.length, items.length, NOUN)}
+      />
+    ) : undefined;
+
   const empty =
     items && items.length === 0
       ? {
-          icon: <Package size={28} color={forest[700]} />,
+          icon: <Package size={iconSize.hero} color={forest[700]} />,
           title: CATALOG_TEXTS.emptyTitle,
           description: CATALOG_TEXTS.emptyDescription,
           actionLabel: CATALOG_TEXTS.emptyAction,
           onAction: () => router.push(companyRoutes.productAdd),
         }
       : {
-          icon: <Search size={28} color={gray[400]} />,
+          icon: <Search size={iconSize.hero} color={gray[400]} />,
           title: CATALOG_TEXTS.noResultTitle,
           description: CATALOG_TEXTS.noResultDescription,
           actionLabel: CATALOG_TEXTS.resetFilters,
@@ -226,12 +247,14 @@ export default function CompanyProductsScreen() {
             item={item}
             busy={busyId === item.id}
             disabled={busyId !== null}
-            onEdit={() => router.push(companyRoutes.productEdit(item.id))}
-            onToggle={() => void send(item, "toggle")}
-            onDelete={() => confirmDelete(item)}
+            onEdit={openEdit}
+            onToggle={toggle}
+            onDelete={remove}
           />
         )}
         header={header}
+        bar={bar}
+        resetKey={`${filters.status}|${filters.category}|${filters.search}`}
         unavailableTitle="Catalogue produits indisponible"
         empty={empty}
       />
@@ -241,8 +264,20 @@ export default function CompanyProductsScreen() {
         onClose={() => setFiltersOpen(false)}
         title="Filtres du catalogue"
         activeCount={active.length}
-        onReset={() => set("category", "all")}
+        onReset={() => setFilters((f) => ({ ...NO_PRODUCT_FILTERS, search: f.search }))}
       >
+        <FilterGroup<ProductStatusFilter>
+          label="Statut"
+          value={filters.status}
+          onChange={(value) => set("status", value)}
+          options={[
+            { value: "all", label: statusLabels.all, count: stats?.total },
+            { value: "active", label: `${statusLabels.active} (${CATALOG_TEXTS.activeHint})`, count: stats?.active },
+            ...(stats && stats.inactive > 0
+              ? [{ value: "inactive" as const, label: statusLabels.inactive, count: stats.inactive }]
+              : []),
+          ]}
+        />
         <FilterGroup<string>
           label={CATALOG_TEXTS.filterCategory}
           value={filters.category}
@@ -256,7 +291,6 @@ export default function CompanyProductsScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.background },
-  flex: { flex: 1 },
   header: { gap: spacing.md },
   stats: { flexDirection: "row", gap: spacing.sm },
   stat: {
@@ -271,5 +305,4 @@ const styles = StyleSheet.create({
   },
   statForest: { borderColor: forest[100], backgroundColor: forest[50] },
   tabular: { fontVariant: ["tabular-nums"] },
-  searchRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
 });

@@ -24,6 +24,8 @@ import { createSupabaseNotificationService } from "./notifications";
 import { createSupabaseOnboardingService } from "./onboarding";
 import { createSupabaseOrderService } from "./orders";
 import { createSupabaseProfileService } from "./profile";
+import { createSupabasePushDeviceService } from "./pushDevices";
+import { createSupabaseResellerDashboardService } from "./resellerDashboard";
 
 /**
  * Contrats disponibles en implémentation Supabase à ce jour : socle du lot 4.1 (auth, onboarding,
@@ -53,7 +55,9 @@ export type SupabaseContract =
   | "companyProductions"
   | "companyCampaigns"
   | "marketDemands"
-  | "accountDeletion";
+  | "accountDeletion"
+  | "resellerDashboard"
+  | "pushDevices";
 
 /**
  * Contrats branchés sur Supabase quand l'application est configurée (bootstrap.ts). Un contrat n'y
@@ -82,6 +86,11 @@ export const MOBILE_ENABLED_CONTRACTS: readonly SupabaseContract[] = [
   // Phase Mobile (2026-12-19) : demande de suppression de compte (D-23). Lecture de sa propre demande ;
   // écritures par les fonctions de la 051, fermées par le verrou tant qu'aucune politique ne les ouvre.
   "accountDeletion",
+  // ADR-110 (2026-12-27) : accueil du Revendeur, lectures seulement, tables et RLS déjà employées.
+  "resellerDashboard",
+  // ADR-110 : téléphone à prévenir (fonctions de la 055), fermé par le verrou hors de l'essai ; répond
+  // NOT_CONNECTED tant que la base ne connaît pas ces fonctions.
+  "pushDevices",
 ];
 
 export interface SupabaseServicesOptions {
@@ -121,6 +130,8 @@ export function createSupabaseServices(db: DbClient, options: SupabaseServicesOp
     companyCampaigns: createSupabaseCompanyCampaignService(db, { webUrl: options.config.webUrl }),
     marketDemands: createSupabaseMarketDemandService(db),
     accountDeletion: createSupabaseAccountDeletionService(db),
+    resellerDashboard: createSupabaseResellerDashboardService(db),
+    pushDevices: createSupabasePushDeviceService(db),
   };
   const selected: Partial<Services> = {};
   for (const name of options.contracts) Object.assign(selected, { [name]: available[name] });

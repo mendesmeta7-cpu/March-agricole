@@ -124,15 +124,17 @@ test("modifier : demande générale active seulement ; retirer : demande active"
 });
 
 test("propositions : badges du Web, commande possible seulement si « proposée »", () => {
-  assert.deepEqual(proposalBadge("proposed"), { label: "En attente de votre décision", tone: "warning" });
-  assert.deepEqual(proposalBadge("ordered"), { label: "Commandée", tone: "success" });
-  assert.deepEqual(proposalBadge("refused"), { label: "Demande refusée", tone: "danger" });
-  assert.equal(proposalBadge("accepted"), null);
-  assert.equal(proposalBadge("cancelled"), null);
-  assert.equal(proposalSummaryBadge("proposed"), "Disponible");
-  assert.equal(proposalSummaryBadge("ordered"), "Commandée");
-  assert.equal(proposalSummaryBadge("cancelled"), null);
-  for (const label of ["En attente de votre décision", "Commandée", "Demande refusée", "Disponible"]) {
+  assert.deepEqual(proposalBadge(proposal()), { label: "En attente de votre décision", tone: "warning" });
+  assert.deepEqual(proposalBadge(proposal({ status: "ordered" })), { label: "Commandée", tone: "success" });
+  // Demande déclinée sans offre, ou proposition retirée (ses conditions restent, 054) : deux libellés.
+  assert.deepEqual(proposalBadge(proposal({ status: "refused", unitPrice: 0 })), { label: "Demande refusée", tone: "danger" });
+  assert.deepEqual(proposalBadge(proposal({ status: "refused" })), { label: "Retirée par la société", tone: "danger" });
+  assert.equal(proposalBadge(proposal({ status: "accepted" })), null);
+  assert.equal(proposalBadge(proposal({ status: "cancelled" })), null);
+  assert.equal(proposalSummaryBadge(proposal()), "Disponible");
+  assert.equal(proposalSummaryBadge(proposal({ status: "ordered" })), "Commandée");
+  assert.equal(proposalSummaryBadge(proposal({ status: "cancelled" })), null);
+  for (const label of ["En attente de votre décision", "Commandée", "Demande refusée", "Retirée par la société", "Disponible"]) {
     assert.ok(web.includes(label), label);
   }
   assert.equal(canOrderProposal(proposal()), true);

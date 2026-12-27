@@ -15,17 +15,22 @@
  * - Chaque autre bloc porte sa disponibilité : une lecture en échec donne `{ ok: false }`, jamais un
  *   zéro (Lot 6B, ADR-066). Les blocs sont lus en parallèle, comme le Web.
  * - Aucune coordonnée lue (ni téléphone, ni e-mail, ni adresse), aucun jeton de QR, aucune note.
- * - Les graphiques du Web (tendance, provinces) ne sont pas repris par l'écran mobile (lot M4).
+ * - Graphiques et dernières commandes (ADR-110) : seconde lecture, `getInsights`, faite après l'essentiel.
+ *   Tendance par company_demand_trend (050, agrégats seulement), régions par la requête du Web.
  */
 import type {
   ActiveCampaignFact,
   CompanyDashboard,
+  CompanyInsights,
   DashboardBlock,
   OrderToProcessAction,
   PendingDemandAction,
   VerificationStatus,
 } from "@/domain/companyDashboard";
+import { RECENT_LIMIT, REGIONS_TEXTS, TREND_MONTHS, type DemandRegions, type DemandTrend, type DemandTrendPoint, type RegionDemand } from "@/domain/companyInsights";
 import type { FinancialOrder } from "@/domain/financials";
+import { buildProvinceBreakdownByUnit, lastMonthKeysUntil } from "@/domain/unitSeries";
+import type { MarketDemand } from "@/domain/marketDemands";
 import { normalizeStatus } from "@/domain/status";
 import { fail, ok, type CompanyDashboardService, type Result } from "../contracts";
 import type { DbClient } from "./client";
@@ -33,6 +38,7 @@ import { requireCompanyId } from "./companyShared";
 import { isConsumingReservation } from "./companyCampaigns";
 import { failFrom, fromThrown } from "./errors";
 import { readCompanyMarketDemands } from "./marketDemands";
+import { createRefusalReader } from "./rules/proposalRefusal";
 import { num, one, text, type Row } from "./resellerShared";
 import { getEffectiveCampaignStatus } from "./rules/campaignStatus";
 import { sumByCurrency, sumByUnit } from "./rules/currencyTotals";
@@ -40,7 +46,7 @@ import { sumByCurrency, sumByUnit } from "./rules/currencyTotals";
 export const DASHBOARD_LOAD_FAILED_MESSAGE = "Lecture de la société impossible.";
 
 /** En-tête : colonnes nécessaires seulement (le Web lit aussi les coordonnées, que le mobile n'affiche pas). */
-export const DASHBOARD_COMPANY_COLUMNS = "id, name, verification_status, provinces(name), countries(name)";
+export const DASHBOARD_COMPANY_COLUMNS = "id, name, verification_status, logo_url, provinces(name), countries(name)";
 
 /** Campagnes de la société (requête du Web) : destinations pour les alertes, réservations pour les volumes. */
 export const DASHBOARD_CAMPAIGN_COLUMNS = `
@@ -70,6 +76,10 @@ export const DASHBOARD_FINANCIAL_COLUMNS = "status, total_amount, currency, crea
 export const FINANCIAL_PAGE_SIZE = 1000;
 export const FINANCIAL_MAX_PAGES = 50;
 
+/** Demandes actives par région (requête du Web, réduite aux colonnes affichées). */
+export const DASHBOARD_REGION_COLUMNS = "id, province_id, quantity, unit, created_at, products(name, category), provinces(id, name)";
+export const DASHBOARD_REGION_LIMIT = 500;
+
 /** Statuts « en cours » du Web (commandes à traiter). */
 export const IN_PROGRESS_STATUSES = ["pending", "confirmed", "preparing", "ready"] as const;
 
@@ -91,7 +101,74 @@ async function settle<T>(run: () => Promise<DashboardBlock<T>>): Promise<Dashboa
   }
 }
 
+function toOrderAction(o: Row): OrderToProcessAction {
+  return {
+    id: String(o.id),
+    orderNumber: String(o.order_number),
+    resellerName: text(one(o.reseller)?.business_name),
+    totalAmount: num(o.total_amount),
+    currency: text(o.currency),
+    status: normalizeStatus("order", o.status),
+    createdAt: text(o.created_at) ?? "",
+  };
+}
+
+const isOrderRow = (o: Row) => Boolean(text(o.id) && text(o.order_number));
+
+/** Ligne de company_demand_trend → point (toTrendPoint du Web). */
+function toTrendPoint(r: Row): DemandTrendPoint {
+  return {
+    monthKey: text(r.mois) ?? "",
+    quantity: Number(r.total_quantity) || 0,
+    count: Number(r.demand_count) || 0,
+    unit: text(r.unit) ?? "",
+    productId: text(r.product_id) ?? "",
+    productName: text(r.product_name) ?? "Produit",
+  };
+}
+
+/** Demandes actives → régions (géographie de la page du Web). */
+export function toDemandRegions(list: Row[]): DemandRegions {
+  const demands = new Map<string, RegionDemand[]>();
+  const parsed = list.map((d) => {
+    const provinceId = text(d.province_id) ?? "";
+    const product = one(d.products);
+    const id = text(d.id);
+    if (id) {
+      demands.set(provinceId, [
+        ...(demands.get(provinceId) ?? []),
+        {
+          id,
+          productName: text(product?.name) ?? "Produit",
+          productCategory: text(product?.category),
+          quantity: Number(d.quantity) || 0,
+          unit: text(d.unit) ?? "",
+          createdAt: text(d.created_at) ?? "",
+        },
+      ]);
+    }
+    return { provinceId, provinceName: text(one(d.provinces)?.name) ?? REGIONS_TEXTS.provinceMissing, quantity: d.quantity, unit: text(d.unit) };
+  });
+  const { provinces, unitTotals } = buildProvinceBreakdownByUnit(parsed);
+  return { unitTotals, provinces: provinces.map((p) => ({ ...p, demands: demands.get(p.provinceId) ?? [] })) };
+}
+
 export function createSupabaseCompanyDashboardService(db: DbClient): CompanyDashboardService {
+  const readWithRefusal = createRefusalReader();
+
+  /** Nom du compte connecté (getCurrentProfile du Web) ; illisible : la salutation s'affiche sans nom. */
+  async function accountName(): Promise<string | null> {
+    try {
+      const { data } = await db.auth.getSession();
+      const userId = data.session?.user.id;
+      if (!userId) return null;
+      const r = await db.from("profiles").select("full_name").eq("id", userId).maybeSingle();
+      return r.error ? null : text((r.data as Row | null)?.full_name);
+    } catch {
+      return null;
+    }
+  }
+
   /** Commandes réduites aux champs financiers, par pages de 1 000 (aucune troncature silencieuse). */
   async function financialOrders(companyId: string): Promise<DashboardBlock<FinancialOrder[]>> {
     const all: FinancialOrder[] = [];
@@ -134,7 +211,7 @@ export function createSupabaseCompanyDashboardService(db: DbClient): CompanyDash
         // Localisation composée comme le Web : province, pays.
         const location = [text(one(c.provinces)?.name), text(one(c.countries)?.name)].filter(Boolean).join(", ") || null;
 
-        const [productsCount, productions, campaigns, demandsRead, toProcess, financial] = await Promise.all([
+        const [productsCount, productions, campaigns, demandsRead, toProcess, financial, userName] = await Promise.all([
           settle<number>(async () => {
             const r = await db.from("company_products").select("id", { count: "exact", head: true }).eq("company_id", companyId);
             return r.error ? unavailable : block(r.count ?? 0);
@@ -190,7 +267,7 @@ export function createSupabaseCompanyDashboardService(db: DbClient): CompanyDash
             });
           }),
           settle(async () => {
-            const read = await readCompanyMarketDemands(db, companyId, null);
+            const read = await readCompanyMarketDemands(db, companyId, null, readWithRefusal);
             return "error" in read ? unavailable : block(read.data);
           }),
           settle<OrderToProcessAction[]>(async () => {
@@ -202,21 +279,10 @@ export function createSupabaseCompanyDashboardService(db: DbClient): CompanyDash
               .order("created_at", { ascending: false })
               .limit(PENDING_ACTIONS_LIMIT);
             if (r.error) return unavailable;
-            return block(
-              rows(r.data)
-                .filter((o) => text(o.id) && text(o.order_number))
-                .map((o) => ({
-                  id: String(o.id),
-                  orderNumber: String(o.order_number),
-                  resellerName: text(one(o.reseller)?.business_name),
-                  totalAmount: num(o.total_amount),
-                  currency: text(o.currency),
-                  status: normalizeStatus("order", o.status),
-                  createdAt: text(o.created_at) ?? "",
-                }))
-            );
+            return block(rows(r.data).filter(isOrderRow).map(toOrderAction));
           }),
           settle(() => financialOrders(companyId)),
+          accountName(),
         ]);
 
         const demands = demandsRead.ok
@@ -226,23 +292,18 @@ export function createSupabaseCompanyDashboardService(db: DbClient): CompanyDash
               demandedByUnit: sumByUnit(demandsRead.data, (d) => d.quantity, (d) => d.unit),
             })
           : unavailable;
+        const toDemandAction = (d: MarketDemand): PendingDemandAction => ({
+          id: d.id,
+          productName: d.productName || null,
+          quantity: d.quantity,
+          unit: d.unit,
+          provinceName: d.provinceName || null,
+          createdAt: d.createdAt,
+        });
         const pendingDemands = demandsRead.ok
-          ? block(
-              demandsRead.data
-                .filter((d) => !d.myResponse)
-                .slice(0, PENDING_ACTIONS_LIMIT)
-                .map(
-                  (d): PendingDemandAction => ({
-                    id: d.id,
-                    productName: d.productName || null,
-                    quantity: d.quantity,
-                    unit: d.unit,
-                    provinceName: d.provinceName || null,
-                    createdAt: d.createdAt,
-                  })
-                )
-            )
+          ? block(demandsRead.data.filter((d) => !d.myResponse).slice(0, PENDING_ACTIONS_LIMIT).map(toDemandAction))
           : unavailable;
+        const recentDemands = demandsRead.ok ? block(demandsRead.data.slice(0, RECENT_LIMIT).map(toDemandAction)) : unavailable;
         // Compteurs de commandes : sur la lecture financière exhaustive, comme le Web (FUN-04).
         const orders = financial.ok
           ? block({
@@ -259,19 +320,65 @@ export function createSupabaseCompanyDashboardService(db: DbClient): CompanyDash
           : unavailable;
 
         return ok({
-          company: { name: text(c.name) ?? "Ma société", verificationStatus: verification, location },
+          company: { name: text(c.name) ?? "Ma société", logoUrl: text(c.logo_url), userName, verificationStatus: verification, location },
           productsCount,
           productions,
           campaigns,
           demands,
           orders,
           pendingDemands,
+          recentDemands,
           ordersToProcess: toProcess,
           financialOrders: financial,
         });
       } catch (thrown) {
         return failFrom(fromThrown(thrown), DASHBOARD_LOAD_FAILED_MESSAGE);
       }
+    },
+
+    async getInsights(): Promise<Result<CompanyInsights>> {
+      const company = await requireCompanyId(db, DASHBOARD_LOAD_FAILED_MESSAGE);
+      if (!company.ok) return company;
+      const companyId = company.data;
+      const [trend, regions, recentOrders] = await Promise.all([
+        settle<DemandTrend>(async () => {
+          const [aggregate, today] = await Promise.all([
+            db.rpc("company_demand_trend", { p_company_id: companyId }),
+            // Mois de l'axe dans le fuseau de la société, comme l'agrégat ; illisible : UTC (repli du Web).
+            settle<string | null>(async () => {
+              const r = await db.rpc("company_local_today", { p_company_id: companyId });
+              return r.error ? unavailable : block(text(r.data)?.slice(0, 10) ?? null);
+            }),
+          ]);
+          if (aggregate.error) return unavailable;
+          const list = rows(aggregate.data);
+          const day = (today.ok ? today.data : null) ?? new Date().toISOString().slice(0, 10);
+          return block({
+            monthKeys: lastMonthKeysUntil(day, TREND_MONTHS),
+            actives: list.filter((r) => r.perimetre === "actives").map(toTrendPoint),
+            historique: list.filter((r) => r.perimetre === "historique").map(toTrendPoint),
+          });
+        }),
+        settle<DemandRegions>(async () => {
+          const r = await db
+            .from("demands")
+            .select(DASHBOARD_REGION_COLUMNS)
+            .eq("status", "active")
+            .order("created_at", { ascending: false })
+            .limit(DASHBOARD_REGION_LIMIT);
+          return r.error ? unavailable : block(toDemandRegions(rows(r.data)));
+        }),
+        settle<OrderToProcessAction[]>(async () => {
+          const r = await db
+            .from("orders")
+            .select(DASHBOARD_ORDER_COLUMNS)
+            .eq("company_id", companyId)
+            .order("created_at", { ascending: false })
+            .limit(RECENT_LIMIT);
+          return r.error ? unavailable : block(rows(r.data).filter(isOrderRow).map(toOrderAction));
+        }),
+      ]);
+      return ok({ trend, regions, recentOrders });
     },
   };
 }

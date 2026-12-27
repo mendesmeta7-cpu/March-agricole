@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { ArrowRight, CheckCircle2, MapPin, Store } from "lucide-react-native";
@@ -11,7 +12,7 @@ import {
   type QuickAction,
 } from "@/domain/companyOrders";
 import { statusLabel } from "@/domain/status";
-import { formatDate, formatMoney, formatQuantityWithUnit } from "@/lib/format";
+import { formatDate, formatMoney, formatQuantityWithUnit, unitLabel } from "@/lib/format";
 import { companyRoutes } from "@/navigation/companyRoutes";
 import { colors, emerald, forest, gray, radius, spacing } from "@/theme";
 
@@ -30,7 +31,7 @@ export interface CompanyOrderCardProps {
  * jamais le QR, BR-ORD-07), revendeur, produit, campagne, quantité et prix, destination, montant,
  * action rapide vers l'avant (BR-ORD-05-bis). L'appui sur la carte ouvre la fiche.
  */
-export function CompanyOrderCard({ order, onQuickAction, busy, disabled }: CompanyOrderCardProps) {
+export const CompanyOrderCard = memo(function CompanyOrderCard({ order, onQuickAction, busy, disabled }: CompanyOrderCardProps) {
   const router = useRouter();
   const action = cardQuickAction(order.status);
   const product = order.productName || "Produit agricole";
@@ -44,7 +45,7 @@ export function CompanyOrderCard({ order, onQuickAction, busy, disabled }: Compa
     >
       <View style={styles.body}>
         <View style={styles.head}>
-          <AppText variant="caption" tone="muted" style={styles.ref} numberOfLines={1}>
+          <AppText variant="caption" tone="muted" style={styles.ref} numberOfLines={2}>
             Réf. {order.orderNumber} • {formatDate(order.createdAt)}
           </AppText>
           <StatusBadge entity="order" status={order.status} compact />
@@ -55,20 +56,20 @@ export function CompanyOrderCard({ order, onQuickAction, busy, disabled }: Compa
             <Store size={16} color={forest[700]} />
           </View>
           <View style={styles.flex}>
-            <AppText variant="label" numberOfLines={1}>
+            <AppText variant="label" numberOfLines={2}>
               {order.resellerName}
             </AppText>
-            <AppText variant="caption" tone="muted" numberOfLines={1}>
+            <AppText variant="caption" tone="muted" numberOfLines={2}>
               {resellerLocationLabel(order)}
             </AppText>
           </View>
         </View>
 
         <View>
-          <AppText variant="body" weight="semibold" numberOfLines={1}>
+          <AppText variant="body" weight="semibold" numberOfLines={2}>
             {product}
           </AppText>
-          <AppText variant="caption" tone="muted" numberOfLines={1}>
+          <AppText variant="caption" tone="muted" numberOfLines={2}>
             Campagne : {order.campaignTitle || "Campagne"}
           </AppText>
         </View>
@@ -76,7 +77,7 @@ export function CompanyOrderCard({ order, onQuickAction, busy, disabled }: Compa
         <View style={styles.figures}>
           <AppText variant="small" tone="secondary">
             {formatQuantityWithUnit(order.quantity, order.unit)}
-            {order.unitPrice !== null ? ` • ${formatMoney(order.unitPrice, order.currency)}/${order.unit}` : ""}
+            {order.unitPrice !== null ? ` • ${formatMoney(order.unitPrice, order.currency)}/${unitLabel(order.unit)}` : ""}
           </AppText>
         </View>
 
@@ -124,7 +125,7 @@ export function CompanyOrderCard({ order, onQuickAction, busy, disabled }: Compa
       </View>
     </Card>
   );
-}
+});
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },

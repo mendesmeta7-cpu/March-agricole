@@ -26,6 +26,8 @@ export type ProposalStatus = "proposed" | "refused" | "accepted" | "ordered" | "
 export interface DemandProposal {
   id: string;
   status: ProposalStatus;
+  /** Numéro quand la société a envoyé plusieurs propositions pour cette demande (1 = la première). */
+  proposalNumber?: number | null;
   companyName: string | null;
   productionTitle: string | null;
   proposedQuantity: number;
@@ -35,8 +37,17 @@ export interface DemandProposal {
   currency: string;
   message: string | null;
   createdAt: string;
+  /** Version affichée (date du serveur, telle quelle) : un refus ne vise jamais une offre modifiée depuis. */
+  updatedAt?: string | null;
   /** MP-1 (D-12) : date de livraison estimée annoncée par la société, AAAA-MM-JJ. */
   estimatedDeliveryDate?: string | null;
+  /**
+   * Refus par le revendeur (054, ADR-110) : date et heure du refus, `null` s'il n'a pas refusé, absente si
+   * la base ne connaît pas encore le refus (« Refuser » n'est alors pas proposé).
+   */
+  refusedAt?: string | null;
+  /** Motif facultatif donné par le revendeur ; la société le lit aussi. */
+  refusalReason?: string | null;
 }
 
 export interface DemandProduction {
@@ -196,12 +207,17 @@ export function demandReference(id: string): string {
   return `#${id.slice(0, 8)}`;
 }
 
+type ProposalState = Pick<DemandProposal, "status" | "refusedAt" | "unitPrice">;
+
 /**
  * Badge d'une proposition dans la liste des propositions (DemandResponsesModal). Les statuts sans
  * badge sur le Web (`accepted`, `cancelled`) n'en ont pas ici non plus.
  */
-export function proposalBadge(status: ProposalStatus): { label: string; tone: "success" | "danger" | "warning" } | null {
-  switch (status) {
+export function proposalBadge(proposal: ProposalState): { label: string; tone: "success" | "danger" | "warning" } | null {
+  // 054 : refus du revendeur (statut « cancelled » daté), distinct du refus de la société (« refused »).
+  if (proposal.status === "cancelled" && proposal.refusedAt) return { label: "Refusée par vous", tone: "danger" };
+  if (proposal.status === "refused" && hasTerms(proposal)) return { label: "Retirée par la société", tone: "danger" };
+  switch (proposal.status) {
     case "ordered":
       return { label: "Commandée", tone: "success" };
     case "refused":
@@ -218,15 +234,31 @@ export function proposalBadge(status: ProposalStatus): { label: string; tone: "s
  * « Commandée »). Le Web y affiche le code brut des autres statuts : le libellé de la liste le
  * remplace ici.
  */
-export function proposalSummaryBadge(status: ProposalStatus): string | null {
-  if (status === "proposed") return "Disponible";
-  return proposalBadge(status)?.label ?? null;
+export function proposalSummaryBadge(proposal: ProposalState): string | null {
+  if (proposal.status === "proposed") return "Disponible";
+  return proposalBadge(proposal)?.label ?? null;
+}
+
+/** Proposition chiffrée ; une société qui décline la demande sans proposer n'envoie ni quantité ni prix. */
+export function hasTerms(proposal: Pick<DemandProposal, "unitPrice">): boolean {
+  return proposal.unitPrice > 0;
 }
 
 /** Une proposition se commande tant qu'elle est « proposée » (bouton « Accepter et Commander » du Web). */
 export function canOrderProposal(proposal: Pick<DemandProposal, "status">): boolean {
   return proposal.status === "proposed";
 }
+
+/**
+ * Une proposition se refuse tant qu'elle peut être commandée (même règle que refuse_demand_response, 054,
+ * qui reste seule juge). Base sans la 054 (`refusedAt` absent) : non.
+ */
+export function canRefuseProposal(proposal: Pick<DemandProposal, "status" | "refusedAt">): boolean {
+  return proposal.refusedAt === null && canOrderProposal(proposal);
+}
+
+/** Longueur maximale du motif (contrainte de la 054). */
+export const REFUSAL_REASON_MAX = 500;
 
 /** Modification permise sur une demande active générale (carte et fiche du Web). */
 export function canEditDemand(demand: Pick<ResellerDemand, "status" | "type">): boolean {
@@ -384,6 +416,32 @@ export const DEMAND_TEXTS = {
   formListsUnavailable:
     "Les listes de pays, de provinces ou de sociétés n'ont pas pu être chargées. Réessayez avant de publier une demande ou de commander à partir d'une proposition.",
 } as const;
+
+/** Refus d'une proposition (054, ADR-110) ; le Web reprend ces textes (DemandResponsesModal). */
+export const REFUSAL_TEXTS = {
+  action: "Refuser",
+  title: "Refuser cette proposition ?",
+  description: (company: string) => `Vous refusez la proposition de ${company}. Elle ne pourra plus être acceptée.`,
+  /** Demande active : le refus ne ferme rien, la société peut proposer de nouveau (ADR-112). */
+  consequence: (demandActive: boolean) =>
+    demandActive
+      ? "La société est informée de votre refus, avec votre motif si vous en donnez un. Elle pourra vous envoyer une nouvelle proposition, et votre demande reste ouverte aux autres sociétés."
+      : "La société est informée de votre refus, avec votre motif si vous en donnez un.",
+  reasonLabel: "Motif du refus",
+  reasonPlaceholder: "Ex: prix trop élevé, livraison trop tardive...",
+  reasonHelper: "Il sera lu par la société. Ne donnez pas d'information confidentielle.",
+  confirm: "Refuser la proposition",
+  keep: "Garder la proposition",
+  sending: "Envoi du refus...",
+  doneTitle: "Proposition refusée",
+  doneFallback: "Proposition refusée. La société en est informée.",
+  refusedOn: (date: string) => `Refusée le ${date}`,
+  reason: (reason: string) => `Motif : ${reason}`,
+} as const;
+
+/** Propositions successives d'une même société (054, ADR-112). */
+export const proposalNumberLabel = (n: number) => `Proposition n° ${n}`;
+export const DECLINED_WITHOUT_OFFER = "Cette société a répondu à votre demande sans faire de proposition.";
 
 /** Statuts de production pour lesquels le Web propose « Faire une demande sur cette production ». */
 export const PRODUCTION_DEMAND_STATUS_LABELS: Record<string, string> = {

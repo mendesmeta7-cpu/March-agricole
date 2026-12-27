@@ -1,31 +1,35 @@
 import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { CheckCircle2, Megaphone, PackageOpen } from "lucide-react-native";
+import { PackageOpen } from "lucide-react-native";
 
-import { CampaignCard, Chip } from "@/components/reseller";
+import { CampaignCard } from "@/components/reseller";
 import {
-  ActiveFilters,
   AppText,
   DataList,
+  ExpandableText,
+  FilterBar,
   FilterGroup,
   FilterSheet,
-  FilterTrigger,
   SearchField,
   type ActiveFilter,
 } from "@/components/ui";
 import { campaignMatchesSearch, type ResellerCampaign } from "@/domain/reseller";
 import { useResellerCampaigns } from "@/hooks/reseller";
+import { useReloadOnFocus } from "@/hooks/useReloadOnFocus";
 import type { ResourceState } from "@/lib/resource";
+import { resultCount } from "@/lib/resultCount";
 import { PreviewBanner } from "@/preview/PreviewBanner";
-import { colors, forest, spacing } from "@/theme";
+import { colors, forest, iconSize, spacing } from "@/theme";
 
 const ALL = "all";
 type EligibilityFilter = "all" | "eligible";
+const NOUN = { one: "campagne ouverte", many: "campagnes ouvertes", none: "Aucune" } as const;
 
 /**
- * Campagnes ouvertes (ResellerCampaignsView du Web) : recherche, catégorie, filtre « desservant ma
- * province ». Éligibilité, statut effectif et stock restant viennent du serveur.
+ * Campagnes ouvertes (ResellerCampaignsView du Web) : recherche, puis « Dans ma région » et les
+ * catégories toujours visibles dans la barre de filtres. Éligibilité, statut effectif et stock restant
+ * viennent du serveur.
  */
 export default function ResellerCampaignsScreen() {
   const { state, reload } = useResellerCampaigns();
@@ -33,6 +37,9 @@ export default function ResellerCampaignsScreen() {
   const [category, setCategory] = useState(ALL);
   const [eligibility, setEligibility] = useState<EligibilityFilter>("all");
   const [filtersOpen, setFiltersOpen] = useState(false);
+
+  // Relecture au retour sur l'onglet : le stock restant a pu changer (commande passée entre-temps).
+  useReloadOnFocus(reload);
 
   const data = state.status === "success" ? state.data : null;
   const campaigns = data?.campaigns ?? [];
@@ -79,39 +86,43 @@ export default function ResellerCampaignsScreen() {
       <AppText variant="title" accessibilityRole="header">
         Campagnes
       </AppText>
-      {data ? (
-        <View style={styles.badges}>
-          <Chip
-            label={`${campaigns.length} ${campaigns.length > 1 ? "campagnes ouvertes" : "campagne ouverte"}`}
-            tone="forest"
-            icon={(c) => <Megaphone size={12} color={c} />}
-          />
-          {provinceName ? (
-            <Chip
-              label={`${eligibleCount} dans ma région`}
-              icon={(c) => <CheckCircle2 size={12} color={c} />}
-            />
-          ) : null}
-        </View>
+      <ExpandableText>
+        Productions mises en vente par les sociétés partenaires, avec prix, volumes disponibles et contrôle d'éligibilité territoriale.
+      </ExpandableText>
+      {campaigns.length > 0 ? (
+        <SearchField
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Produit, variété, société..."
+          accessibilityLabel="Rechercher par produit, variété, société"
+        />
       ) : null}
-      <AppText variant="small" tone="muted">
-        Productions mises en vente par les sociétés partenaires, avec prix, volumes disponibles et contrôle
-        d'éligibilité territoriale.
-      </AppText>
-      <View style={styles.searchRow}>
-        <View style={styles.search}>
-          <SearchField
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Produit, variété, société..."
-            accessibilityLabel="Rechercher par produit, variété, société"
-          />
-        </View>
-        <FilterTrigger activeCount={active.length} onPress={() => setFiltersOpen(true)} />
-      </View>
-      <ActiveFilters filters={active} />
     </View>
   );
+
+  const bar =
+    campaigns.length > 0 ? (
+      <FilterBar<EligibilityFilter>
+        label="Éligibilité régionale"
+        chips={[
+          { value: "all", label: "Toutes", count: campaigns.length },
+          { value: "eligible", label: "Dans ma région", count: eligibleCount },
+        ]}
+        selected={eligibility}
+        onSelect={setEligibility}
+        toggles={categories.map((c) => ({
+          key: c,
+          label: c,
+          active: category === c,
+          onToggle: () => setCategory(category === c ? ALL : c),
+        }))}
+        onOpenFilters={() => setFiltersOpen(true)}
+        active={active}
+        onReset={resetFilters}
+        searching={search.trim() !== ""}
+        result={resultCount(filtered.length, campaigns.length, NOUN)}
+      />
+    ) : undefined;
 
   return (
     <SafeAreaView edges={["top"]} style={styles.fill}>
@@ -119,13 +130,15 @@ export default function ResellerCampaignsScreen() {
         state={listState}
         onReload={reload}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <CampaignCard campaign={item} />}
+        renderItem={renderCampaign}
         header={header}
+        bar={bar}
+        resetKey={`${eligibility}|${category}|${search}`}
         unavailableTitle="Campagnes indisponibles"
         empty={
           hasActiveFilters
             ? {
-                icon: <PackageOpen size={28} color={forest[700]} />,
+                icon: <PackageOpen size={iconSize.hero} color={forest[700]} />,
                 title: "Aucune campagne ne correspond à vos filtres",
                 description:
                   "Essayez de modifier votre recherche textuelle, d'élargir la catégorie ou de désactiver le filtre régional.",
@@ -133,7 +146,7 @@ export default function ResellerCampaignsScreen() {
                 onAction: resetFilters,
               }
             : {
-                icon: <PackageOpen size={28} color={forest[700]} />,
+                icon: <PackageOpen size={iconSize.hero} color={forest[700]} />,
                 title: "Aucune campagne ouverte pour le moment",
                 description: "Les sociétés partenaires n'ont pas de campagne active actuellement.",
               }
@@ -177,10 +190,9 @@ export default function ResellerCampaignsScreen() {
   );
 }
 
+const renderCampaign = ({ item }: { item: ResellerCampaign }) => <CampaignCard campaign={item} />;
+
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.background },
   header: { gap: spacing.md },
-  badges: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs + 2 },
-  searchRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  search: { flex: 1 },
 });

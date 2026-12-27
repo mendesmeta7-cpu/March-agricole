@@ -9,7 +9,7 @@ import type { PickupPass } from "@/domain/reseller";
 import { usePickupPass } from "@/hooks/reseller";
 import { formatQuantityWithUnit } from "@/lib/format";
 import { PreviewBanner } from "@/preview/PreviewBanner";
-import { forest, gray, radius, spacing } from "@/theme";
+import { colors, fontSize, fontWeight, forest, gray, radius, spacing } from "@/theme";
 
 /**
  * Présentation au retrait (QRCodeModal du Web, BR-ORD-07), en plein écran sur fond blanc : QR du
@@ -24,7 +24,7 @@ export default function PickupPassScreen() {
   const { state, reload } = usePickupPass(String(id ?? ""));
 
   return (
-    <Screen edges={["bottom"]} scroll backgroundColor="#ffffff">
+    <Screen edges={["bottom"]} scroll backgroundColor={colors.surface}>
       <PreviewBanner />
       <DetailState
         state={state}
@@ -53,7 +53,7 @@ function PassContent({ pass }: { pass: PickupPass }) {
 
       <View style={styles.qr} accessible accessibilityRole="image" accessibilityLabel="QR code de retrait de la commande">
         {pass.qrToken ? (
-          <QRCode value={pass.qrToken} size={232} ecl="H" color={QR_DARK} backgroundColor="#ffffff" quietZone={8} />
+          <QRCode value={pass.qrToken} size={232} ecl="H" color={colors.qrCode} backgroundColor={colors.surface} quietZone={8} />
         ) : (
           <AppText variant="small" tone="secondary" align="center">
             QR code indisponible pour cette commande. Présentez le numéro ci-dessous.
@@ -100,9 +100,6 @@ function PassContent({ pass }: { pass: PickupPass }) {
   );
 }
 
-/** Couleur des modules du QR, celle du Web (forest-900). */
-const QR_DARK = "#143a22";
-
 const styles = StyleSheet.create({
   body: { gap: spacing.xl, paddingTop: spacing.sm },
   qr: {
@@ -115,7 +112,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: gray[200],
-    backgroundColor: "#ffffff",
+    backgroundColor: colors.surface,
   },
   numberBox: {
     gap: spacing.xs,
@@ -128,9 +125,9 @@ const styles = StyleSheet.create({
   },
   caps: { textTransform: "uppercase", letterSpacing: 0.8 },
   number: {
-    fontSize: 30,
+    fontSize: fontSize.code,
     lineHeight: 38,
-    fontWeight: "800",
+    fontWeight: fontWeight.extrabold,
     letterSpacing: 2,
     color: forest[950],
     fontVariant: ["tabular-nums"],

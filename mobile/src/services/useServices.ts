@@ -1,4 +1,8 @@
+import { useMemo } from "react";
+
 import type { MobileSpace } from "@/domain/auth";
+import type { SeenOrdersMemory } from "@/orders/orderChangesStore";
+import { seenOrdersMemory } from "@/orders/seenOrdersMemory";
 import { usePreviewSpace } from "@/preview/store";
 import type { Services } from "./contracts";
 import { services } from "./index";
@@ -24,4 +28,20 @@ export function useServices(): Services {
     return cached;
   }
   return services;
+}
+
+/**
+ * Commandes déjà vues par ce compte sur ce téléphone (ADR-111), ou celles de l'aperçu de démonstration, qui
+ * ne garde rien.
+ */
+export function useSeenOrdersMemory(account: string | null): SeenOrdersMemory {
+  const preview = usePreviewSpace();
+  return useMemo(() => {
+    if (__DEV__ && preview) {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const demo = require("../preview/demoServices") as typeof import("../preview/demoServices");
+      return demo.createPreviewSeenOrders();
+    }
+    return seenOrdersMemory(account);
+  }, [preview, account]);
 }

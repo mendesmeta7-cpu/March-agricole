@@ -11,6 +11,12 @@ import { useResource } from "./useResource";
  * jamais une implémentation directement.
  */
 
+/** En-tête de l'accueil (ADR-110). */
+export function useResellerSummary() {
+  const services = useServices();
+  return useResource(() => services.resellerDashboard.getSummary(), [services]);
+}
+
 export function useFeedFilterOptions() {
   const services = useServices();
   return useResource(() => services.feed.getFilterOptions(), [services]);

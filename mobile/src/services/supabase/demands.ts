@@ -16,9 +16,14 @@
  *   dans `demands` : MP-3b l'a fermée en base le 2026-12-14 (S-04, ADR-100). Base sans MP-3a
  *   (fonction absente) : NOT_CONNECTED, rien n'est écrit. Toutes ces écritures restent refusées sur le
  *   téléphone par le verrou `writeGate.ts` tant que la porte G3 n'est pas franchie.
+ * - Refus d'une proposition (054, ADR-110) : fonction refuse_demand_response, seule à pouvoir l'écrire.
+ *   Base sans la 054 : lectures sans ses deux colonnes, « Refuser » non proposé (rules/proposalRefusal.ts).
+ * - Une société peut avoir plusieurs propositions pour la même demande (ADR-112) : toutes sont lues, celles
+ *   qui attendent une décision en premier, avec leur numéro (rules/demandResponses.ts).
  * - Non envoyés, comme sur le Web : société ciblée d'une demande générale et date d'une demande sur
  *   production (guide mobile §7.10).
  */
+import { REFUSAL_TEXTS } from "@/domain/demands";
 import type {
   DemandFormOptions,
   DemandProposal,
@@ -34,6 +39,8 @@ import { currentUserId } from "./companyShared";
 import { failFrom, fromThrown } from "./errors";
 import { num, one, text, type Row } from "./resellerShared";
 import { isMissingRpcFunction } from "./rules/demandRpc";
+import { pendingFirst, proposalNumbers } from "./rules/demandResponses";
+import { createRefusalReader, refusalFields } from "./rules/proposalRefusal";
 
 export const DEMANDS_LOAD_FAILED_MESSAGE = "Lecture des demandes impossible.";
 export const DEMAND_LOAD_FAILED_MESSAGE = "Impossible de charger cette demande.";
@@ -55,6 +62,12 @@ export const DEMAND_CANCEL_FAILED_MESSAGE = "L'annulation de la demande a échou
 /** Fonctions de MP-3a absentes de la base (base où la migration n'est pas appliquée) : rien n'est écrit. */
 export const DEMAND_WRITES_NOT_AVAILABLE_MESSAGE =
   "Action pas encore disponible dans l'application (demandes : migration MP-3a non appliquée). Utilisez le site Web Radiza.";
+
+/** Refus d'une proposition (054) : message de la fonction en cas de succès, montré tel quel. */
+export const PROPOSAL_NOT_FOUND_MESSAGE = "Proposition introuvable.";
+export const PROPOSAL_REFUSAL_FAILED_MESSAGE = "L'envoi de votre refus a échoué. Veuillez réessayer.";
+export const PROPOSAL_REFUSAL_NOT_AVAILABLE_MESSAGE =
+  "Le refus d'une proposition n'est pas encore disponible sur ce serveur. Rien n'a été envoyé.";
 
 /** getResellerDemands du Web ; sociétés : identifiant et nom seulement. */
 export const RESELLER_DEMAND_COLUMNS = `
@@ -106,6 +119,7 @@ export const RESELLER_DEMAND_COLUMNS = `
       ),
       responses:demand_responses (
         id,
+        company_id,
         status,
         proposed_quantity,
         unit,
@@ -113,7 +127,10 @@ export const RESELLER_DEMAND_COLUMNS = `
         currency,
         message,
         estimated_delivery_date,
+        reseller_refused_at,
+        reseller_refusal_reason,
         created_at,
+        updated_at,
         company:companies (
           id,
           name
@@ -132,13 +149,14 @@ const dateOnly = (value: unknown) => {
   return t ? t.slice(0, 10) : null;
 };
 
-function toProposal(r: Row): DemandProposal | null {
+function toProposal(r: Row, numbers: ReadonlyMap<string, number>): DemandProposal | null {
   const id = text(r.id);
   const status = PROPOSAL_STATUSES.find((s) => s === r.status);
   if (!id || !status) return null;
   return {
     id,
     status,
+    proposalNumber: numbers.get(id) ?? null,
     companyName: text(one(r.company)?.name),
     productionTitle: text(one(r.production)?.title),
     proposedQuantity: num(r.proposed_quantity),
@@ -147,7 +165,9 @@ function toProposal(r: Row): DemandProposal | null {
     currency: text(r.currency) ?? "",
     message: text(r.message),
     createdAt: text(r.created_at) ?? "",
+    updatedAt: text(r.updated_at),
     estimatedDeliveryDate: dateOnly(r.estimated_delivery_date),
+    ...refusalFields(r),
   };
 }
 
@@ -159,6 +179,8 @@ export function toResellerDemand(row: Row): ResellerDemand | null {
   const country = one(row.country);
   const target = one(row.target_company);
   const production = one(row.production);
+  const responses = rows(row.responses);
+  const numbers = proposalNumbers(responses);
   return {
     id,
     type: row.demand_type === "production" ? "production" : "general",
@@ -191,24 +213,41 @@ export function toResellerDemand(row: Row): ResellerDemand | null {
             locationName: text(production.location_name),
           }
         : null,
-    proposals: rows(row.responses)
-      .map(toProposal)
-      .filter((p): p is DemandProposal => p !== null)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    proposals: pendingFirst(responses)
+      .map((r) => toProposal(r, numbers))
+      .filter((p): p is DemandProposal => p !== null),
   };
 }
 
 export function createSupabaseDemandService(db: DbClient): DemandService {
+  const readWithRefusal = createRefusalReader();
+
+  const readMine = async (demandId: string): Promise<Result<ResellerDemand>> => {
+    const user = await currentUserId(db, DEMAND_LOAD_FAILED_MESSAGE);
+    if (!user.ok) return user;
+    try {
+      const { data, error } = await readWithRefusal(RESELLER_DEMAND_COLUMNS, (columns) =>
+        db.from("demands").select(columns).eq("id", demandId).eq("reseller_id", user.data).maybeSingle()
+      );
+      if (error) {
+        if (isMalformedId(error)) return fail("NOT_FOUND", DEMAND_NOT_FOUND_MESSAGE);
+        return failFrom(error, DEMAND_LOAD_FAILED_MESSAGE);
+      }
+      const demand = data ? toResellerDemand(data as Row) : null;
+      return demand ? ok(demand) : fail("NOT_FOUND", DEMAND_NOT_FOUND_MESSAGE);
+    } catch (thrown) {
+      return failFrom(fromThrown(thrown), DEMAND_LOAD_FAILED_MESSAGE);
+    }
+  };
+
   return {
     async listMine(): Promise<Result<ResellerDemand[]>> {
       const user = await currentUserId(db, DEMANDS_LOAD_FAILED_MESSAGE);
       if (!user.ok) return user;
       try {
-        const { data, error } = await db
-          .from("demands")
-          .select(RESELLER_DEMAND_COLUMNS)
-          .eq("reseller_id", user.data)
-          .order("created_at", { ascending: false });
+        const { data, error } = await readWithRefusal(RESELLER_DEMAND_COLUMNS, (columns) =>
+          db.from("demands").select(columns).eq("reseller_id", user.data).order("created_at", { ascending: false })
+        );
         if (error) return failFrom(error, DEMANDS_LOAD_FAILED_MESSAGE);
         return ok(rows(data).map(toResellerDemand).filter((d): d is ResellerDemand => d !== null));
       } catch (thrown) {
@@ -216,22 +255,18 @@ export function createSupabaseDemandService(db: DbClient): DemandService {
       }
     },
 
-    async getMine(demandId: string): Promise<Result<ResellerDemand>> {
-      const user = await currentUserId(db, DEMAND_LOAD_FAILED_MESSAGE);
-      if (!user.ok) return user;
+    getMine: readMine,
+
+    async getMineByProposal(proposalId: string): Promise<Result<ResellerDemand>> {
       try {
-        const { data, error } = await db
-          .from("demands")
-          .select(RESELLER_DEMAND_COLUMNS)
-          .eq("id", demandId)
-          .eq("reseller_id", user.data)
-          .maybeSingle();
+        // Politique de lecture des propositions : seul l'auteur de la demande (ou la société) la voit.
+        const { data, error } = await db.from("demand_responses").select("demand_id").eq("id", proposalId).maybeSingle();
         if (error) {
           if (isMalformedId(error)) return fail("NOT_FOUND", DEMAND_NOT_FOUND_MESSAGE);
           return failFrom(error, DEMAND_LOAD_FAILED_MESSAGE);
         }
-        const demand = data ? toResellerDemand(data as Row) : null;
-        return demand ? ok(demand) : fail("NOT_FOUND", DEMAND_NOT_FOUND_MESSAGE);
+        const demandId = data ? text((data as Row).demand_id) : null;
+        return demandId ? readMine(demandId) : fail("NOT_FOUND", DEMAND_NOT_FOUND_MESSAGE);
       } catch (thrown) {
         return failFrom(fromThrown(thrown), DEMAND_LOAD_FAILED_MESSAGE);
       }
@@ -306,7 +341,7 @@ export function createSupabaseDemandService(db: DbClient): DemandService {
         p_target_period_start: blank(input.periodStart),
         p_target_period_end: blank(input.periodEnd),
         p_notes: blank(input.notes),
-      }, DEMAND_UPDATE_FAILED_MESSAGE, true);
+      }, DEMAND_UPDATE_FAILED_MESSAGE, { malformedId: DEMAND_NOT_FOUND_MESSAGE });
       return r.ok ? ok({ demandId, message: DEMAND_UPDATED_MESSAGE }) : r;
     },
 
@@ -325,8 +360,23 @@ export function createSupabaseDemandService(db: DbClient): DemandService {
     },
 
     async cancel(demandId): Promise<Result<DemandWriteResult>> {
-      const r = await callDemandRpc(db, "cancel_demand", { p_demand_id: blank(demandId) }, DEMAND_CANCEL_FAILED_MESSAGE, true);
+      const r = await callDemandRpc(db, "cancel_demand", { p_demand_id: blank(demandId) }, DEMAND_CANCEL_FAILED_MESSAGE, {
+        malformedId: DEMAND_NOT_FOUND_MESSAGE,
+      });
       return r.ok ? ok({ demandId, message: DEMAND_CANCELLED_MESSAGE }) : r;
+    },
+
+    async refuseProposal(proposalId, reason, seenVersion): Promise<Result<{ message: string }>> {
+      const r = await callDemandRpc(db, "refuse_demand_response", {
+        p_demand_response_id: blank(proposalId),
+        p_reason: blank(reason),
+        p_expected_updated_at: blank(seenVersion),
+      }, PROPOSAL_REFUSAL_FAILED_MESSAGE, {
+        malformedId: PROPOSAL_NOT_FOUND_MESSAGE,
+        notAvailable: PROPOSAL_REFUSAL_NOT_AVAILABLE_MESSAGE,
+      });
+      if (!r.ok) return r;
+      return ok({ message: typeof r.data === "string" && r.data ? r.data : REFUSAL_TEXTS.doneFallback });
     },
   };
 }
@@ -334,25 +384,33 @@ export function createSupabaseDemandService(db: DbClient): DemandService {
 /** Texte saisi ou identifiant : sans espaces autour, ou `null` s'il est vide (NULLIF des fonctions). */
 const blank = (value: string | null | undefined) => (value ?? "").trim() || null;
 
+interface DemandRpcMessages {
+  /** Identifiant mal formé (22P02) : message « … introuvable. », comme en lecture. */
+  malformedId?: string;
+  /** Fonction absente de la base (migration non appliquée). */
+  notAvailable?: string;
+}
+
 /**
- * Appel d'une fonction de MP-3a pour le compte connecté. Fonction absente (base sans MP-3a) :
- * NOT_CONNECTED, rien n'est écrit. `demandIdArg` : un identifiant de demande mal formé (22P02) vaut
- * « Demande introuvable. », comme en lecture.
+ * Appel d'une fonction de MP-3a ou de la 054 pour le compte connecté. Fonction absente (migration non
+ * appliquée) : NOT_CONNECTED, rien n'est écrit.
  */
 async function callDemandRpc(
   db: DbClient,
   fn: string,
   args: Record<string, unknown>,
   fallback: string,
-  demandIdArg = false
+  messages: DemandRpcMessages = {}
 ): Promise<Result<unknown>> {
   const user = await currentUserId(db, fallback);
   if (!user.ok) return user;
   try {
     const { data, error } = await db.rpc(fn, args);
     if (error) {
-      if (isMissingRpcFunction(error)) return fail("NOT_CONNECTED", DEMAND_WRITES_NOT_AVAILABLE_MESSAGE);
-      if (demandIdArg && isMalformedId(error)) return fail("NOT_FOUND", DEMAND_NOT_FOUND_MESSAGE);
+      if (isMissingRpcFunction(error)) {
+        return fail("NOT_CONNECTED", messages.notAvailable ?? DEMAND_WRITES_NOT_AVAILABLE_MESSAGE);
+      }
+      if (messages.malformedId && isMalformedId(error)) return fail("NOT_FOUND", messages.malformedId);
       return failFrom(error, fallback);
     }
     return ok(data);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useTransition, useMemo } from "react";
-import { DemandItem, DemandResponseItem, DemandResponseStatus } from "@/lib/queries/demands";
+import { DemandItem, DemandResponseItem } from "@/lib/queries/demands";
 import { createDemandProposalAction } from "@/lib/actions/demands";
 import PageHeader from "@/components/ui/PageHeader";
 import Card from "@/components/ui/Card";
@@ -32,7 +32,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { formatMoney, formatQuantity, formatQuantityWithUnit } from "@/lib/utils/numberFormat";
 import EstimatedDeliveryDateField from "@/components/demands/EstimatedDeliveryDateField";
-import { formatEstimatedDeliveryDate } from "@/lib/demands/estimatedDeliveryDate";
+import CompanyResponseCard from "@/components/demands/CompanyResponseCard";
+import { earlierResponses, proposalNumbers, shownResponse } from "@/lib/utils/demandResponses";
 
 interface CompanyProductionOption {
   id: string;
@@ -43,61 +44,11 @@ interface CompanyProductionOption {
   product_id: string;
 }
 
-/**
- * FUN-13 — Présentation d'une réponse selon son statut réel (aucune règle métier nouvelle :
- * simple restitution des statuts existants de demand_responses).
- */
-const PROPOSAL_STATUS_DISPLAY: Record<
-  DemandResponseStatus,
-  {
-    title: string;
-    badge: string;
-    badgeVariant: "forest" | "success" | "warning" | "danger" | "neutral";
-    cardClass: string;
-    showTerms: boolean;
-  }
-> = {
-  proposed: {
-    title: "Proposition Commerciale Transmise",
-    badge: "En attente de validation revendeur",
-    badgeVariant: "forest",
-    cardClass: "border-emerald-200 bg-emerald-50/40",
-    showTerms: true,
-  },
-  accepted: {
-    title: "Proposition Acceptée",
-    badge: "Acceptée par le revendeur",
-    badgeVariant: "success",
-    cardClass: "border-emerald-300 bg-emerald-50/60",
-    showTerms: true,
-  },
-  ordered: {
-    title: "Proposition Convertie en Commande",
-    badge: "Commande créée par le revendeur",
-    badgeVariant: "success",
-    cardClass: "border-emerald-300 bg-emerald-50/60",
-    showTerms: true,
-  },
-  refused: {
-    title: "Demande refusée",
-    badge: "Vous avez refusé cette demande",
-    badgeVariant: "neutral",
-    cardClass: "border-gray-200 bg-gray-50",
-    showTerms: false,
-  },
-  cancelled: {
-    title: "Proposition Annulée",
-    badge: "Proposition annulée",
-    badgeVariant: "danger",
-    cardClass: "border-rose-200 bg-rose-50/40",
-    showTerms: false,
-  },
-};
-
 interface CompanyDemandDetailViewProps {
   demand: DemandItem;
   companyProductions: CompanyProductionOption[];
-  myProposal?: DemandResponseItem | null;
+  /** Réponses de la société à cette demande : l'actuelle et les précédentes (ADR-112). */
+  responses: DemandResponseItem[];
   /** Lot 2C : proposition existante illisible — formulaire de nouvelle proposition bloqué. */
   proposalUnavailable?: boolean;
   /** Lot 2C : productions illisibles — jamais présentées comme « aucune production ». */
@@ -115,7 +66,7 @@ interface CompanyDemandDetailViewProps {
 export default function CompanyDemandDetailView({
   demand,
   companyProductions,
-  myProposal = null,
+  responses,
   proposalUnavailable = false,
   productionsUnavailable = false,
   companyName,
@@ -124,9 +75,16 @@ export default function CompanyDemandDetailView({
 }: CompanyDemandDetailViewProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const [isPending, startTransition] = useTransition();
-  const [currentProposal, setCurrentProposal] = useState<DemandResponseItem | null>(myProposal);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  // Toujours l'état relu par le serveur : après un envoi, l'action rafraîchit la page (ADR-112).
+  const shown = shownResponse(responses);
+  const earlier = earlierResponses(responses);
+  const numbers = proposalNumbers(responses);
+  const isOpen = demand.status === "active";
+  /** Aucune réponse encore, ou la dernière refusée par le revendeur : la société peut proposer. */
+  const awaitsProposal = isOpen && (!shown || shown.status === "cancelled");
 
   // Filtrage strict : seules les productions du même produit que la demande
   const matchingProductions = companyProductions.filter(
@@ -195,30 +153,6 @@ export default function CompanyDemandDetailView({
         setErrorMessage(res.error);
       } else {
         setSuccessMessage("Votre proposition commerciale a été transmise au revendeur avec succès !");
-        const selectedProd = matchingProductions.find((p) => p.id === selectedProductionId);
-        setCurrentProposal({
-          id: "temp-id",
-          demand_id: demand.id,
-          company_id: "my-company",
-          production_id: selectedProductionId,
-          status: "proposed",
-          proposed_quantity: Number(proposedQuantity),
-          unit: selectedProd?.unit || demand.unit,
-          unit_price: Number(unitPrice),
-          currency,
-          message,
-          estimated_delivery_date: deliveryDateToday && estimatedDeliveryDate ? estimatedDeliveryDate : null,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-          production: selectedProd ? {
-            id: selectedProd.id,
-            title: selectedProd.title,
-            main_image_url: "",
-            status: selectedProd.status,
-            expected_quantity: selectedProd.expected_quantity,
-            unit: selectedProd.unit,
-          } : null,
-        });
       }
     });
   };
@@ -393,101 +327,38 @@ export default function CompanyDemandDetailView({
 
         {/* Colonne Droite (1/3) : Formulaire de Proposition ou État Actuel */}
         <div className="space-y-6">
-          {currentProposal ? (
-            (() => {
-              const display =
-                PROPOSAL_STATUS_DISPLAY[currentProposal.status] ?? PROPOSAL_STATUS_DISPLAY.proposed;
-              const hasTerms =
-                display.showTerms &&
-                Number(currentProposal.proposed_quantity) > 0 &&
-                Number(currentProposal.unit_price) > 0;
-              return (
-            <Card className={`p-5 space-y-4 shadow-xs ${display.cardClass}`}>
-              <div className="flex items-center gap-2 text-emerald-950 font-bold text-sm border-b border-emerald-200/60 pb-3">
-                <CheckCircle2 className="w-4 h-4 text-emerald-700" aria-hidden="true" />
-                {display.title}
-              </div>
-
-              <div className="space-y-3 text-xs text-gray-700">
-                {hasTerms && (
-                <>
-                <div className="flex justify-between items-center py-1 border-b border-emerald-100/60">
-                  <span className="text-gray-600">Quantité proposée</span>
-                  <span className="font-bold text-emerald-950">
-                    {formatQuantityWithUnit(currentProposal.proposed_quantity, currentProposal.unit)}
-                  </span>
-                </div>
-
-                <div className="flex justify-between items-center py-1 border-b border-emerald-100/60">
-                  <span className="text-gray-600">Prix unitaire</span>
-                  <span className="font-bold text-emerald-950 text-sm">
-                    {formatMoney(currentProposal.unit_price, currentProposal.currency)}/{currentProposal.unit}
-                  </span>
-                </div>
-
-                <div className="flex justify-between items-center py-1.5 border-b border-emerald-100/60 bg-emerald-100/50 px-2 rounded-lg">
-                  <span className="text-emerald-900 font-semibold text-xs">Montant total</span>
-                  <span className="font-extrabold text-emerald-950 text-sm">
-                    {formatMoney(currentProposal.proposed_quantity * currentProposal.unit_price, currentProposal.currency)}
-                  </span>
-                </div>
-
-                {formatEstimatedDeliveryDate(currentProposal.estimated_delivery_date) && (
-                <div className="flex justify-between items-center py-1 border-b border-emerald-100/60">
-                  <span className="text-gray-600">Livraison estimée</span>
-                  <span className="font-bold text-emerald-950">
-                    {formatEstimatedDeliveryDate(currentProposal.estimated_delivery_date)}
-                  </span>
-                </div>
-                )}
-
-                </>
-                )}
-
-                {!hasTerms && (
-                  <p className="text-xs text-gray-600 leading-relaxed">
-                    {currentProposal.status === "refused"
-                      ? "Aucune proposition n'a été transmise au revendeur pour cette demande."
-                      : "Cette proposition n'est plus active."}
-                  </p>
-                )}
-
-                {hasTerms && currentProposal.production && (
-                  <div className="py-1">
-                    <span className="text-gray-500 text-xs block">Production associée</span>
-                    <span className="font-semibold text-gray-900">
-                      {currentProposal.production.title}
-                    </span>
-                  </div>
-                )}
-
-                {currentProposal.message && (
-                  <div className="p-2.5 rounded-lg bg-white/80 border border-emerald-200/60 text-[11px] text-gray-600 italic">
-                    &ldquo;{currentProposal.message}&rdquo;
-                  </div>
-                )}
-
-                <div className="pt-2 text-center">
-                  <Badge variant={display.badgeVariant} size="md">
-                    {display.badge}
-                  </Badge>
-                </div>
-              </div>
-            </Card>
-              );
-            })()
-          ) : proposalUnavailable ? (
+          {proposalUnavailable ? (
             <DataUnavailableNotice title="Proposition existante non vérifiée">
               Nous n&apos;avons pas pu vérifier si votre société a déjà répondu à cette demande.
               Pour éviter une proposition en double, le formulaire est bloqué : réessayez dans un
               instant.
             </DataUnavailableNotice>
           ) : (
+            <>
+            {shown && (
+              <CompanyResponseCard
+                response={shown}
+                number={numbers.get(shown.id) ?? null}
+                demandUnit={demand.unit}
+                hasHistory={responses.length > 1}
+              />
+            )}
+            {!shown && !isOpen && (
+              <Card className="p-5 text-xs text-gray-600 border-gray-200 bg-gray-50 shadow-xs">
+                Cette demande n&apos;est plus ouverte aux propositions.
+              </Card>
+            )}
+            {awaitsProposal && (
             <Card className="p-5 space-y-4 border-earth-200 bg-white shadow-xs">
               <div className="flex items-center gap-2 text-earth-950 font-bold text-sm border-b border-gray-100 pb-3">
                 <Send className="w-4 h-4 text-earth-800" />
-                Formuler une Proposition
+                {shown ? "Nouvelle proposition" : "Formuler une Proposition"}
               </div>
+              {shown?.reseller_refused_at && (
+                <p className="text-xs text-gray-600 leading-relaxed">
+                  Le revendeur a refusé la précédente, mais sa demande est toujours active : vous pouvez lui en envoyer une autre.
+                </p>
+              )}
 
               {productionsUnavailable ? (
                 <DataUnavailableNotice title="Vos productions sont indisponibles">
@@ -640,6 +511,24 @@ export default function CompanyDemandDetailView({
                 </form>
               )}
             </Card>
+            )}
+            {earlier.length > 0 && (
+              <section className="space-y-3" aria-labelledby="reponses-precedentes">
+                <h2 id="reponses-precedentes" className="text-sm font-bold text-gray-900">
+                  {earlier.length > 1 ? `Réponses précédentes (${earlier.length})` : "Réponse précédente"}
+                </h2>
+                {earlier.map((response) => (
+                  <CompanyResponseCard
+                    key={response.id}
+                    response={response}
+                    number={numbers.get(response.id) ?? null}
+                    demandUnit={demand.unit}
+                    hasHistory
+                  />
+                ))}
+              </section>
+            )}
+            </>
           )}
         </div>
       </div>

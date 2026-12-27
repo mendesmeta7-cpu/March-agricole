@@ -3,8 +3,8 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Building2, Calendar, Megaphone, ShoppingCart, Sparkles, Sprout, Tractor, TrendingUp } from "lucide-react-native";
 
 import { StatusBadge } from "@/components/business";
-import { Chip, CompanyLine, DetailSection, DetailState, MediaImage } from "@/components/reseller";
-import { AppText, Button, InfoRow, Screen, StatusNotice } from "@/components/ui";
+import { Chip, CompanyLine, DetailPage, DetailSection, MediaImage } from "@/components/reseller";
+import { AppText, Button, DetailScreen, InfoRow, StatusNotice, type DetailRefresh } from "@/components/ui";
 import {
   AVAILABILITY_UNKNOWN_LABEL,
   canPlaceOrder,
@@ -13,44 +13,46 @@ import {
   type ProductionDetail,
 } from "@/domain/reseller";
 import { useProduction } from "@/hooks/reseller";
-import { formatDate, formatMoney, formatQuantityWithUnit } from "@/lib/format";
+import { formatDate, formatMoney, formatQuantityWithUnit, unitLabel } from "@/lib/format";
 import { formatSeasonalPeriod } from "@/lib/season";
 import { resellerRoutes } from "@/navigation/resellerRoutes";
 import { PreviewBanner } from "@/preview/PreviewBanner";
 import { colors, emerald, forest, gray, radius, spacing } from "@/theme";
 
-/** Fiche d'une production (page /dashboard/reseller/productions/[id] du Web). */
+/**
+ * Fiche d'une production (page /dashboard/reseller/productions/[id] du Web). Commander, ou à défaut
+ * faire une demande, reste fixé en bas ; le bloc campagne explique ce qui est possible, ou pourquoi non.
+ */
 export default function ResellerProductionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { state, reload } = useProduction(String(id ?? ""));
 
   return (
-    <Screen edges={["bottom"]} scroll>
-      <PreviewBanner />
-      <DetailState
-        state={state}
-        onRetry={reload}
-        unavailableTitle="Production indisponible"
-        notFoundTitle="Production introuvable"
-      >
-        {(production) => <ProductionContent production={production} onRetry={reload} />}
-      </DetailState>
-    </Screen>
+    <DetailPage
+      state={state}
+      onRetry={reload}
+      unavailableTitle="Production indisponible"
+      notFoundTitle="Production introuvable"
+    >
+      {(production, refresh) => <ProductionContent production={production} refresh={refresh} />}
+    </DetailPage>
   );
 }
 
-function ProductionContent({ production, onRetry }: { production: ProductionDetail; onRetry: () => void }) {
+function ProductionContent({ production, refresh }: { production: ProductionDetail; refresh: DetailRefresh }) {
   const planting = formatSeasonalPeriod(production.season.plantingStart, production.season.plantingEnd);
   const harvest = formatSeasonalPeriod(production.season.harvestStart, production.season.harvestEnd);
   const location = joinLocation(production.locationName, production.company.provinceName, production.company.countryName);
 
   return (
-    <>
+    <DetailScreen refresh={refresh} primary={productionAction(production)}>
+      <PreviewBanner />
       <MediaImage
         uri={production.imageUrl}
         label={production.title}
         placeholder="Aucune photo enregistrée"
         style={styles.photo}
+        shortWhenEmpty
       />
       <View style={styles.titleBlock}>
         <View style={styles.badges}>
@@ -65,7 +67,7 @@ function ProductionContent({ production, onRetry }: { production: ProductionDeta
         </AppText>
       </View>
 
-      <CampaignPanel production={production} onRetry={onRetry} />
+      <CampaignPanel production={production} onRetry={refresh.reload} />
 
       <DetailSection title="Présentation de la production" icon={<Sprout size={18} color={forest[700]} />}>
         <AppText variant="small" tone="secondary">
@@ -114,7 +116,49 @@ function ProductionContent({ production, onRetry }: { production: ProductionDeta
         title="Engagement commercial & disponibilité physique"
         description="Cette fiche constitue une déclaration de production. Aucune commande ni réservation directe de stock n'est possible sans campagne active."
       />
-    </>
+    </DetailScreen>
+  );
+}
+
+/** Action fixée en bas : commander si la campagne le permet, sinon la demande, si elle est ouverte. */
+function productionAction(production: ProductionDetail) {
+  const { campaign } = production;
+  if (campaign.state === "open" && canPlaceOrder(campaign.offer.access, campaign.offer.availability)) {
+    return <OrderButton campaignId={campaign.offer.id} />;
+  }
+  // Campagne illisible : le bloc le dit et propose de réessayer ; la demande reste possible (Web).
+  if (!production.demandAllowed) return undefined;
+  return (
+    <DemandButton
+      productionId={production.id}
+      label={campaign.state === "open" ? "Formuler une demande sur ce produit" : "Faire une demande sur cette production"}
+    />
+  );
+}
+
+function OrderButton({ campaignId }: { campaignId: string }) {
+  const router = useRouter();
+  return (
+    <Button
+      label="Commander sur cette production"
+      size="lg"
+      fullWidth
+      leftIcon={<ShoppingCart size={18} color={colors.onPrimary} />}
+      onPress={() => router.push(resellerRoutes.orderForm(campaignId))}
+    />
+  );
+}
+
+function DemandButton({ productionId, label }: { productionId: string; label: string }) {
+  const router = useRouter();
+  return (
+    <Button
+      label={label}
+      size="lg"
+      fullWidth
+      leftIcon={<TrendingUp size={18} color={colors.onPrimary} />}
+      onPress={() => router.push(resellerRoutes.productionDemand(productionId))}
+    />
   );
 }
 
@@ -129,7 +173,7 @@ function SeasonLine({ label, period }: { label: string; period: string }) {
   );
 }
 
-/** Action principale : commander sur la campagne ouverte, ou explication du blocage. */
+/** Ce que la production permet : commander sur la campagne ouverte, faire une demande, ou pourquoi non. */
 function CampaignPanel({ production, onRetry }: { production: ProductionDetail; onRetry: () => void }) {
   const { campaign } = production;
 
@@ -138,7 +182,9 @@ function CampaignPanel({ production, onRetry }: { production: ProductionDetail; 
       <StatusNotice
         variant="unavailable"
         title="Campagne non vérifiée"
-        description="Nous n'avons pas pu vérifier si une campagne est ouverte sur cette production. Réessayez pour voir la campagne et, le cas échéant, commander."
+        description={`Nous n'avons pas pu vérifier si une campagne est ouverte sur cette production. Réessayez pour voir la campagne et, le cas échéant, commander.${
+          production.demandAllowed ? " Vous pouvez tout de même formuler une demande." : ""
+        }`}
         onRetry={onRetry}
       />
     );
@@ -153,31 +199,21 @@ function CampaignPanel({ production, onRetry }: { production: ProductionDetail; 
 
 /**
  * Sans campagne ouverte : demande directe sur la production (lot M5), si le serveur l'autorise
- * (statut « en culture » ou « récoltée » sur le Web).
+ * (statut « en culture » ou « récoltée » sur le Web). Le bouton est fixé en bas de la fiche.
  */
 function DirectDemand({ production }: { production: ProductionDetail }) {
-  const router = useRouter();
-  if (!production.demandAllowed) {
-    return (
-      <View style={[styles.panel, styles.panelQuiet]}>
-        <View style={styles.panelHead}>
-          <TrendingUp size={18} color={emerald[700]} />
-          <AppText variant="label">Demande directe</AppText>
-        </View>
-        <AppText variant="small" tone="secondary">
-          Cette production n'est pas encore ouverte aux demandes.
-        </AppText>
-      </View>
-    );
-  }
   return (
-    <Button
-      label="Faire une demande sur cette production"
-      size="lg"
-      fullWidth
-      leftIcon={<TrendingUp size={18} color={colors.onPrimary} />}
-      onPress={() => router.push(resellerRoutes.productionDemand(production.id))}
-    />
+    <View style={[styles.panel, styles.panelQuiet]}>
+      <View style={styles.panelHead}>
+        <TrendingUp size={18} color={emerald[700]} />
+        <AppText variant="label">Demande directe</AppText>
+      </View>
+      <AppText variant="small" tone="secondary">
+        {production.demandAllowed
+          ? "Vous souhaitez réserver ou acheter une partie de cette récolte ? Transmettez vos volumes cibles et votre province à la société."
+          : "Cette production n'est pas encore ouverte aux demandes."}
+      </AppText>
+    </View>
   );
 }
 
@@ -203,7 +239,7 @@ function OpenCampaign({ offer, production }: { offer: CampaignOffer; production:
         immédiatement.
       </AppText>
       <View style={styles.figures}>
-        <InfoRow label="Prix unitaire" value={`${formatMoney(offer.unitPrice, offer.currency)} / ${offer.unit}`} emphasis />
+        <InfoRow label="Prix unitaire" value={`${formatMoney(offer.unitPrice, offer.currency)} / ${unitLabel(offer.unit)}`} emphasis />
         <InfoRow
           label="Stock disponible"
           value={availability.known ? formatQuantityWithUnit(availability.quantity, offer.unit) : AVAILABILITY_UNKNOWN_LABEL}
@@ -218,15 +254,7 @@ function OpenCampaign({ offer, production }: { offer: CampaignOffer; production:
         ) : null}
       </View>
 
-      {orderable ? (
-        <Button
-          label="Commander sur cette production"
-          size="lg"
-          fullWidth
-          leftIcon={<ShoppingCart size={18} color={colors.onPrimary} />}
-          onPress={() => router.push(resellerRoutes.orderForm(offer.id))}
-        />
-      ) : access.isEligible && !availability.known && access.reason !== "DESTINATION_DEADLINE_EXPIRED" && access.reason !== "CAMPAIGN_NOT_OPEN" ? (
+      {orderable ? null : access.isEligible && !availability.known && access.reason !== "DESTINATION_DEADLINE_EXPIRED" && access.reason !== "CAMPAIGN_NOT_OPEN" ? (
         <StatusNotice
           appear={false}
           variant="unavailable"
@@ -266,9 +294,10 @@ function OpenCampaign({ offer, production }: { offer: CampaignOffer; production:
         />
       )}
 
-      {production.demandAllowed ? (
+      {/* Commande impossible : la demande devient l'action principale, fixée en bas de la fiche. */}
+      {production.demandAllowed && orderable ? (
         <Button
-          label={access.isEligible ? "Ou formuler une demande spécifique" : "Formuler une demande sur ce produit"}
+          label="Ou formuler une demande spécifique"
           variant="ghost"
           fullWidth
           leftIcon={<TrendingUp size={16} color={forest[700]} />}

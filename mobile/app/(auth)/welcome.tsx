@@ -6,7 +6,7 @@ import { AppVersionLine } from "@/components/app/AppVersionLine";
 import { AppText, BrandLogo, Button, Screen } from "@/components/ui";
 import { enterPreview, PREVIEW_AVAILABLE } from "@/preview/store";
 import { useSession } from "@/session/SessionProvider";
-import { colors, forest, gray, spacing } from "@/theme";
+import { colors, fontSize, fontWeight, forest, gray, spacing } from "@/theme";
 
 /**
  * Accueil (écran d'ouverture sans session) : textes et actions du haut de la page d'accueil du Web
@@ -92,7 +92,7 @@ export default function WelcomeScreen() {
 
 const styles = StyleSheet.create({
   hero: { alignItems: "center", gap: spacing.lg, paddingTop: spacing.xl },
-  title: { color: forest[950], fontSize: 32, lineHeight: 40, fontWeight: "800" },
+  title: { color: forest[950], fontSize: fontSize.hero, lineHeight: 40, fontWeight: fontWeight.extrabold },
   description: { color: forest[900], opacity: 0.8 },
   actions: { gap: spacing.md, marginTop: spacing.lg },
   footer: { marginTop: spacing.xl },

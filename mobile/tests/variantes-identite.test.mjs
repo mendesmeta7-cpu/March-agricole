@@ -40,9 +40,10 @@ test("identités décidées : identifiants, noms, schémas et versions distincts
   assert.deepEqual([essai.name, production.name], ["Radiza Essai", "Radiza"]);
   for (const field of ["applicationId", "name", "scheme", "supabaseOrigin", "webOrigin"]) assert.notEqual(essai[field], production[field], field);
   // Numéro Android : 1 de plus à chaque APK diffusé, pour l'application concernée seulement.
-  assert.deepEqual([essai.versionCode, production.versionCode], [3, 1]);
+  // Essai : 0.3.0 (4), chantier de modernisation (ADR-110) ; production inchangée.
+  assert.deepEqual([essai.versionCode, production.versionCode], [4, 1]);
+  assert.deepEqual([essai.version, production.version], ["0.3.0", "0.2.0"]);
   for (const d of [essai, production]) {
-    assert.equal(d.version, "0.2.0");
     assert.match(d.applicationId, /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/);
     assert.match(d.supabaseOrigin, /^https:\/\/[a-z]{20}\.supabase\.co$/);
   }

@@ -8,12 +8,14 @@ import {
   useWindowDimensions,
   View,
   type LayoutChangeEvent,
+  type ViewInstance,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { X } from "lucide-react-native";
 
+import { useKeyboardOverlap } from "@/hooks/useKeyboardOverlap";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import { colors, motion, spacing, touchTarget } from "@/theme";
+import { colors, motion, radius, shadow, spacing, touchTarget } from "@/theme";
 import { AppText } from "./AppText";
 import { PressableScale } from "./PressableScale";
 
@@ -23,6 +25,11 @@ export interface BottomSheetProps {
   title: string;
   description?: string;
   children: ReactNode;
+  /**
+   * Résultat de l'action, un échec surtout : fixé juste au-dessus des boutons. Dans le contenu, il pouvait
+   * rester hors de vue sur un petit écran, et l'appui semblait sans effet.
+   */
+  notice?: ReactNode;
   /** Actions fixées en bas de la feuille (toujours visibles, même si le contenu défile). */
   footer?: ReactNode;
 }
@@ -41,8 +48,11 @@ const MAX_HEIGHT_RATIO = 0.92;
  * Fermeture : bouton « Fermer le panneau », appui sur le fond, ou bouton Retour d'Android.
  * La montée part de la hauteur réelle de la feuille, mesurée avant le premier mouvement : la
  * feuille ne saute pas, quelle que soit la longueur de son contenu.
+ *
+ * Clavier ouvert (saisie dans la feuille) : la feuille remonte au-dessus de lui et se réduit à la
+ * place restante ; son contenu défile, ses actions restent visibles.
  */
-export function BottomSheet({ visible, onClose, title, description, children, footer }: BottomSheetProps) {
+export function BottomSheet({ visible, onClose, title, description, children, notice, footer }: BottomSheetProps) {
   const reduced = useReducedMotion();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
@@ -55,6 +65,8 @@ export function BottomSheet({ visible, onClose, title, description, children, fo
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
   const running = useRef<Animated.CompositeAnimation | null>(null);
+  const root = useRef<ViewInstance>(null);
+  const keyboard = useKeyboardOverlap(root, mounted);
 
   const play = useCallback(
     (open: boolean) => {
@@ -123,7 +135,7 @@ export function BottomSheet({ visible, onClose, title, description, children, fo
       navigationBarTranslucent
       onRequestClose={onClose}
     >
-      <View style={styles.root}>
+      <View ref={root} style={[styles.root, { paddingBottom: keyboard.overlap }]}>
         <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: backdrop }]}>
           <Pressable
             style={StyleSheet.absoluteFill}
@@ -138,7 +150,12 @@ export function BottomSheet({ visible, onClose, title, description, children, fo
           onLayout={onSheetLayout}
           style={[
             styles.sheet,
-            { maxHeight: windowHeight * MAX_HEIGHT_RATIO, paddingBottom: Math.max(insets.bottom, spacing.lg) },
+            {
+              maxHeight: keyboard.visible
+                ? windowHeight - keyboard.overlap - insets.top - spacing.sm
+                : windowHeight * MAX_HEIGHT_RATIO,
+              paddingBottom: keyboard.visible ? spacing.md : Math.max(insets.bottom, spacing.lg),
+            },
             sheetMotion,
           ]}
         >
@@ -173,6 +190,7 @@ export function BottomSheet({ visible, onClose, title, description, children, fo
             {children}
           </ScrollView>
 
+          {notice ? <View style={styles.notice}>{notice}</View> : null}
           {footer ? <View style={styles.footer}>{footer}</View> : null}
         </Animated.View>
       </View>
@@ -185,14 +203,10 @@ const styles = StyleSheet.create({
   backdrop: { backgroundColor: colors.backdrop },
   sheet: {
     backgroundColor: colors.surface,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
     paddingTop: spacing.sm,
-    shadowColor: "#000",
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: -4 },
-    elevation: 16,
+    ...shadow.sheet,
   },
   header: {
     flexDirection: "row",
@@ -208,6 +222,7 @@ const styles = StyleSheet.create({
   close: { width: touchTarget, height: touchTarget, alignItems: "center", justifyContent: "center" },
   body: { flexGrow: 0, flexShrink: 1 },
   bodyContent: { padding: spacing.lg, gap: spacing.lg },
+  notice: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   footer: {
     flexDirection: "row",
     gap: spacing.sm,

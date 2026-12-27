@@ -242,7 +242,7 @@ test("fiche d'une demande du marché : réponse illisible = proposition bloquée
     demands: [{ data: { ...marketRow("dm-2"), target_company: { id: COMPANY, name: "Société d'essai" } }, error: null }, { data: null, error: null }],
     companies: [{ data: { id: COMPANY, name: "Société d'essai" }, error: null }],
     productions: [{ data: [], error: null }],
-    demand_responses: [networkError],
+    demand_responses: [networkError, { data: [], error: null }],
     resellers: [{ data: { business_name: "Revendeur d'essai", reseller_type: "retailer", city: "Ville R" }, error: null }],
   } });
   const svc = marketMod.createSupabaseMarketDemandService(f.client);
@@ -251,9 +251,9 @@ test("fiche d'une demande du marché : réponse illisible = proposition bloquée
   assert.equal(d.demand.myResponse, null);
   assert.deepEqual(d.reseller, { businessName: "Revendeur d'essai", resellerType: "retailer", city: "Ville R" });
   assert.equal(selectOf(f, "resellers"), "business_name, reseller_type, city", "aucune coordonnée du revendeur");
-  assert.deepEqual(opsOf(f, "demand_responses").slice(2), [["eq", "demand_id", "dm-2"], ["eq", "company_id", COMPANY], ["maybeSingle"]]);
+  assert.deepEqual(opsOf(f, "demand_responses").slice(2), [["eq", "demand_id", "dm-2"], ["eq", "company_id", COMPANY]], "toutes ses réponses, jamais celles d'une autre société");
   assert.deepEqual(d.productions, [], "lue et vide : liste vide (≠ null)");
-  assert.equal((await svc.getDemand("dm-absente")).error.code, "NOT_FOUND");
+  assert.equal((await svc.getDemand("dm-absente")).error.code, "NOT_FOUND", "demande illisible, et aucune réponse de la société");
 });
 
 test("composition : les cinq contrats de lecture sont branchés quand l'application est configurée", () => {

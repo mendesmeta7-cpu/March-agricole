@@ -107,12 +107,12 @@ const styles = StyleSheet.create({
   radio: {
     width: 22,
     height: 22,
-    borderRadius: 11,
+    borderRadius: radius.full,
     borderWidth: 2,
     borderColor: gray[400],
     alignItems: "center",
     justifyContent: "center",
   },
-  dot: { width: 10, height: 10, borderRadius: 5 },
+  dot: { width: 10, height: 10, borderRadius: radius.full },
   texts: { flex: 1, gap: 2 },
 });

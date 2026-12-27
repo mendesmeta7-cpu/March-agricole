@@ -62,6 +62,11 @@ test("unités : pluriel français à partir de 2, abréviations invariables", ()
   assert.equal(unitLabel("caisses", 40), "caisses");
   assert.equal(unitLabel("bottillon", 40), "bottillon");
   assert.equal(unitLabel(null, 4), "");
+  // Clés du référentiel national : lisibles à l'écran ; une saisie libre reste telle quelle.
+  assert.equal(unitLabel("sac_50kg"), "sac de 50 kg");
+  assert.equal(formatQuantityWithUnit(40, "sac_50kg"), "40 sacs de 50 kg");
+  assert.equal(formatQuantityWithUnit(1, "sac_100kg"), "1 sac de 100 kg");
+  assert.equal(formatQuantityWithUnit(40, "sac 50kg"), "40 sac 50kg");
 });
 
 test("quantité et unité", () => {

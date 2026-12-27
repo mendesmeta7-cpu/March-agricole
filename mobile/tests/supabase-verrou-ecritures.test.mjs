@@ -65,10 +65,11 @@ test("porte G2 : politique figée, aucune écriture ouverte (tables, fonctions, 
   assert.ok(Object.isFrozen(p) && Object.isFrozen(p.rpc) && Object.isFrozen(p.tables) && Object.isFrozen(p.auth));
 });
 
-test("fonctions de lecture transmises : exactement cinq, toutes employées par le mobile, aucune écriture dans leur définition", () => {
+test("fonctions de lecture transmises : exactement six, toutes employées par le mobile, aucune écriture dans leur définition", () => {
   // company_local_today (045, MP-1) ajoutée le 2026-12-19 ; la 045 est appliquée en production depuis le 2026-12-21 (P2, ADR-108).
   // auth_user_has_password (AUTH-6, déjà en production) ajoutée le 2026-12-19 : changement du mot de passe.
-  assert.deepEqual([...gate.READ_ONLY_RPCS].sort(), ["auth_user_has_password", "company_local_today", "get_campaigns_available_quantity", "get_productions_campaign_availability", "lookup_order_for_delivery"]);
+  // company_demand_trend (050, en production depuis P2) ajoutée par l'ADR-110 : graphique du tableau de bord Société.
+  assert.deepEqual([...gate.READ_ONLY_RPCS].sort(), ["auth_user_has_password", "company_demand_trend", "company_local_today", "get_campaigns_available_quantity", "get_productions_campaign_availability", "lookup_order_for_delivery"]);
   const code = serviceFiles.map((f) => read(`../src/services/supabase/${f}`)).join("\n");
   // Migrations appliquées, puis migrations préparées (supabase/pending/, hors retours arrière) : la dernière définition l'emporte.
   const dirs = [new URL("../../supabase/migrations/", import.meta.url), new URL("../../supabase/pending/", import.meta.url)];
@@ -112,8 +113,12 @@ test("chaque fonction SQL appelée par le mobile est classée : lecture transmis
     "create_production_demand",
     "notify_reseller_of_demand_response",
     "notify_resellers_on_campaign_opened",
+    // ADR-110, migrations 054 et 055 : refus d'une proposition, téléphones à prévenir.
+    "refuse_demand_response",
+    "register_push_device",
     "reopen_campaign",
     "request_account_deletion",
+    "unregister_push_device",
     "update_campaign_with_destinations",
     "update_demand",
     "update_destination_arrival_date",
@@ -146,7 +151,8 @@ test("client verrouillé : lectures transmises telles quelles ; écritures refus
   const blocked = [
     await db.from("notifications").update({ read_at: "2026-12-12T00:00:00Z" }).eq("id", "n-1").eq("user_id", USER),
     await db.from("orders").insert({ id: "x" }),
-    await db.from("demand_responses").upsert({ demand_id: DEMAND }, { onConflict: "demand_id,company_id" }).select("id").single(),
+    await db.from("demand_responses").insert({ demand_id: DEMAND }).select("id").single(),
+    await db.from("demand_responses").update({ status: "refused" }).eq("id", "r-1").select("id").single(),
     await db.from("companies").update({ city: "x" }).eq("id", COMPANY).select("id"),
     await db.from("demands").delete().eq("id", DEMAND),
     await db.rpc("create_order_with_reservation", { p_campaign_id: "c-1" }),
@@ -236,6 +242,7 @@ test("services Société : statut et livraison des commandes, refus et propositi
     productions: many({ data: { id: PRODUCTION, product_id: "pr-1", unit: "tonne", company_id: COMPANY }, error: null }),
     demands: many({ data: { id: DEMAND, product_id: "pr-1" }, error: null }),
     campaigns: many({ data: { id: "camp-1", status: "active", production: { status: "harvested" } }, error: null }),
+    demand_responses: many({ data: [], error: null }),
     "rpc:lookup_order_for_delivery": [{ data: [], error: null }],
   } });
   const s = gatedServices(f);

@@ -57,9 +57,9 @@ export function CancelOrderSheet({ order, visible, onClose, onCancelled }: Cance
         if (!sending) onClose();
       }}
       title="Annuler cette commande ?"
+      notice={error ? <StatusNotice variant={error.variant} title={error.title} description={error.description} /> : null}
       footer={
         <View style={styles.actions}>
-          <Button label="Conserver la commande" variant="outline" fullWidth disabled={sending} onPress={onClose} />
           <Button
             label="Confirmer l'annulation"
             variant="danger"
@@ -68,6 +68,7 @@ export function CancelOrderSheet({ order, visible, onClose, onCancelled }: Cance
             loadingLabel="Annulation en cours..."
             onPress={() => void confirm()}
           />
+          <Button label="Conserver la commande" variant="outline" fullWidth disabled={sending} onPress={onClose} />
         </View>
       }
     >
@@ -80,7 +81,6 @@ export function CancelOrderSheet({ order, visible, onClose, onCancelled }: Cance
         {formatQuantityWithUnit(order.quantity, order.unit)} réservés pour les remettre en stock disponible sur votre
         campagne.
       </AppText>
-      {error ? <StatusNotice variant={error.variant} title={error.title} description={error.description} /> : null}
     </BottomSheet>
   );
 }

@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { Alert, ScrollView, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
+import { StyleSheet, View } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Bell, CalendarClock } from "lucide-react-native";
 
 import { DetailState } from "@/components/reseller";
-import { AppText, Button, StatusNotice, TextField } from "@/components/ui";
+import { AppText, Button, DateField, FormScreen, FormTitle, Screen, StatusNotice, showToast } from "@/components/ui";
 import {
   POSTPONE_TEXTS,
   WIZARD_ERRORS,
@@ -18,12 +17,13 @@ import {
 import { parseDateInput, toDateInput } from "@/domain/validation/demand";
 import { haptics } from "@/haptics";
 import { useCompanyCampaign } from "@/hooks/company";
+import { useDirtyForm } from "@/hooks/useLeaveGuard";
 import { formatDate } from "@/lib/format";
 import { UNEXPECTED_ERROR } from "@/lib/resource";
 import { PreviewBanner } from "@/preview/PreviewBanner";
 import type { Result, ServerMessage, ServiceError } from "@/services";
 import { useServices } from "@/services/useServices";
-import { amber, colors, radius, spacing } from "@/theme";
+import { amber, radius, spacing } from "@/theme";
 
 /**
  * Report des dates d'une destination (fenêtre « Reporter la date d'arrivée » de
@@ -36,39 +36,32 @@ export default function PostponeDestinationScreen() {
 
   if (state.status === "success") {
     const dest = state.data.destinations.find((d) => d.id === destination);
+    if (dest && campaignActions(state.data).canPostpone) return <PostponeForm campaign={state.data} destination={dest} />;
     return (
-      <SafeAreaView edges={["bottom"]} style={styles.fill}>
-        {dest && campaignActions(state.data).canPostpone ? (
-          <PostponeForm campaign={state.data} destination={dest} />
-        ) : (
-          <ScrollView contentContainerStyle={styles.content}>
-            <PreviewBanner />
-            <StatusNotice
-              variant="info"
-              title={POSTPONE_TEXTS.title}
-              description={dest ? POSTPONE_TEXTS.failed : POSTPONE_TEXTS.notFound}
-              appear={false}
-            />
-          </ScrollView>
-        )}
-      </SafeAreaView>
+      <Screen edges={["bottom"]} scroll>
+        <PreviewBanner />
+        <StatusNotice
+          variant="info"
+          title={POSTPONE_TEXTS.title}
+          description={dest ? POSTPONE_TEXTS.failed : POSTPONE_TEXTS.notFound}
+          appear={false}
+        />
+      </Screen>
     );
   }
   return (
-    <SafeAreaView edges={["bottom"]} style={styles.fill}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <PreviewBanner />
-        <DetailState
-          state={state}
-          onRetry={reload}
-          unavailableTitle="Campagne indisponible"
-          notFoundTitle="Campagne introuvable"
-          notFoundDescription="Cette campagne n'existe pas ou n'appartient pas à votre société."
-        >
-          {() => null}
-        </DetailState>
-      </ScrollView>
-    </SafeAreaView>
+    <Screen edges={["bottom"]} scroll>
+      <PreviewBanner />
+      <DetailState
+        state={state}
+        onRetry={reload}
+        unavailableTitle="Campagne indisponible"
+        notFoundTitle="Campagne introuvable"
+        notFoundDescription="Cette campagne n'existe pas ou n'appartient pas à votre société."
+      >
+        {() => null}
+      </DetailState>
+    </Screen>
   );
 }
 
@@ -76,26 +69,24 @@ function PostponeForm({ campaign, destination }: { campaign: CompanyCampaignItem
   const router = useRouter();
   const services = useServices();
   const city = destination.cityName;
+  const today = todayUtc();
   const [arrivalText, setArrivalText] = useState(toDateInput(destination.expectedArrivalDate));
   const [deadlineText, setDeadlineText] = useState(toDateInput(destination.orderDeadlineDate));
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ arrival?: string; deadline?: string }>({});
   const [submitError, setSubmitError] = useState<ServiceError | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [dirty, setDirty] = useState(false);
-
-  const disablePrevention = usePreventRemove(dirty, ({ repeat }) => {
-    Alert.alert("Abandonner le report ?", "Les dates ne sont pas enregistrées : votre saisie sera perdue.", [
-      { text: "Continuer la saisie", style: "cancel" },
-      {
-        text: "Abandonner",
-        style: "destructive",
-        onPress: () => {
-          setDirty(false);
-          repeat();
-        },
-      },
-    ]);
+  const [attempt, setAttempt] = useState(0);
+  const { touch, release } = useDirtyForm({
+    title: "Abandonner le report ?",
+    message: "Les dates ne sont pas enregistrées : votre saisie sera perdue.",
+    confirmLabel: "Abandonner le report",
   });
+
+  const reject = (next: { arrival?: string; deadline?: string }) => {
+    setErrors(next);
+    setAttempt((n) => n + 1);
+    haptics.warning();
+  };
 
   const submit = async () => {
     if (submitting) return;
@@ -103,18 +94,19 @@ function PostponeForm({ campaign, destination }: { campaign: CompanyCampaignItem
     const arrival = parseDateInput(arrivalText);
     const deadline = parseDateInput(deadlineText);
     if (!arrival.ok || !deadline.ok) {
-      setError(WIZARD_ERRORS.invalidDate);
-      haptics.warning();
+      reject({
+        arrival: arrival.ok ? undefined : WIZARD_ERRORS.invalidDate,
+        deadline: deadline.ok ? undefined : WIZARD_ERRORS.invalidDate,
+      });
       return;
     }
-    const message = validatePostpone(arrival.value, deadline.value, todayUtc());
+    const message = validatePostpone(arrival.value, deadline.value, today);
     if (message) {
-      setError(message);
-      haptics.warning();
+      reject(message === POSTPONE_TEXTS.deadlinePast ? { deadline: message } : { arrival: message });
       return;
     }
     if (!arrival.value) return;
-    setError(null);
+    setErrors({});
     setSubmitting(true);
     let result: Result<ServerMessage>;
     try {
@@ -125,9 +117,8 @@ function PostponeForm({ campaign, destination }: { campaign: CompanyCampaignItem
     setSubmitting(false);
     if (result.ok) {
       haptics.success();
-      setDirty(false);
-      disablePrevention();
-      Alert.alert(POSTPONE_TEXTS.success, result.data.message || POSTPONE_TEXTS.successDescription(city));
+      release();
+      showToast({ title: POSTPONE_TEXTS.success, description: result.data.message || POSTPONE_TEXTS.successDescription(city) });
       router.back();
       return;
     }
@@ -137,72 +128,18 @@ function PostponeForm({ campaign, destination }: { campaign: CompanyCampaignItem
   };
 
   return (
-    <>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <PreviewBanner />
-        <View style={styles.titleBlock}>
-          <AppText variant="title" accessibilityRole="header">
-            {POSTPONE_TEXTS.title}
-          </AppText>
-          <AppText variant="small" tone="muted">
-            {campaign.title} · {city}
-          </AppText>
-          <AppText variant="caption" tone="secondary">
-            {POSTPONE_TEXTS.current(formatDate(destination.expectedArrivalDate, "long"))}
-          </AppText>
-        </View>
-        <TextField
-          label={POSTPONE_TEXTS.arrival}
-          required
-          placeholder="JJ/MM/AAAA"
-          keyboardType="numbers-and-punctuation"
-          value={arrivalText}
-          onChangeText={(v) => {
-            setArrivalText(v);
-            if (!dirty) setDirty(true);
-          }}
-          editable={!submitting}
-        />
-        <TextField
-          label={POSTPONE_TEXTS.deadline}
-          optional
-          placeholder="JJ/MM/AAAA"
-          keyboardType="numbers-and-punctuation"
-          helper={POSTPONE_TEXTS.deadlineHelper(city)}
-          value={deadlineText}
-          onChangeText={(v) => {
-            setDeadlineText(v);
-            if (!dirty) setDirty(true);
-          }}
-          editable={!submitting}
-        />
-        <View style={styles.impact}>
-          <AppText variant="label" style={{ color: amber[900] }}>
-            {POSTPONE_TEXTS.impactTitle}
-          </AppText>
-          <View style={styles.row}>
-            <CalendarClock size={14} color={amber[800]} />
-            <AppText variant="caption" style={[styles.flex, { color: amber[900] }]}>
-              {POSTPONE_TEXTS.impactDates(city)}
-            </AppText>
-          </View>
-          <View style={styles.row}>
-            <Bell size={14} color={amber[800]} />
-            <AppText variant="caption" style={[styles.flex, { color: amber[900] }]}>
-              {POSTPONE_TEXTS.impactNotify}
-            </AppText>
-          </View>
-        </View>
-        {error ? <StatusNotice variant="error" title={POSTPONE_TEXTS.failed} description={error} /> : null}
-        {submitError ? (
+    <FormScreen
+      errorKey={attempt}
+      notice={
+        submitError ? (
           <StatusNotice
             variant={submitError.code === "NOT_CONNECTED" ? "notConnected" : "error"}
             title={POSTPONE_TEXTS.failed}
             description={submitError.message}
           />
-        ) : null}
-      </ScrollView>
-      <View style={styles.footer}>
+        ) : null
+      }
+      primary={
         <Button
           label={POSTPONE_TEXTS.submit}
           size="lg"
@@ -212,18 +149,67 @@ function PostponeForm({ campaign, destination }: { campaign: CompanyCampaignItem
           disabled={!arrivalText.trim()}
           onPress={() => void submit()}
         />
+      }
+      secondary={
         <Button label="Annuler" variant="ghost" fullWidth disabled={submitting} onPress={() => router.back()} />
+      }
+    >
+      <PreviewBanner />
+      <FormTitle title={POSTPONE_TEXTS.title} description={`${campaign.title} · ${city}`} />
+      <DateField
+        label={POSTPONE_TEXTS.arrival}
+        required
+        helper={POSTPONE_TEXTS.current(formatDate(destination.expectedArrivalDate, "long"))}
+        error={errors.arrival}
+        value={arrivalText}
+        onChangeText={(v) => {
+          setArrivalText(v);
+          setErrors((e) => ({ ...e, arrival: undefined }));
+          touch();
+        }}
+        min={today}
+        today={today}
+        disabled={submitting}
+      />
+      <DateField
+        label={POSTPONE_TEXTS.deadline}
+        optional
+        helper={POSTPONE_TEXTS.deadlineHelper(city)}
+        error={errors.deadline}
+        value={deadlineText}
+        onChangeText={(v) => {
+          setDeadlineText(v);
+          setErrors((e) => ({ ...e, deadline: undefined }));
+          touch();
+        }}
+        min={today}
+        today={today}
+        disabled={submitting}
+      />
+      <View style={styles.impact}>
+        <AppText variant="label" style={{ color: amber[900] }}>
+          {POSTPONE_TEXTS.impactTitle}
+        </AppText>
+        <View style={styles.row}>
+          <CalendarClock size={14} color={amber[800]} />
+          <AppText variant="caption" style={[styles.flex, { color: amber[900] }]}>
+            {POSTPONE_TEXTS.impactDates(city)}
+          </AppText>
+        </View>
+        <View style={styles.row}>
+          <Bell size={14} color={amber[800]} />
+          <AppText variant="caption" style={[styles.flex, { color: amber[900] }]}>
+            {POSTPONE_TEXTS.impactNotify}
+          </AppText>
+        </View>
       </View>
-    </>
+    </FormScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg },
   flex: { flex: 1 },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  titleBlock: { gap: spacing.xs },
   impact: {
     gap: spacing.xs,
     padding: spacing.md,
@@ -231,14 +217,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: amber[200],
     backgroundColor: amber[50],
-  },
-  footer: {
-    gap: spacing.xs,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.surface,
   },
 });

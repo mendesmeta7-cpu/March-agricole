@@ -1,17 +1,18 @@
+import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import { Archive, Layers, Lock, Pencil, RotateCcw, Scale, Trash2 } from "lucide-react-native";
 
 import { Chip, MediaImage } from "@/components/reseller";
 import { AppText, Button, Card } from "@/components/ui";
 import { CATALOG_TEXTS, productDisplayName, productUnitLabel, type CompanyProductItem } from "@/domain/companyCatalog";
-import { formatQuantity } from "@/lib/format";
+import { formatQuantityWithUnit } from "@/lib/format";
 import { colors, emerald, forest, gray, radius, spacing } from "@/theme";
 
 export interface CompanyProductCardProps {
   item: CompanyProductItem;
-  onEdit: () => void;
-  onToggle: () => void;
-  onDelete: () => void;
+  onEdit: (item: CompanyProductItem) => void;
+  onToggle: (item: CompanyProductItem) => void;
+  onDelete: (item: CompanyProductItem) => void;
   /** Envoi en cours pour ce produit. */
   busy: boolean;
   /** Un autre envoi est en cours : actions désactivées. */
@@ -23,12 +24,12 @@ export interface CompanyProductCardProps {
  * référentiel), nom et dénomination, catégorie, statut, unité, productions rattachées et volume
  * déclaré par unité, puis « Modifier », « Archiver » ou « Réactiver », « Supprimer ».
  */
-export function CompanyProductCard({ item, onEdit, onToggle, onDelete, busy, disabled }: CompanyProductCardProps) {
+export const CompanyProductCard = memo(function CompanyProductCard({ item, onEdit, onToggle, onDelete, busy, disabled }: CompanyProductCardProps) {
   const name = productDisplayName(item);
   const unit = productUnitLabel(item.unit) || productUnitLabel(item.product.defaultUnit) || "—";
   const volume = item.declaredVolumeByUnit
     .filter((u) => u.total !== 0)
-    .map((u) => `${formatQuantity(u.total)} ${u.unitLabel}`)
+    .map((u) => formatQuantityWithUnit(u.total, u.unitLabel))
     .join(" · ");
   const status = item.isActive ? CATALOG_TEXTS.active : CATALOG_TEXTS.inactive;
 
@@ -48,7 +49,7 @@ export function CompanyProductCard({ item, onEdit, onToggle, onDelete, busy, dis
               {name}
             </AppText>
             {item.customName ? (
-              <AppText variant="caption" tone="muted" numberOfLines={1}>
+              <AppText variant="caption" tone="muted" numberOfLines={2}>
                 {CATALOG_TEXTS.catalogRef} {item.product.name}
               </AppText>
             ) : null}
@@ -116,18 +117,19 @@ export function CompanyProductCard({ item, onEdit, onToggle, onDelete, busy, dis
           </AppText>
         ) : null}
 
+        {/* « Supprimer » sur sa ligne : à trois sur une ligne, les libellés touchaient les bords. */}
         <View style={styles.actions}>
-          <View style={styles.flex}>
+          <View style={styles.action}>
             <Button
               label={CATALOG_TEXTS.edit}
               variant="secondary"
               fullWidth
               disabled={disabled}
               leftIcon={<Pencil size={16} color={forest[700]} />}
-              onPress={onEdit}
+              onPress={() => onEdit(item)}
             />
           </View>
-          <View style={styles.flex}>
+          <View style={styles.action}>
             <Button
               label={item.isActive ? CATALOG_TEXTS.archive : CATALOG_TEXTS.reactivate}
               variant="outline"
@@ -138,22 +140,25 @@ export function CompanyProductCard({ item, onEdit, onToggle, onDelete, busy, dis
                 item.isActive ? <Archive size={16} color={colors.text} /> : <RotateCcw size={16} color={colors.text} />
               }
               accessibilityHint={item.isActive ? "Archiver ce produit" : "Réactiver ce produit"}
-              onPress={onToggle}
+              onPress={() => onToggle(item)}
             />
           </View>
-          <Button
-            label={CATALOG_TEXTS.remove}
-            variant="ghost"
-            disabled={disabled}
-            leftIcon={<Trash2 size={16} color={colors.danger} />}
-            accessibilityHint="Supprimer ce produit de la société"
-            onPress={onDelete}
-          />
+          <View style={styles.remove}>
+            <Button
+              label={CATALOG_TEXTS.remove}
+              variant="ghost"
+              fullWidth
+              disabled={disabled}
+              leftIcon={<Trash2 size={16} color={colors.danger} />}
+              accessibilityHint="Supprimer ce produit de la société"
+              onPress={() => onDelete(item)}
+            />
+          </View>
         </View>
       </View>
     </Card>
   );
-}
+});
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
@@ -200,5 +205,7 @@ const styles = StyleSheet.create({
     borderColor: gray[200],
     backgroundColor: gray[50],
   },
-  actions: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  action: { flexGrow: 1, flexBasis: "40%" },
+  remove: { flexBasis: "100%" },
 });

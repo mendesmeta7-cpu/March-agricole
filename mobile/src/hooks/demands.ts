@@ -12,9 +12,13 @@ export function useMyDemands() {
   return useResource(() => services.demands.listMine(), [services]);
 }
 
-export function useMyDemand(demandId: string) {
+/** `byProposal` : la demande est désignée par une de ses propositions (notification suivie, ADR-110). */
+export function useMyDemand(id: string, byProposal = false) {
   const services = useServices();
-  return useResource(() => services.demands.getMine(demandId), [services, demandId]);
+  return useResource(
+    () => (byProposal ? services.demands.getMineByProposal(id) : services.demands.getMine(id)),
+    [services, id, byProposal]
+  );
 }
 
 /** Catalogue, pays, provinces, sociétés et territoire du revendeur pour les formulaires. */

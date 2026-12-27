@@ -15,9 +15,11 @@ export type NotificationType =
   | "DEMANDE_REFUSEE"
   | "CAMPAGNE_OUVERTE"
   | "COMMANDE_CREEE"
+  | "COMMANDE_LIVREE"
   | "DEMANDE_GENERALE_RECUE"
   | "DEMANDE_PRODUCTION_RECUE"
-  | "DATE_ARRIVEE_MODIFIEE";
+  | "DATE_ARRIVEE_MODIFIEE"
+  | "DESTINATION_FERMEE";
 
 export interface ResellerNotification {
   id: string;
@@ -32,6 +34,12 @@ export interface ResellerNotification {
   createdAt: string;
 }
 
+/** Ce qu'il faut pour ouvrir la page d'une notification, lue dans la liste ou touchée sur le téléphone. */
+export type NotificationTarget = Pick<
+  ResellerNotification,
+  "type" | "relatedEntityType" | "relatedEntityId" | "actionUrl"
+>;
+
 // ─── Onglets et compteurs ─────────────────────────────────────────────────────
 
 export type NotificationFilter = "ALL" | "UNREAD" | "DEMANDS" | "CAMPAIGNS" | "ORDERS";
@@ -45,7 +53,16 @@ export const NOTIFICATION_FILTER_LABELS: Record<NotificationFilter, string> = {
 };
 
 const DEMAND_TYPES = ["DEMANDE_REPONSE", "DEMANDE_ACCEPTEE", "DEMANDE_REFUSEE"];
-const ORDER_TYPES = ["COMMANDE_CREEE", "DATE_ARRIVEE_MODIFIEE"];
+/**
+ * Livraison et offre fermée concernent une commande du revendeur : sur mobile, elles sont rangées avec
+ * les commandes et nommées (ADR-110). Le Web les laisse sous « Notification », hors des onglets.
+ */
+export const ORDER_NOTIFICATION_TYPES: readonly string[] = [
+  "COMMANDE_CREEE",
+  "DATE_ARRIVEE_MODIFIEE",
+  "COMMANDE_LIVREE",
+  "DESTINATION_FERMEE",
+];
 
 export const isUnread = (n: Pick<ResellerNotification, "readAt">): boolean => !n.readAt;
 
@@ -60,7 +77,7 @@ export function notificationMatchesFilter(n: ResellerNotification, filter: Notif
     case "CAMPAIGNS":
       return n.type === "CAMPAGNE_OUVERTE";
     case "ORDERS":
-      return ORDER_TYPES.includes(n.type);
+      return ORDER_NOTIFICATION_TYPES.includes(n.type);
   }
 }
 
@@ -90,7 +107,16 @@ export function unreadBadgeLabel(unread: number): string {
 // ─── Présentation d'une notification ──────────────────────────────────────────
 
 /** Couleur et icône d'un type (getTypeMeta du Web). */
-export type NotificationTone = "proposal" | "accepted" | "refused" | "campaign" | "order" | "logistics" | "default";
+export type NotificationTone =
+  | "proposal"
+  | "accepted"
+  | "refused"
+  | "campaign"
+  | "order"
+  | "delivered"
+  | "logistics"
+  | "closed"
+  | "default";
 
 export function notificationTone(type: string): NotificationTone {
   switch (type) {
@@ -106,6 +132,10 @@ export function notificationTone(type: string): NotificationTone {
       return "order";
     case "DATE_ARRIVEE_MODIFIEE":
       return "logistics";
+    case "COMMANDE_LIVREE":
+      return "delivered";
+    case "DESTINATION_FERMEE":
+      return "closed";
     default:
       return "default";
   }
@@ -126,6 +156,10 @@ export function notificationTag(type: string): string {
       return "Commande confirmée";
     case "DATE_ARRIVEE_MODIFIEE":
       return "Logistique / Arrivage";
+    case "COMMANDE_LIVREE":
+      return "Commande livrée";
+    case "DESTINATION_FERMEE":
+      return "Offre fermée";
     default:
       return "Notification";
   }
@@ -139,6 +173,8 @@ export function notificationActionLabel(type: string): string {
     case "CAMPAGNE_OUVERTE":
       return "Découvrir la campagne";
     case "COMMANDE_CREEE":
+    case "COMMANDE_LIVREE":
+    case "DESTINATION_FERMEE":
       return "Détails de la commande";
     case "DATE_ARRIVEE_MODIFIEE":
       return "Voir la livraison";
@@ -161,6 +197,8 @@ export function notificationDefaultPath(n: Pick<ResellerNotification, "type" | "
       return "/dashboard/reseller/campaigns";
     case "COMMANDE_CREEE":
     case "DATE_ARRIVEE_MODIFIEE":
+    case "COMMANDE_LIVREE":
+    case "DESTINATION_FERMEE":
       return n.relatedEntityId ? `/dashboard/reseller/orders/${n.relatedEntityId}` : "/dashboard/reseller/orders";
     default:
       return "/dashboard/reseller";

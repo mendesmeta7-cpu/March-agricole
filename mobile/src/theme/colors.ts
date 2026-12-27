@@ -48,7 +48,7 @@ export const gray = {
 
 export const rose = { 50: "#fff1f2", 200: "#fecdd3", 600: "#e11d48", 700: "#be123c", 800: "#9f1239", 900: "#881337" } as const;
 export const amber = { 50: "#fffbeb", 200: "#fde68a", 500: "#f59e0b", 700: "#b45309", 800: "#92400e", 900: "#78350f" } as const;
-export const emerald = { 50: "#ecfdf5", 200: "#a7f3d0", 600: "#059669", 700: "#047857", 800: "#065f46" } as const;
+export const emerald = { 50: "#ecfdf5", 200: "#a7f3d0", 300: "#6ee7b7", 600: "#059669", 700: "#047857", 800: "#065f46" } as const;
 /** Teintes Tailwind des icônes de repli des catégories du flux (CategoryScroller du Web). */
 export const orange = { 500: "#f97316" } as const;
 export const yellow = { 600: "#ca8a04" } as const;
@@ -96,6 +96,35 @@ export const colors = {
   dangerRing: "rgba(244, 63, 94, 0.2)",
   skeleton: gray[200],
   tabInactive: gray[500],
+
+  /**
+   * Valeurs déjà employées par les écrans, réunies ici par l'ADR-110 sans changer le rendu.
+   * Texte et icônes posés sur un fond plein foncé (en-têtes, bannières, scanner).
+   */
+  onDark: "#ffffff",
+  onDarkMuted: forest[100],
+  /** Voiles posés sur une photo ou une bannière. */
+  imageOverlay: "rgba(0, 0, 0, 0.3)",
+  onImageBadge: "rgba(255, 255, 255, 0.18)",
+  /** Pastille claire sur l'en-tête foncé du tableau de bord Société (`bg-white/10` du Web). */
+  onDarkSoft: "rgba(255, 255, 255, 0.1)",
+  onDarkBorder: "rgba(255, 255, 255, 0.2)",
+  /** Salutation et badges de l'en-tête Société (CompanyDashboardHeader du Web : emerald et amber). */
+  onDarkGreeting: emerald[300],
+  onDarkSuccess: emerald[200],
+  onDarkSuccessSoft: "rgba(16, 185, 129, 0.2)",
+  onDarkWarning: amber[200],
+  onDarkWarningSoft: "rgba(245, 158, 11, 0.2)",
+  /** Halos décoratifs de la bannière de repli (BannerCarousel du Web). */
+  glowForest: "rgba(59, 109, 75, 0.3)",
+  glowEmerald: "rgba(52, 211, 153, 0.12)",
+  /** Lecteur de QR code. */
+  camera: "#000000",
+  cameraOverlay: "rgba(0, 0, 0, 0.55)",
+  /** Modules du QR code de retrait : couleur du Web (QRCodeModal). */
+  qrCode: "#143a22",
+  /** Ombre des feuilles basses ; celle des cartes est gray-900 (voir shadow). */
+  shadow: "#000",
 } as const;
 
 /**

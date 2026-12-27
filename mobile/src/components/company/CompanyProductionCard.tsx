@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Calendar, Eye, EyeOff, Megaphone, MapPin, Pencil, Scale, Sprout, Wheat } from "lucide-react-native";
@@ -23,7 +24,7 @@ import { amber, colors, forest, gray, radius, spacing } from "@/theme";
  * rattachées, puis « Modifier », « Campagne » (production récoltée seulement) et « Détail ».
  * L'appui sur la carte ouvre la fiche.
  */
-export function CompanyProductionCard({ production }: { production: CompanyProductionItem }) {
+export const CompanyProductionCard = memo(function CompanyProductionCard({ production }: { production: CompanyProductionItem }) {
   const router = useRouter();
   const season = productionSeason(production);
   const status = statusLabel("production", production.status);
@@ -38,7 +39,7 @@ export function CompanyProductionCard({ production }: { production: CompanyProdu
         <View style={styles.head}>
           <MediaImage uri={production.imageUrl} label={production.title} placeholder="Cycle cultural" compact style={styles.image} />
           <View style={styles.flex}>
-            <AppText variant="caption" tone="muted" numberOfLines={1}>
+            <AppText variant="caption" tone="muted" numberOfLines={2}>
               {production.productName}
               {production.companyProductName ? ` · ${production.companyProductName}` : ""}
             </AppText>
@@ -65,7 +66,7 @@ export function CompanyProductionCard({ production }: { production: CompanyProdu
           </View>
           <View style={styles.fact}>
             <MapPin size={14} color={gray[500]} />
-            <AppText variant="small" tone="secondary" numberOfLines={1} style={styles.flex}>
+            <AppText variant="small" tone="secondary" numberOfLines={2} style={styles.flex}>
               {production.locationName}
             </AppText>
           </View>
@@ -140,7 +141,7 @@ export function CompanyProductionCard({ production }: { production: CompanyProdu
       </View>
     </Card>
   );
-}
+});
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },

@@ -1,8 +1,8 @@
 import { StyleSheet, Text, type TextProps } from "react-native";
 
-import { colors, fontSize } from "@/theme";
+import { colors, fontWeight, typography } from "@/theme";
 
-type Variant = "display" | "title" | "lead" | "body" | "small" | "caption" | "label";
+type Variant = "display" | "title" | "lead" | "body" | "small" | "caption" | "label" | "tab";
 type Tone = "default" | "secondary" | "muted" | "primary" | "danger" | "onPrimary";
 
 export interface AppTextProps extends TextProps {
@@ -21,8 +21,6 @@ const toneColor: Record<Tone, string> = {
   onPrimary: colors.onPrimary,
 };
 
-const weightValue = { regular: "400", medium: "500", semibold: "600", bold: "700" } as const;
-
 /** Texte de l'application : police système (décision du 2026-11-15), agrandissement par l'utilisateur permis. */
 export function AppText({
   variant = "body",
@@ -39,7 +37,7 @@ export function AppText({
       style={[
         styles[variant],
         { color: toneColor[tone] },
-        weight ? { fontWeight: weightValue[weight] } : null,
+        weight ? { fontWeight: fontWeight[weight] } : null,
         align ? { textAlign: align } : null,
         style,
       ]}
@@ -48,12 +46,4 @@ export function AppText({
   );
 }
 
-const styles = StyleSheet.create({
-  display: { fontSize: fontSize.display, lineHeight: 32, fontWeight: "700" },
-  title: { fontSize: fontSize.title, lineHeight: 28, fontWeight: "700" },
-  lead: { fontSize: fontSize.lead, lineHeight: 26, fontWeight: "600" },
-  body: { fontSize: fontSize.body, lineHeight: 24 },
-  small: { fontSize: fontSize.small, lineHeight: 20 },
-  caption: { fontSize: fontSize.caption, lineHeight: 16 },
-  label: { fontSize: fontSize.small, lineHeight: 20, fontWeight: "600" },
-});
+const styles = StyleSheet.create(typography);

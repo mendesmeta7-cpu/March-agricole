@@ -1122,6 +1122,58 @@ Détail et preuves : pilotage § 29.
 * **Recette Expo Go** : procédure et écritures de test au pilotage § 29.9, à accepter avant de commencer ; `MOBILE_WRITE_POLICY` reste G2 jusque-là.
 * **Recette faite le 2026-12-19 au 2026-12-20** (pilotage § 29.10) : W1 à W15 prouvées dans l'essai ; renvoi réussi et fin d'inscription depuis l'application non prouvés ; G2 rétablie et contrôlée sur le téléphone (écriture refusée sans requête). Dans Expo Go, les demandes d'autorisation (caméra, photos) portent les textes d'Expo Go ; ceux de `app.json` n'apparaîtront qu'avec un build.
 
+### 7.20 Modernisation de Radiza Mobile (2026-12-27, ADR-110 à ADR-112 ; essayée sur Expo Go, derniers ajustements à essayer)
+
+Radiza Essai seulement. Les règles à suivre pour toute modification d'écran sont dans `CLAUDE.md`, à la racine.
+
+**Où se trouve quoi**
+
+| Sujet | Emplacement |
+| :--- | :--- |
+| Couleurs, tailles, arrondis, ombres, durées | `src/theme` ; contrôlé par `tests/theme.test.mjs` |
+| Formulaires : écran, champs, date, quantité, choix | `src/components/ui` : `FormScreen`, `FormSection`, `DateField`, `CalendarSheet`, `NumberField`, `SelectField` ; `src/hooks/useDirtyForm` |
+| Listes et filtres | `DataList`, `FilterBar` ; `src/hooks/useListMemory` garde les filtres et la position |
+| Fiches | `DetailScreen` (Société), `DetailPage` (Revendeur), `DangerZone` |
+| Confirmations et messages courts | `confirmAction`, `showToast`, `BottomSheet` (échec d'un envoi : propriété `notice`, visible au-dessus des boutons) |
+| Barre d'onglets | `src/navigation/tabBarOptions.ts`, `TabLabel.tsx`, `TabIcon.tsx` |
+| Tableau de bord Société | `src/components/company/DashboardOverview`, `DemandTrendCard`, `DemandRegionsCard`, `RecentActivity` ; calculs : `src/domain/companyInsights.ts`, `unitSeries.ts` |
+| Tableau de bord Revendeur | `src/components/reseller/HomeHeader` ; `src/domain/resellerDashboard.ts` |
+| Photo de profil ou logo | `Avatar` : initiales tant que la photo n'est pas affichée, ou si elle manque |
+| Refus d'une proposition et propositions successives | règles : `src/services/supabase/rules/demandResponses.ts`, au texte identique à `src/lib/utils/demandResponses.ts` du Web ; Revendeur : `RefuseProposalSheet`, `ProposalCard` ; Société : `src/components/company/CompanyProposalCard.tsx` ; services `supabase/demands.ts` et `supabase/marketDemands.ts` ; migration 054 |
+| Notifications du téléphone | `src/notifications`, `src/domain/push.ts` ; notice `docs/mobile-notifications-android.md` |
+| Pastille de l'onglet « Commandes » (Revendeur) | règles : `src/domain/orderChanges.ts` ; suivi et mémoire du téléphone : `src/orders` ; aspect : `src/navigation/tabBadge.ts` |
+| Essai du son (Radiza Essai installée) | `src/domain/soundTrial.ts`, `src/components/account/SoundTrialCard.tsx` ; fichiers : `assets/variants/essai/sons`, déclarés dans `config/appVariants.ts` |
+
+**À savoir**
+
+* **Refus d'une proposition.** Sans la migration 054, l'application fonctionne et « Refuser » n'apparaît pas. Une fois la 054 appliquée, fermer puis rouvrir l'application. Elle l'est sur l'essai depuis le 2026-12-27.
+* **Propositions successives (ADR-112).** Une ligne par proposition : une proposition terminée n'est jamais réécrite, la suivante est une nouvelle ligne. Ne jamais écrire par « upsert » dans `demand_responses` : passer par `planProposal` et `planDecline`. Après la 054, l'APK Radiza Essai 0.2.0 (3) ne peut plus proposer ni décliner ; Expo Go et l'APK 0.3.0 (4) le peuvent.
+* **Notifications.** Expo Go ne les reçoit pas sur Android. L'application le dit dans Mon profil. Elles demandent l'APK 0.3.0 (4), Firebase et la migration 055.
+* **Accueil Revendeur (ADR-111).** Ni raccourcis, ni bloc « À suivre », ni pastille. La cloche ouvre la page des notifications, sans nombre.
+* **Pastille « Commandes » (ADR-111).** Elle compte les commandes dont le statut a avancé depuis la dernière consultation sur ce téléphone, ou qui ont une notification non lue. La première ouverture sert de départ : pour l'essayer, ouvrir l'application en revendeur, puis faire avancer une commande avec la société.
+* **Essai du son (ADR-111).** Visible seulement dans l'APK Radiza Essai. Expo Go ne contient pas ces sons.
+* **Unités.** `formatQuantityWithUnit` accorde l'unité et écrit `sac_50kg` en clair (« 40 sacs de 50 kg »). La valeur envoyée au serveur reste la clé d'origine.
+* **Bibliothèques ajoutées** : `expo-notifications` ~58.1.12 et `expo-network` ~58.0.6, natives. Aucune autre : calendrier, messages, panneaux et validation viennent du code du projet.
+* **Composant retiré** : `src/components/reseller/ProfileAvatar.tsx`, remplacé par `Avatar`.
+* **Administrateur** : inchangé. L'application renvoie vers le site Web (ADR-067).
+
+**Lancer sur Expo Go** (téléphone et ordinateur sur le même Wi-Fi), dans PowerShell :
+
+```
+. D:\radiza-mobile-env\Activer-RadizaMobile.ps1
+npx expo start --clear
+```
+
+Forcer l'arrêt d'Expo Go sur le téléphone, le rouvrir, puis scanner le code (SDK 58) : sans cet arrêt, l'ancien code peut rester chargé. Le premier chargement prend 4 à 5 minutes sur cet ordinateur. L'application vise radiza-essai (`mobile/.env.development.local`), avec les écritures d'essai ouvertes.
+
+**Voir les écrans sans téléphone.** `D:\radiza-apercu-web` contient un banc d'essai hors du projet : l'application s'affiche dans un navigateur, avec les données de démonstration, et un pilote prend des captures. Il a servi à régler les écrans en 360 × 640 et 320 × 568. Il ne remplace pas un essai sur téléphone : le clavier, les vibrations, les animations natives et les notifications n'y sont pas visibles.
+
+**Vérifications** : mobile 563/563, Web 289/289, TypeScript 0. Pas de contrôle de style (« lint ») : il n'est configuré ni pour le mobile, ni pour le Web.
+
+**Essai sur Expo Go** : terminé le 2026-12-27 d'après le porteur du projet, qui juge le résultat général convenable. Le détail des écrans essayés n'a pas été relevé. Après un essai suivant, il demande seulement le retrait du bloc « À suivre ».
+
+**Reste** : coup d'œil sur l'accueil Revendeur sans « À suivre » ; essai des propositions successives sur Expo Go, la 054 étant appliquée sur l'essai (pilotage § 30.14) ; autres autorisations des ADR-110 et ADR-111 ; APK Radiza Essai 0.3.0 (4), avec la recette du son et celle des notifications.
+
 ## 8. JOURNAL DU DOCUMENT
 * **2026-11-19** — Création. Étapes A et B réalisées en lecture seule. Aucun fichier mobile, aucune installation, aucune modification du Web, de Supabase, de Vercel ni des variables d'environnement ; aucune commande Git. Seul ce document a été créé.
 * **2026-11-20** — Décisions D-M1 à D-M8 consignées (§1.3, ADR-067). Node 24 portable et cache npm sur D: (§6.1), exclusion de `mobile` dans le `tsconfig.json` racine (§6.2), Expo Go du SDK 58 (§6.3). Socle créé dans `mobile/` (§5.2, §5.7). Contrôles : §7.1 ; incident Git : §7.2. Aucune modification de Supabase, de Vercel, des variables d'environnement ni des données de production ; aucune commande Git ; build du Web non exécuté.
@@ -1156,3 +1208,6 @@ Détail et preuves : pilotage § 29.
 * **2026-12-19 (lots M7 et M8, ADR-107)** — §7.18 ajouté : accès et compte alignés sur le Web, écritures de la Société (campagnes, catalogue, productions, date de livraison estimée), politique de recette « essai seulement » préparée avec son garde-fou ; suite mobile 399 / 399, TypeScript 0 erreur. Aucune dépendance modifiée ; Expo non lancé par l'agent ; aucune opération en base ; aucun commit.
 * **2026-12-19 (suite, ADR-107)** — §7.19 ajouté : dépendances QR, caméra, photos et `expo-crypto` installées sur autorisation ; photos, QR de retrait, scanner de livraison et changement du mot de passe ; suite mobile 425 / 425, TypeScript 0 erreur. Expo non lancé par l'agent ; recette Expo Go préparée (pilotage § 29.9) ; aucun commit.
 * **2026-12-20 (recette Expo Go, ADR-107 suite)** — §7.19 complété : résultats de la recette sur radiza-essai (pilotage § 29.10), retour à G2 ; aucun commit.
+* **2026-12-27 (modernisation, ADR-110)** — Interface, saisie, filtres, tableaux de bord et profils repris (§7.20) ; refus d'une proposition et notifications du téléphone écrits, en attente des migrations 054 et 055. `expo-notifications` et `expo-network` ajoutés. TypeScript sans erreur et 521 tests réussis. Écrans vus dans un navigateur, aucun essai sur téléphone, aucun APK ; aucune commande Git ; Supabase, Auth et Vercel inchangés.
+* **2026-12-27 (ajustements, ADR-111)** — Essais sur Expo Go déclarés terminés par le porteur du projet. Raccourcis de l'accueil Revendeur, nombre de sa cloche et bloc « À suivre » retirés ; pastille des commandes qui ont changé sur l'onglet « Commandes » ; essai du son préparé pour l'APK d'essai, aucun son choisi (§7.20). TypeScript sans erreur et 545 tests réussis. Aucune dépendance ajoutée ; aucun APK ; aucune commande Git ; Supabase, Auth et Vercel inchangés.
+* **2026-12-27 (propositions successives, ADR-112)** — Règle corrigée par le porteur du projet : une société peut proposer de nouveau après un refus. Migration 054 reprise, écriture sans « upsert », fiche de la demande avec l'historique des propositions (§7.20). TypeScript sans erreur et 563 tests réussis. Aucune dépendance ajoutée ; aucun APK ; aucune commande Git ; Supabase, Auth et Vercel inchangés.

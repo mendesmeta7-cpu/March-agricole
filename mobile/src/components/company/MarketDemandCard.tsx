@@ -1,27 +1,28 @@
-import type { ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { memo, type ReactNode } from "react";
+import { StyleSheet, View, useWindowDimensions } from "react-native";
 import { AlertTriangle, Calendar, CheckCircle2, ChevronRight, Clock, MapPin, Package, Scale, Send, Target, XCircle } from "lucide-react-native";
 
 import { Chip, MediaImage } from "@/components/reseller";
 import { AppText, Button, Card, PressableScale } from "@/components/ui";
 import {
   MARKET_TEXTS,
+  canAnswerDemand,
   cardPeriodLabel,
   compatibleLabel,
   responseDisplay,
   type MarketDemand,
 } from "@/domain/marketDemands";
 import { formatDate, formatQuantity, unitLabel } from "@/lib/format";
-import { amber, blue, colors, earth, emerald, gray, radius, rose, spacing } from "@/theme";
+import { amber, blue, colors, earth, emerald, gray, radius, rose, spacing, touchTarget } from "@/theme";
 
 export interface MarketDemandCardProps {
   demand: MarketDemand;
   /** Productions compatibles ; `null` : productions illisibles (réponse bloquée, comme le Web). */
   compatibleCount: number | null;
   refusing: boolean;
-  onExamine: () => void;
-  onRespond: () => void;
-  onRefuse: () => void;
+  onExamine: (demand: MarketDemand) => void;
+  onRespond: (demand: MarketDemand) => void;
+  onRefuse: (demand: MarketDemand) => void;
 }
 
 /**
@@ -29,12 +30,16 @@ export interface MarketDemandCardProps {
  * période, société ciblée, notes, compatibilité avec les productions, actions. La réponse déjà
  * enregistrée par la société est rappelée par une pastille (lue du serveur, propre au mobile).
  */
-export function MarketDemandCard({ demand, compatibleCount, refusing, onExamine, onRespond, onRefuse }: MarketDemandCardProps) {
+export const MarketDemandCard = memo(function MarketDemandCard({ demand, compatibleCount, refusing, onExamine, onRespond, onRefuse }: MarketDemandCardProps) {
   const period = cardPeriodLabel(
     demand.periodStart ? formatDate(demand.periodStart, "monthYearShort") : null,
     demand.periodEnd ? formatDate(demand.periodEnd, "monthYearShort") : null
   );
-  const response = demand.myResponse ? responseDisplay(demand.myResponse.status) : null;
+  const response = demand.myResponse ? responseDisplay(demand.myResponse) : null;
+  // Proposition commandée : plus rien à répondre. Refusée par le revendeur : une nouvelle est possible (ADR-112).
+  const canAnswer = canAnswerDemand(demand);
+  // Trois actions sur une ligne : sur les plus petits écrans, « Répondre » garde son libellé sans l'icône.
+  const narrow = useWindowDimensions().width < 350;
 
   return (
     <Card>
@@ -56,7 +61,7 @@ export function MarketDemandCard({ demand, compatibleCount, refusing, onExamine,
                 </AppText>
               </View>
             </View>
-            <AppText variant="lead" weight="bold" numberOfLines={1}>
+            <AppText variant="lead" weight="bold" numberOfLines={2}>
               {demand.productName}
             </AppText>
           </View>
@@ -79,7 +84,7 @@ export function MarketDemandCard({ demand, compatibleCount, refusing, onExamine,
 
         <View style={styles.facts}>
           <Fact icon={<MapPin size={14} color={gray[400]} />}>
-            <AppText variant="small" weight="medium" numberOfLines={1} style={styles.flex}>
+            <AppText variant="small" weight="medium" numberOfLines={2} style={styles.flex}>
               {demand.provinceName}
               {demand.city ? ` — ${demand.city}` : ""}
             </AppText>
@@ -140,41 +145,45 @@ export function MarketDemandCard({ demand, compatibleCount, refusing, onExamine,
         <View style={styles.actions}>
           <PressableScale
             feedback="opacity"
-            onPress={onExamine}
+            onPress={() => onExamine(demand)}
             accessibilityRole="link"
             accessibilityLabel={`${MARKET_TEXTS.examine} la demande de ${demand.productName}`}
-            style={styles.examine}
+            style={[styles.examine, canAnswer ? null : styles.flex]}
           >
             <AppText variant="small" weight="semibold" tone="secondary">
               {MARKET_TEXTS.examine}
             </AppText>
             <ChevronRight size={14} color={gray[500]} />
           </PressableScale>
-          <View style={styles.flex}>
-            <Button
-              label={MARKET_TEXTS.respond}
-              fullWidth
-              disabled={compatibleCount === null || refusing}
-              leftIcon={<Send size={16} color={colors.onPrimary} />}
-              onPress={onRespond}
-            />
-          </View>
-          <PressableScale
-            feedback="opacity"
-            onPress={onRefuse}
-            disabled={refusing}
-            accessibilityRole="button"
-            accessibilityLabel={MARKET_TEXTS.refuseAction}
-            accessibilityState={{ disabled: refusing, busy: refusing }}
-            style={[styles.refuse, refusing ? styles.refusing : null]}
-          >
-            <XCircle size={18} color={refusing ? gray[300] : rose[600]} />
-          </PressableScale>
+          {canAnswer ? (
+            <>
+              <View style={styles.flex}>
+                <Button
+                  label={MARKET_TEXTS.respond}
+                  fullWidth
+                  disabled={compatibleCount === null || refusing}
+                  leftIcon={narrow ? undefined : <Send size={16} color={colors.onPrimary} />}
+                  onPress={() => onRespond(demand)}
+                />
+              </View>
+              <PressableScale
+                feedback="opacity"
+                onPress={() => onRefuse(demand)}
+                disabled={refusing}
+                accessibilityRole="button"
+                accessibilityLabel={MARKET_TEXTS.refuseAction}
+                accessibilityState={{ disabled: refusing, busy: refusing }}
+                style={[styles.refuse, refusing ? styles.refusing : null]}
+              >
+                <XCircle size={18} color={refusing ? gray[300] : rose[600]} />
+              </PressableScale>
+            </>
+          ) : null}
         </View>
       </View>
     </Card>
   );
-}
+});
 
 function Fact({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
@@ -255,15 +264,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 2,
-    minHeight: 44,
+    justifyContent: "center",
+    minHeight: touchTarget,
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: gray[200],
   },
   refuse: {
-    width: 44,
-    height: 44,
+    width: touchTarget,
+    height: touchTarget,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: radius.md,

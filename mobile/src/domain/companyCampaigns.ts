@@ -430,6 +430,10 @@ export const CAMPAIGN_TEXTS = {
   statusFailed: "Erreur",
   // Commandes de la campagne (filtre « Campagne » de l'écran Commandes, M4) : libellé propre au mobile.
   ordersAction: "Voir les commandes de cette campagne",
+  /** Dans la barre d'action, à côté de « Modifier » : une ligne sur un écran de 360 dp. */
+  ordersActionShort: "Voir les commandes",
+  // Fiche mobile (ADR-110) : suspendre et clôturer, réunis sous un titre.
+  manageTitle: "Gérer la campagne",
 } as const;
 
 // ─── Report des dates d'une destination ───────────────────────────────────────
@@ -569,7 +573,6 @@ export const WIZARD_TEXTS = {
   startDate: "Date d'Ouverture de Vente",
   endDate: "Date de Clôture (Fin Commerciale)",
   endDateHint: "À cette date, la campagne sera automatiquement clôturée.",
-  dateHint: "Format JJ/MM/AAAA",
   availabilityPeriod: "Précision de Disponibilité",
   availabilityPeriodPlaceholder: "Ex: Enlèvement sous 48h, bord champ",
   description: "Description / Modalités",
@@ -625,6 +628,8 @@ export const WIZARD_TEXTS = {
   submitCreate: "Enregistrer la campagne",
   submitEdit: "Mettre à jour la campagne",
   submitting: "Enregistrement...",
+  edit: "Modifier",
+  toCorrect: "Un point est à corriger",
   created: "Campagne enregistrée",
   saved: "Campagne mise à jour",
   failed: "La campagne n'a pas été enregistrée",

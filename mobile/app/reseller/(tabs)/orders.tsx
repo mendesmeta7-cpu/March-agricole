@@ -2,21 +2,22 @@ import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { Megaphone, PackageOpen } from "lucide-react-native";
+import { CheckCheck, Megaphone, PackageOpen } from "lucide-react-native";
 
 import { OrderCard } from "@/components/reseller";
 import {
-  ActiveFilters,
   AppText,
   Button,
   DataList,
+  ExpandableText,
+  FilterBar,
   FilterGroup,
   FilterSheet,
-  FilterTrigger,
   SearchField,
   type ActiveFilter,
 } from "@/components/ui";
 import {
+  ORDER_FILTER_CHIPS,
   ORDER_FILTER_LABELS,
   countOrdersByFilter,
   orderMatchesFilter,
@@ -24,25 +25,35 @@ import {
   type OrderFilter,
   type OrderSummary,
 } from "@/domain/reseller";
+import { orderChangesTitle } from "@/domain/orderChanges";
 import { useMyOrders } from "@/hooks/reseller";
+import { useReloadOnFocus } from "@/hooks/useReloadOnFocus";
 import type { ResourceState } from "@/lib/resource";
+import { resultCount } from "@/lib/resultCount";
 import { resellerRoutes } from "@/navigation/resellerRoutes";
+import { useOrderChanges } from "@/orders/OrderChangesProvider";
 import { PreviewBanner } from "@/preview/PreviewBanner";
-import { amber, colors, emerald, forest, gray, indigo, radius, spacing } from "@/theme";
+import { colors, emerald, forest, iconSize, spacing } from "@/theme";
 
 const FILTERS: readonly OrderFilter[] = ["all", "pending", "in_progress", "delivered", "cancelled"];
+const NOUN = { one: "commande", many: "commandes", none: "Aucune" } as const;
 
 /**
- * Mes commandes (ResellerOrdersView du Web) : compteurs calculés sur les commandes lues, recherche,
- * filtre de statut, cartes. Les compteurs n'apparaissent qu'après une lecture réussie : jamais de
- * zéro à la place d'une donnée non lue.
+ * Mes commandes (ResellerOrdersView du Web) : recherche, statuts en pastilles avec leur compteur,
+ * cartes. Les compteurs sont calculés sur les commandes lues et n'apparaissent qu'après une lecture
+ * réussie : jamais de zéro à la place d'une donnée non lue. Les commandes qui ont changé portent le
+ * repère « Nouveau » jusqu'à leur ouverture, ou jusqu'à « Tout marquer comme vu » (ADR-111).
  */
 export default function ResellerOrdersScreen() {
   const router = useRouter();
   const { state, reload } = useMyOrders();
+  const changes = useOrderChanges();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<OrderFilter>("all");
   const [filtersOpen, setFiltersOpen] = useState(false);
+
+  // Relecture au retour sur l'onglet : nouvelle commande, statut avancé par la société.
+  useReloadOnFocus(reload, changes.revision);
 
   const orders = state.status === "success" ? state.data : null;
   const counts = useMemo(() => countOrdersByFilter(orders ?? []), [orders]);
@@ -60,9 +71,15 @@ export default function ResellerOrdersScreen() {
     state.status === "success" ? { ...state, data: filtered } : state;
 
   // Le filtre « annulées » n'est proposé que s'il y en a, comme sur le Web.
-  const filterOptions = FILTERS.filter((f) => f !== "cancelled" || counts.cancelled > 0 || filter === "cancelled").map(
-    (f) => ({ value: f, label: ORDER_FILTER_LABELS[f], count: orders ? counts[f] : undefined })
-  );
+  const filters = FILTERS.filter((f) => f !== "cancelled" || counts.cancelled > 0 || filter === "cancelled");
+  const reset = () => {
+    setSearch("");
+    setFilter("all");
+  };
+  const reloadAll = () => {
+    reload();
+    void changes.refresh();
+  };
 
   const header = (
     <View style={styles.header}>
@@ -70,46 +87,65 @@ export default function ResellerOrdersScreen() {
       <AppText variant="title" accessibilityRole="header">
         Mes commandes
       </AppText>
-      <AppText variant="small" tone="muted">
-        Suivez vos réservations fermes, l'acheminement vers votre région, et présentez le QR code de votre commande au
-        retrait.
-      </AppText>
-      {orders ? (
-        <View style={styles.stats}>
-          <Stat label="Total commandes" value={counts.all} color={gray[900]} />
-          <Stat label="En attente" value={counts.pending} color={amber[800]} />
-          <Stat label="En préparation" value={counts.in_progress} color={indigo[800]} />
-          <Stat label="Livrées / Clôturées" value={counts.delivered} color={emerald[800]} />
+      <ExpandableText>
+        Suivez vos réservations fermes, l'acheminement vers votre région, et présentez le QR code de votre commande au retrait.
+      </ExpandableText>
+      {orders && changes.count ? (
+        <View style={styles.changes}>
+          <AppText variant="small" weight="semibold" accessibilityLiveRegion="polite" style={styles.changesText}>
+            {orderChangesTitle(changes.count)}
+          </AppText>
+          <View style={styles.changesAction}>
+            <Button
+              label="Tout marquer comme vu"
+              variant="ghost"
+              leftIcon={<CheckCheck size={iconSize.md} color={emerald[600]} />}
+              onPress={changes.viewedAll}
+            />
+          </View>
         </View>
       ) : null}
-      <View style={styles.searchRow}>
-        <View style={styles.search}>
-          <SearchField
-            value={search}
-            onChangeText={setSearch}
-            placeholder="N° commande, produit, société, ville..."
-            accessibilityLabel="Rechercher une commande"
-          />
-        </View>
-        <FilterTrigger activeCount={active.length} label="Filtrer" onPress={() => setFiltersOpen(true)} />
-      </View>
-      <ActiveFilters filters={active} />
+      {orders && orders.length > 0 ? (
+        <SearchField
+          value={search}
+          onChangeText={setSearch}
+          placeholder="N° commande, produit, société, ville..."
+          accessibilityLabel="Rechercher une commande"
+        />
+      ) : null}
     </View>
   );
+
+  const bar =
+    orders && orders.length > 0 ? (
+      <FilterBar<OrderFilter>
+        label="Statut des commandes"
+        chips={filters.map((f) => ({ value: f, label: ORDER_FILTER_CHIPS[f], count: counts[f] }))}
+        selected={filter}
+        onSelect={setFilter}
+        onOpenFilters={() => setFiltersOpen(true)}
+        active={active}
+        onReset={reset}
+        searching={search.trim() !== ""}
+        result={resultCount(filtered.length, orders.length, NOUN)}
+      />
+    ) : undefined;
 
   return (
     <SafeAreaView edges={["top"]} style={styles.fill}>
       <DataList<OrderSummary>
         state={listState}
-        onReload={reload}
+        onReload={reloadAll}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <OrderCard order={item} />}
+        renderItem={renderOrder}
         header={header}
+        bar={bar}
+        resetKey={`${filter}|${search}`}
         unavailableTitle="Commandes indisponibles"
         empty={
           orders && orders.length === 0
             ? {
-                icon: <PackageOpen size={28} color={forest[700]} />,
+                icon: <PackageOpen size={iconSize.hero} color={forest[700]} />,
                 title: "Aucune commande pour le moment",
                 description:
                   "Vous n'avez pas encore passé de commande. Explorez les campagnes ouvertes pour réserver des récoltes.",
@@ -117,14 +153,11 @@ export default function ResellerOrdersScreen() {
                 onAction: () => router.navigate(resellerRoutes.campaigns),
               }
             : {
-                icon: <PackageOpen size={28} color={forest[700]} />,
+                icon: <PackageOpen size={iconSize.hero} color={forest[700]} />,
                 title: "Aucun résultat trouvé",
                 description: "Aucune commande ne correspond à vos filtres ou à votre terme de recherche.",
                 actionLabel: "Réinitialiser les filtres",
-                onAction: () => {
-                  setSearch("");
-                  setFilter("all");
-                },
+                onAction: reset,
               }
         }
         ListFooterComponent={
@@ -152,42 +185,21 @@ export default function ResellerOrdersScreen() {
           label="Statut de la commande"
           value={filter}
           onChange={setFilter}
-          options={filterOptions}
+          options={filters.map((f) => ({ value: f, label: ORDER_FILTER_LABELS[f], count: orders ? counts[f] : undefined }))}
         />
       </FilterSheet>
     </SafeAreaView>
   );
 }
 
-function Stat({ label, value, color }: { label: string; value: number; color: string }) {
-  return (
-    <View accessible accessibilityLabel={`${label} : ${value}`} style={styles.stat}>
-      <AppText variant="caption" tone="muted" numberOfLines={1}>
-        {label}
-      </AppText>
-      <AppText variant="lead" weight="bold" style={{ color, fontVariant: ["tabular-nums"] }}>
-        {value}
-      </AppText>
-    </View>
-  );
-}
+const renderOrder = ({ item }: { item: OrderSummary }) => <OrderCard order={item} />;
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.background },
   header: { gap: spacing.md },
-  stats: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  stat: {
-    flexGrow: 1,
-    flexBasis: "45%",
-    gap: 2,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  searchRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  search: { flex: 1 },
+  changes: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: spacing.sm },
+  changesText: { color: emerald[800] },
+  // Sur sa propre ligne (petit écran), l'icône s'aligne sur le texte du dessus.
+  changesAction: { marginStart: -spacing.lg },
   footer: { marginTop: spacing.lg, alignItems: "center" },
 });

@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isMalformedIdError } from "@/lib/utils/readErrors";
 import { buildDemandAnalysisByUnit, type UnitTotal } from "@/lib/utils/unitSeries";
 import { excludeDemandsRefusedByCompany } from "@/lib/utils/marketDemands";
+import { newestFirst, pendingFirst, shownResponse } from "@/lib/utils/demandResponses";
 
 export type DemandStatus = "active" | "converted" | "cancelled" | "expired";
 export type DemandType = "general" | "production";
@@ -43,6 +44,7 @@ export interface DemandProduction {
   location_name: string;
 }
 
+/** Réponse d'une société : une ligne par proposition (054, ADR-112 ; src/lib/utils/demandResponses.ts). */
 export interface DemandResponseItem {
   id: string;
   demand_id: string;
@@ -56,6 +58,10 @@ export interface DemandResponseItem {
   message: string | null;
   /** MP-1 (A1) : date de livraison estimée, facultative (AAAA-MM-JJ, sans fuseau). */
   estimated_delivery_date: string | null;
+  /** Date du refus par le revendeur ; null : non refusée ; absente : base sans la migration 054. */
+  reseller_refused_at?: string | null;
+  /** Motif facultatif donné par le revendeur. */
+  reseller_refusal_reason?: string | null;
   created_at: string;
   updated_at: string;
   company?: {
@@ -99,6 +105,7 @@ export interface DemandItem {
   target_company?: DemandTargetCompany | null;
   production?: DemandProduction | null;
   responses?: DemandResponseItem[];
+  /** Réponse de la société connectée : celle en cours, sinon sa dernière proposition terminée. */
   my_response?: DemandResponseItem | null;
 }
 
@@ -123,6 +130,20 @@ export interface AggregatedDemandItem {
   unit: string;
   total_demands_count: number;
   total_demanded_quantity: number;
+}
+
+/**
+ * Réponse lue avec sa société et sa production : nombres convertis, relations à plat. Les réponses sont lues
+ * avec toutes leurs colonnes (`*`) : celles du refus n'existent qu'avec la migration 054.
+ */
+function toResponseItem(r: any): DemandResponseItem {
+  return {
+    ...r,
+    proposed_quantity: Number(r.proposed_quantity || 0),
+    unit_price: Number(r.unit_price || 0),
+    company: Array.isArray(r.company) ? r.company[0] : r.company,
+    production: Array.isArray(r.production) ? r.production[0] : r.production,
+  };
 }
 
 /**
@@ -183,19 +204,7 @@ export async function getResellerDemands(resellerId: string): Promise<DemandItem
         location_name
       ),
       responses:demand_responses (
-        id,
-        demand_id,
-        company_id,
-        production_id,
-        status,
-        proposed_quantity,
-        unit,
-        unit_price,
-        currency,
-        message,
-        estimated_delivery_date,
-        created_at,
-        updated_at,
+        *,
         company:companies (
           id,
           name,
@@ -230,13 +239,7 @@ export async function getResellerDemands(resellerId: string): Promise<DemandItem
     country: Array.isArray(item.country) ? item.country[0] : item.country,
     target_company: Array.isArray(item.target_company) ? item.target_company[0] : item.target_company,
     production: Array.isArray(item.production) ? item.production[0] : item.production,
-    responses: (item.responses || []).map((r: any) => ({
-      ...r,
-      proposed_quantity: Number(r.proposed_quantity || 0),
-      unit_price: Number(r.unit_price || 0),
-      company: Array.isArray(r.company) ? r.company[0] : r.company,
-      production: Array.isArray(r.production) ? r.production[0] : r.production,
-    })),
+    responses: pendingFirst(item.responses || []).map(toResponseItem),
   })) as DemandItem[];
 }
 
@@ -284,19 +287,7 @@ export async function getCompanyGeneralDemands(companyId: string): Promise<Deman
         code
       ),
       responses:demand_responses (
-        id,
-        demand_id,
-        company_id,
-        production_id,
-        status,
-        proposed_quantity,
-        unit,
-        unit_price,
-        currency,
-        message,
-        estimated_delivery_date,
-        created_at,
-        updated_at,
+        *,
         production:productions (
           id,
           title,
@@ -319,19 +310,11 @@ export async function getCompanyGeneralDemands(companyId: string): Promise<Deman
   // Mission corrective A2 (2026-11-29) : une demande refusée par la société (réponse « refused »
   // enregistrée dans demand_responses) est retirée de ses demandes du marché, comme l'annonce la
   // confirmation du refus ; elle ne réapparaît plus au rechargement. La fiche reste consultable.
+  // Refusée par le revendeur, une proposition laisse la demande dans la liste : la société peut en
+  // envoyer une autre (054, ADR-112).
   const demands = (data || []).map((item: any) => {
-    const responses = item.responses || [];
-    const myResponseRaw = responses.find((r: any) => r.company_id === companyId) || null;
-    const myResponse = myResponseRaw
-      ? {
-          ...myResponseRaw,
-          proposed_quantity: Number(myResponseRaw.proposed_quantity || 0),
-          unit_price: Number(myResponseRaw.unit_price || 0),
-          production: Array.isArray(myResponseRaw.production)
-            ? myResponseRaw.production[0]
-            : myResponseRaw.production,
-        }
-      : null;
+    const mine = shownResponse<any>((item.responses || []).filter((r: any) => r.company_id === companyId));
+    const myResponse = mine ? toResponseItem(mine) : null;
 
     return {
       ...item,
@@ -488,19 +471,7 @@ export async function getDemandById(
         location_name
       ),
       responses:demand_responses (
-        id,
-        demand_id,
-        company_id,
-        production_id,
-        status,
-        proposed_quantity,
-        unit,
-        unit_price,
-        currency,
-        message,
-        estimated_delivery_date,
-        created_at,
-        updated_at,
+        *,
         company:companies (
           id,
           name,
@@ -542,14 +513,42 @@ export async function getDemandById(
     country: Array.isArray(data.country) ? data.country[0] : data.country,
     target_company: Array.isArray(data.target_company) ? data.target_company[0] : data.target_company,
     production: Array.isArray(data.production) ? data.production[0] : data.production,
-    responses: (data.responses || []).map((r: any) => ({
-      ...r,
-      proposed_quantity: Number(r.proposed_quantity || 0),
-      unit_price: Number(r.unit_price || 0),
-      company: Array.isArray(r.company) ? r.company[0] : r.company,
-      production: Array.isArray(r.production) ? r.production[0] : r.production,
-    })),
+    responses: pendingFirst(data.responses || []).map(toResponseItem),
   } as DemandItem;
+}
+
+/**
+ * Toutes les réponses d'une société à une demande : la réponse actuelle et l'historique (ADR-112), de la plus
+ * récente à la plus ancienne. Elles restent lisibles quand la demande, terminée, ne l'est plus.
+ */
+export async function getCompanyDemandResponses(
+  demandId: string,
+  companyId: string
+): Promise<DemandResponseItem[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("demand_responses")
+    .select(`
+      *,
+      production:productions (
+        id,
+        title,
+        main_image_url,
+        status,
+        expected_quantity,
+        unit
+      )
+    `)
+    .eq("demand_id", demandId)
+    .eq("company_id", companyId);
+
+  // Lot 2C : panne ≠ absence (identifiant mal formé = absence réelle)
+  if (error && !isMalformedIdError(error)) {
+    console.error("Erreur récupération des propositions de la société:", error);
+    throw new Error("Lecture des propositions de la société impossible");
+  }
+
+  return newestFirst(data || []).map(toResponseItem);
 }
 
 /**

@@ -12,6 +12,12 @@ export function useCompanyDashboard() {
   return useResource(() => services.companyDashboard.getDashboard(), [services]);
 }
 
+/** Tendance, régions et dernières commandes : lues à part, après l'essentiel (ADR-110). */
+export function useCompanyInsights() {
+  const services = useServices();
+  return useResource(() => services.companyDashboard.getInsights(), [services]);
+}
+
 export function useReceivedOrders() {
   const services = useServices();
   return useResource(() => services.companyOrders.listReceived(), [services]);

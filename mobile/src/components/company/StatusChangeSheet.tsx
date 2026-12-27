@@ -73,9 +73,9 @@ export function StatusChangeSheet({ order, visible, onClose, onUpdated }: Status
       }}
       title="Actualiser l'état logistique"
       description={`Commande ${order.orderNumber}`}
+      notice={error ? <StatusNotice variant={error.variant} title={error.title} description={error.description} /> : null}
       footer={
         <View style={styles.actions}>
-          <Button label="Fermer" variant="outline" fullWidth disabled={sending} onPress={onClose} />
           <Button
             label="Enregistrer"
             fullWidth
@@ -84,6 +84,7 @@ export function StatusChangeSheet({ order, visible, onClose, onUpdated }: Status
             disabled={!choice}
             onPress={() => void submit()}
           />
+          <Button label="Fermer" variant="outline" fullWidth disabled={sending} onPress={onClose} />
         </View>
       }
     >
@@ -96,7 +97,7 @@ export function StatusChangeSheet({ order, visible, onClose, onUpdated }: Status
       {options.length > 0 && choice ? (
         <ChoiceList<CompanyForwardStatus>
           label="Nouveau statut"
-          helper="Le statut ne peut qu'avancer. La livraison se confirme via le QR code ou le numéro de commande ; l'annulation via le bouton « Annuler »."
+          helper="Le statut ne peut qu'avancer. La livraison se confirme via le QR code ou le numéro de commande ; l'annulation via « Annuler la commande »."
           options={options.map((value) => ({ value, label: COMPANY_ORDER_STATUS_LABELS[value] }))}
           value={choice}
           onChange={setChoice}
@@ -108,7 +109,6 @@ export function StatusChangeSheet({ order, visible, onClose, onUpdated }: Status
           Aucun changement de statut n'est possible pour cette commande.
         </AppText>
       )}
-      {error ? <StatusNotice variant={error.variant} title={error.title} description={error.description} /> : null}
     </BottomSheet>
   );
 }

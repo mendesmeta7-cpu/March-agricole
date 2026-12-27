@@ -24,6 +24,10 @@ credentials.json
 *.p12
 *.key
 *.mobileprovision
+# Notifications Android (ADR-110) : fichier Firebase de l'application et clé du serveur d'envoi. EAS reçoit
+# le premier par la variable de type fichier GOOGLE_SERVICES_JSON ; la seconde ne vient jamais ici.
+google-services*.json
+*firebase-adminsdk*.json
 
 # Metro
 .metro-health-check*

@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Alert, Linking, StyleSheet, View } from "react-native";
+import { Linking, StyleSheet, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Camera, ImagePlus, Trash2, Undo2 } from "lucide-react-native";
 
 import { MediaImage } from "@/components/reseller";
-import { AppText, Button } from "@/components/ui";
+import { AppText, Button, confirmAction } from "@/components/ui";
 import { base64ToBytes, checkPhoto, PHOTO_MESSAGES, type PhotoFile } from "@/domain/photo";
 import { colors, gray, radius, spacing } from "@/theme";
 
@@ -108,16 +108,19 @@ export function PhotoPickerField({
     run(async () => {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert(
-          "Appareil photo non autorisé",
-          "Radiza n'a pas accès à l'appareil photo. Vous pouvez choisir une image dans la galerie, ou autoriser l'appareil photo dans les réglages du téléphone.",
-          permission.canAskAgain
-            ? [{ text: "Compris", style: "cancel" }]
-            : [
-                { text: "Plus tard", style: "cancel" },
-                { text: "Ouvrir les réglages", onPress: () => void Linking.openSettings() },
-              ]
-        );
+        const text =
+          "Radiza n'a pas accès à l'appareil photo. Vous pouvez choisir une image dans la galerie, ou autoriser l'appareil photo dans les réglages du téléphone.";
+        if (permission.canAskAgain) {
+          setError(text);
+          return;
+        }
+        const openSettings = await confirmAction({
+          title: "Appareil photo non autorisé",
+          message: text,
+          confirmLabel: "Ouvrir les réglages",
+          cancelLabel: "Plus tard",
+        });
+        if (openSettings) void Linking.openSettings();
         return;
       }
       accept(await ImagePicker.launchCameraAsync({ ...PICK_OPTIONS, aspect }));

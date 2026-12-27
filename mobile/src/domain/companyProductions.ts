@@ -236,6 +236,8 @@ export const PRODUCTION_DETAIL_TEXTS = {
   lifecycleTitle: "Gestion du cycle de vie cultural",
   lifecycleHint: "Faites évoluer le statut au fil de l'avancement effectif de la récolte :",
   createCampaign: "Créer une campagne commerciale",
+  /** Dans la barre d'action, à côté de « Modifier » : une ligne sur un écran de 360 dp. */
+  createCampaignShort: "Créer une campagne",
   saleRule:
     "Règle de commercialisation : Les campagnes ne peuvent être ouvertes que lorsque la production est passée au statut « Récoltée ».",
   statusUpdated: "Statut cultural mis à jour",

@@ -3,7 +3,7 @@ import { ArrowRight, Check } from "lucide-react-native";
 
 import { AppText, PressableScale } from "@/components/ui";
 import type { AccountType } from "@/domain/access";
-import { colors, gray, radius, spacing } from "@/theme";
+import { colors, gray, radius, shadow, spacing } from "@/theme";
 import { ACCOUNT_TYPE_CONTENT } from "./accountTypeContent";
 
 export interface AccountTypeCardProps {
@@ -94,11 +94,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderRadius: radius.lg + 4,
     backgroundColor: colors.surface,
-    shadowColor: gray[900],
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
+    ...shadow.card,
   },
   pressed: { backgroundColor: gray[50] },
   top: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", marginBottom: spacing.sm },
@@ -111,11 +107,11 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
     borderRadius: radius.full,
   },
-  badge: { alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: spacing.xs, borderRadius: radius.sm - 2 },
+  badge: { alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: spacing.xs, borderRadius: radius.xs },
   badgeText: { textTransform: "uppercase", letterSpacing: 0.8 },
   bullets: { gap: spacing.sm, marginTop: spacing.sm, paddingTop: spacing.lg, borderTopWidth: 1 },
   bullet: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  dot: { width: 6, height: 6, borderRadius: 3 },
+  dot: { width: 6, height: 6, borderRadius: radius.full },
   bulletText: { flex: 1 },
   cta: {
     flexDirection: "row",

@@ -1,17 +1,17 @@
 import { StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Building2, Calendar, CheckCircle2, MapPin, ShieldCheck, Sprout } from "lucide-react-native";
+import { Calendar, CheckCircle2, MapPin, ShieldCheck, Sprout } from "lucide-react-native";
 
 import { StatusBadge } from "@/components/business";
-import { Chip, DetailSection, DetailState, MediaImage } from "@/components/reseller";
-import { AppText, Card, Screen, Skeleton, StatusNotice } from "@/components/ui";
+import { Chip, DetailPage, DetailSection, MediaImage } from "@/components/reseller";
+import { AppText, Avatar, Card, DetailScreen, Skeleton, StatusNotice } from "@/components/ui";
 import { joinLocation, type CompanyProduction, type CompanyProfile } from "@/domain/reseller";
 import { useCompanyProductions, useCompanyProfile } from "@/hooks/reseller";
 import { formatDate, formatQuantityWithUnit } from "@/lib/format";
 import { formatSeasonalPeriod } from "@/lib/season";
 import { resellerRoutes } from "@/navigation/resellerRoutes";
 import { PreviewBanner } from "@/preview/PreviewBanner";
-import { forest, gray, radius, spacing } from "@/theme";
+import { avatarSize, forest, gray, radius, spacing } from "@/theme";
 
 /** Fiche publique d'une société (CompanyPublicProfileView du Web) et ses productions publiques. */
 export default function ResellerCompanyScreen() {
@@ -20,28 +20,26 @@ export default function ResellerCompanyScreen() {
   const profile = useCompanyProfile(companyId);
 
   return (
-    <Screen edges={["bottom"]} scroll>
-      <PreviewBanner />
-      <DetailState
-        state={profile.state}
-        onRetry={profile.reload}
-        unavailableTitle="Fiche de la société indisponible"
-        notFoundTitle="Société introuvable"
-      >
-        {(company) => (
-          <>
-            <CompanyHeader company={company} />
-            <CompanyProductions companyId={company.id} />
-            <StatusNotice
-              appear={false}
-              variant="info"
-              title="Cadre informatif & découplage commercial"
-              description="Les fiches affichées sur ce profil constituent des déclarations de productions prévisionnelles. Aucune commande ni réservation directe de stock n'est possible sans campagne active."
-            />
-          </>
-        )}
-      </DetailState>
-    </Screen>
+    <DetailPage
+      state={profile.state}
+      onRetry={profile.reload}
+      unavailableTitle="Fiche de la société indisponible"
+      notFoundTitle="Société introuvable"
+    >
+      {(company, refresh) => (
+        <DetailScreen refresh={refresh}>
+          <PreviewBanner />
+          <CompanyHeader company={company} />
+          <CompanyProductions companyId={company.id} />
+          <StatusNotice
+            appear={false}
+            variant="info"
+            title="Cadre informatif & découplage commercial"
+            description="Les fiches affichées sur ce profil constituent des déclarations de productions prévisionnelles. Aucune commande ni réservation directe de stock n'est possible sans campagne active."
+          />
+        </DetailScreen>
+      )}
+    </DetailPage>
   );
 }
 
@@ -50,13 +48,7 @@ function CompanyHeader({ company }: { company: CompanyProfile }) {
   return (
     <Card padding="lg">
       <View style={styles.header}>
-        <View style={styles.logo}>
-          {company.logoUrl ? (
-            <MediaImage uri={company.logoUrl} label={`Logo de ${company.name}`} compact style={StyleSheet.absoluteFill} />
-          ) : (
-            <Building2 size={30} color={forest[700]} />
-          )}
-        </View>
+        <Avatar name={company.name} uri={company.logoUrl} kind="company" size={avatarSize.lg} />
         <AppText variant="title" accessibilityRole="header">
           {company.name}
         </AppText>
@@ -150,10 +142,10 @@ function ProductionRow({ production }: { production: CompanyProduction }) {
       <View style={styles.row}>
         <MediaImage uri={production.imageUrl} label={production.title} compact style={styles.thumb} />
         <View style={styles.rowTexts}>
-          <AppText variant="label" numberOfLines={1}>
+          <AppText variant="label" numberOfLines={2}>
             {production.productName}
           </AppText>
-          <AppText variant="caption" tone="muted" numberOfLines={1}>
+          <AppText variant="caption" tone="muted" numberOfLines={2}>
             {formatQuantityWithUnit(production.expectedQuantity, production.unit)}
             {harvest ? ` • Récolte : ${harvest}` : ""}
           </AppText>
@@ -166,17 +158,6 @@ function ProductionRow({ production }: { production: CompanyProduction }) {
 
 const styles = StyleSheet.create({
   header: { gap: spacing.sm, alignItems: "flex-start" },
-  logo: {
-    width: 64,
-    height: 64,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: forest[100],
-    backgroundColor: forest[50],
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "hidden",
-  },
   meta: { flexDirection: "row", alignItems: "center", gap: spacing.xs + 2 },
   list: { gap: spacing.sm },
   row: { flexDirection: "row", gap: spacing.md, alignItems: "center" },

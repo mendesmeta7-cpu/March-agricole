@@ -1,4 +1,4 @@
-import type { MarketDemandDetail, MarketDemandsOverview, ProposalInput } from "@/domain/marketDemands";
+import type { ClosedMarketDemand, MarketDemandDetail, MarketDemandsOverview, ProposalInput } from "@/domain/marketDemands";
 import type { Result } from "./result";
 
 /**
@@ -10,6 +10,9 @@ import type { Result } from "./result";
  * directe dans demand_responses sous les politiques et la garde de la 030, puis notification du
  * revendeur par notify_reseller_of_demand_response (second appel, comme le Web). Le mobile ne garantit
  * aucune règle métier à lui seul.
+ *
+ * Propositions successives (054, ADR-112) : une ligne par proposition ; une proposition terminée n'est
+ * jamais réécrite.
  */
 export interface MarketDemandService {
   /**
@@ -18,10 +21,16 @@ export interface MarketDemandService {
    * société (chacune `null` si sa lecture échoue).
    */
   getOverview(): Promise<Result<MarketDemandsOverview>>;
-  /** Fiche d'une demande : revendeur, productions de la société, réponse existante (vérifiée ou non). */
-  getDemand(demandId: string): Promise<Result<MarketDemandDetail>>;
-  /** Refus de la demande par la société (réponse `refused`, une seule par société et par demande). */
+  /**
+   * Fiche d'une demande : revendeur, productions de la société, réponse actuelle et réponses précédentes
+   * (vérifiées ou non). Demande générale terminée, que la société ne lit plus : ses propositions seulement.
+   */
+  getDemand(demandId: string): Promise<Result<MarketDemandDetail | ClosedMarketDemand>>;
+  /** Refus de la demande par la société (réponse `refused`) : retire sa proposition en attente. */
   refuse(demandId: string): Promise<Result<void>>;
-  /** Proposition liée à une production réelle ; `message` : texte du serveur affiché après l'envoi. */
+  /**
+   * Proposition liée à une production réelle : modifie `editedProposalId`, sinon en envoie une nouvelle.
+   * Rien n'est écrit si l'écran n'est plus à jour. `message` : texte affiché après l'envoi.
+   */
   propose(input: ProposalInput): Promise<Result<{ message: string }>>;
 }

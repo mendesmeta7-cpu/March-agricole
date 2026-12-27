@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { AlertCircle, Calendar, MapPin, ShoppingBag, Sparkles, Truck } from "lucide-react-native";
@@ -10,7 +11,7 @@ import {
   orderActionLabel,
   type ResellerCampaign,
 } from "@/domain/reseller";
-import { formatDate, formatMoney, formatQuantityWithUnit } from "@/lib/format";
+import { formatDate, formatMoney, formatQuantityWithUnit, unitLabel } from "@/lib/format";
 import { resellerRoutes } from "@/navigation/resellerRoutes";
 import { amber, colors, forest, gray, radius, spacing } from "@/theme";
 import { Chip } from "./Chip";
@@ -24,7 +25,7 @@ const MAX_PROVINCES = 4;
  * prix, stock restant réel, période, arrivages et provinces desservies. L'appui ouvre le détail ;
  * « Commander » n'est actif que si le serveur autorise la commande.
  */
-export function CampaignCard({ campaign }: { campaign: ResellerCampaign }) {
+export const CampaignCard = memo(function CampaignCard({ campaign }: { campaign: ResellerCampaign }) {
   const router = useRouter();
   const orderable = canPlaceOrder(campaign.access, campaign.availability);
   const blockedMessage = !orderable ? campaign.access.message : null;
@@ -58,7 +59,7 @@ export function CampaignCard({ campaign }: { campaign: ResellerCampaign }) {
             <AppText variant="label" numberOfLines={2}>
               {campaign.title}
             </AppText>
-            <AppText variant="caption" tone="muted" numberOfLines={1}>
+            <AppText variant="caption" tone="muted" numberOfLines={2}>
               Produit : {campaign.productName}
               {campaign.category ? ` • ${campaign.category}` : ""}
             </AppText>
@@ -74,7 +75,7 @@ export function CampaignCard({ campaign }: { campaign: ResellerCampaign }) {
             <AppText variant="label" style={styles.price}>
               {formatMoney(campaign.unitPrice, campaign.currency)}
               <AppText variant="caption" tone="muted">
-                {" "}/{campaign.unit}
+                {" "}/{unitLabel(campaign.unit)}
               </AppText>
             </AppText>
           </View>
@@ -155,7 +156,7 @@ export function CampaignCard({ campaign }: { campaign: ResellerCampaign }) {
       </View>
     </Card>
   );
-}
+});
 
 const styles = StyleSheet.create({
   eligible: { borderColor: forest[200] },

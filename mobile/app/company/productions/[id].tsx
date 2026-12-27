@@ -1,6 +1,6 @@
-import { useCallback, useRef, useState } from "react";
-import { Alert, StyleSheet, View } from "react-native";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   AlertCircle,
   Archive,
@@ -21,9 +21,19 @@ import {
 } from "lucide-react-native";
 
 import { StatusBadge } from "@/components/business";
-import { failureNotice, type ActionNotice } from "@/components/company";
-import { Chip, DetailSection, DetailState, MediaImage } from "@/components/reseller";
-import { AppText, Button, CheckboxField, Screen, StatusNotice } from "@/components/ui";
+import { announce, failureNotice } from "@/components/company";
+import { Chip, DetailPage, DetailSection, MediaImage } from "@/components/reseller";
+import {
+  AppText,
+  Button,
+  CheckboxField,
+  Collapsible,
+  DangerZone,
+  DetailScreen,
+  StatusNotice,
+  confirmAction,
+  type DetailRefresh,
+} from "@/components/ui";
 import {
   PRODUCTION_DETAIL_TEXTS,
   PRODUCTION_FORM_TEXTS,
@@ -41,7 +51,8 @@ import {
 import { statusLabel, type ProductionStatus } from "@/domain/status";
 import { haptics } from "@/haptics";
 import { useCompanyProduction } from "@/hooks/company";
-import { formatQuantity, formatQuantityWithUnit } from "@/lib/format";
+import { useReloadOnFocus } from "@/hooks/useReloadOnFocus";
+import { formatQuantity, formatQuantityWithUnit, unitLabel } from "@/lib/format";
 import { UNEXPECTED_ERROR } from "@/lib/resource";
 import { companyRoutes } from "@/navigation/companyRoutes";
 import { PreviewBanner } from "@/preview/PreviewBanner";
@@ -53,51 +64,51 @@ import { amber, colors, earth, forest, gray, radius, spacing } from "@/theme";
  * Fiche d'une production (ProductionDetailView du Web, S-03 du guide) : statut, visibilité
  * publique (bascule), volume prévisionnel, calendrier saisonnier, conditions culturales, cycle de
  * vie (boutons de statut, figés quand une campagne engage la production), lancement d'une campagne
- * (production récoltée seulement), analyse territoriale des demandes, puis Modifier, Archiver et
- * Supprimer (confirmés). Le serveur reste l'autorité de chaque changement.
+ * (production récoltée seulement), analyse territoriale des demandes. Modifier et lancer une campagne
+ * sont fixés en bas ; Archiver et Supprimer, confirmés, sont à part, à la fin. Le serveur reste
+ * l'autorité de chaque changement.
  */
 export default function CompanyProductionScreen() {
   const { id, avis } = useLocalSearchParams<{ id: string; avis?: string }>();
   const { state, reload } = useCompanyProduction(String(id ?? ""));
-  // Relecture au retour sur la fiche (après une modification, une réouverture, un report de dates).
-  const firstFocus = useRef(true);
-  useFocusEffect(
-    useCallback(() => {
-      if (firstFocus.current) {
-        firstFocus.current = false;
-        return;
-      }
-      reload();
-    }, [reload])
-  );
+  // Relecture au retour sur la fiche (après une modification, une campagne créée).
+  useReloadOnFocus(reload);
 
   return (
-    <Screen edges={["bottom"]} scroll>
-      <PreviewBanner />
-      {typeof avis === "string" && avis ? (
-        <StatusNotice variant="info" title={PRODUCTION_FORM_TEXTS.created} description={avis} />
-      ) : null}
-      <DetailState
-        state={state}
-        onRetry={reload}
-        unavailableTitle="Production indisponible"
-        notFoundTitle="Production introuvable"
-        notFoundDescription="Cette production n'existe pas ou n'appartient pas à votre société."
-      >
-        {(detail) => <ProductionContent detail={detail} onChanged={reload} />}
-      </DetailState>
-    </Screen>
+    <DetailPage
+      state={state}
+      onRetry={reload}
+      unavailableTitle="Production indisponible"
+      notFoundTitle="Production introuvable"
+      notFoundDescription="Cette production n'existe pas ou n'appartient pas à votre société."
+    >
+      {(detail, refresh) => (
+        <ProductionContent
+          detail={detail}
+          created={typeof avis === "string" && avis ? avis : null}
+          refresh={refresh}
+        />
+      )}
+    </DetailPage>
   );
 }
 
 type Pending = "visibility" | "status" | "archive" | "delete";
 
-function ProductionContent({ detail, onChanged }: { detail: CompanyProductionDetail; onChanged: () => void }) {
+function ProductionContent({
+  detail,
+  created,
+  refresh,
+}: {
+  detail: CompanyProductionDetail;
+  /** Message d'arrivée après la création de la production. */
+  created: string | null;
+  refresh: DetailRefresh;
+}) {
   const router = useRouter();
   const services = useServices();
   const { production, demandAnalysis } = detail;
   const [pending, setPending] = useState<Pending | null>(null);
-  const [notice, setNotice] = useState<ActionNotice | null>(null);
   const busy = useRef(false);
 
   const locks = productionLocks(production);
@@ -106,11 +117,15 @@ function ProductionContent({ detail, onChanged }: { detail: CompanyProductionDet
   const season = productionSeason(production);
   const archived = production.status === "cancelled" && !production.isPublic;
 
-  const send = async (kind: Pending, run: () => Promise<Result<ServerMessage>>, success: ActionNotice, failureTitle: string) => {
+  const send = async (
+    kind: Pending,
+    run: () => Promise<Result<ServerMessage>>,
+    success: { title: string; description: string },
+    failureTitle: string
+  ) => {
     if (busy.current) return;
     busy.current = true;
     setPending(kind);
-    setNotice(null);
     let result: Result<ServerMessage>;
     try {
       result = await run();
@@ -121,18 +136,18 @@ function ProductionContent({ detail, onChanged }: { detail: CompanyProductionDet
     setPending(null);
     if (result.ok) {
       haptics.success();
+      announce({ variant: "info", title: success.title, description: result.data.message || success.description });
       if (kind === "delete") {
         if (router.canGoBack()) router.back();
         else router.replace(companyRoutes.productions);
         return;
       }
-      setNotice({ ...success, description: result.data.message || success.description });
-      onChanged();
+      refresh.reload();
       return;
     }
     // Envoi refusé ou échoué, « non connecté » compris (ADR-075).
     haptics.error();
-    setNotice(failureNotice(result.error, failureTitle));
+    announce(failureNotice(result.error, failureTitle));
   };
 
   const toggleVisibility = () => {
@@ -141,7 +156,6 @@ function ProductionContent({ detail, onChanged }: { detail: CompanyProductionDet
       "visibility",
       () => services.companyProductions.setVisibility(production.id, next),
       {
-        variant: "info",
         title: next ? PRODUCTION_DETAIL_TEXTS.visibilityOn : PRODUCTION_DETAIL_TEXTS.visibilityOff,
         description: next ? PRODUCTION_DETAIL_TEXTS.visibilityOnDescription : PRODUCTION_DETAIL_TEXTS.visibilityOffDescription,
       },
@@ -155,7 +169,6 @@ function ProductionContent({ detail, onChanged }: { detail: CompanyProductionDet
       "status",
       () => services.companyProductions.setStatus(production.id, status),
       {
-        variant: "info",
         title: PRODUCTION_DETAIL_TEXTS.statusUpdated,
         description: PRODUCTION_DETAIL_TEXTS.statusUpdatedDescription(statusLabel("production", status)),
       },
@@ -163,46 +176,70 @@ function ProductionContent({ detail, onChanged }: { detail: CompanyProductionDet
     );
   };
 
-  const confirmArchive = () => {
-    Alert.alert(PRODUCTION_TEXTS.archiveTitle, PRODUCTION_TEXTS.archiveDescription(production.title), [
-      { text: "Annuler", style: "cancel" },
-      {
-        text: PRODUCTION_TEXTS.archiveConfirm,
-        style: "destructive",
-        onPress: () =>
-          void send(
-            "archive",
-            () => services.companyProductions.archive(production.id),
-            { variant: "info", title: PRODUCTION_TEXTS.archivedTitle, description: PRODUCTION_TEXTS.archivedDescription },
-            PRODUCTION_TEXTS.archiveFailed
-          ),
-      },
-    ]);
+  const confirmArchive = async () => {
+    const confirmed = await confirmAction({
+      title: PRODUCTION_TEXTS.archiveTitle,
+      message: PRODUCTION_TEXTS.archiveDescription(production.title),
+      confirmLabel: PRODUCTION_TEXTS.archiveConfirm,
+      tone: "danger",
+    });
+    if (!confirmed) return;
+    await send(
+      "archive",
+      () => services.companyProductions.archive(production.id),
+      { title: PRODUCTION_TEXTS.archivedTitle, description: PRODUCTION_TEXTS.archivedDescription },
+      PRODUCTION_TEXTS.archiveFailed
+    );
   };
 
-  const confirmDelete = () => {
-    Alert.alert(PRODUCTION_DETAIL_TEXTS.deleteTitle, PRODUCTION_DETAIL_TEXTS.deleteDescription(production.title), [
-      { text: PRODUCTION_DETAIL_TEXTS.deleteCancel, style: "cancel" },
-      {
-        text: PRODUCTION_DETAIL_TEXTS.deleteConfirm,
-        style: "destructive",
-        onPress: () =>
-          void send(
-            "delete",
-            () => services.companyProductions.remove(production.id),
-            { variant: "info", title: PRODUCTION_DETAIL_TEXTS.deletedTitle, description: PRODUCTION_DETAIL_TEXTS.deletedDescription },
-            PRODUCTION_DETAIL_TEXTS.deleteRefused
-          ),
-      },
-    ]);
+  const confirmDelete = async () => {
+    const confirmed = await confirmAction({
+      title: PRODUCTION_DETAIL_TEXTS.deleteTitle,
+      message: PRODUCTION_DETAIL_TEXTS.deleteDescription(production.title),
+      confirmLabel: PRODUCTION_DETAIL_TEXTS.deleteConfirm,
+      cancelLabel: PRODUCTION_DETAIL_TEXTS.deleteCancel,
+      tone: "danger",
+    });
+    if (!confirmed) return;
+    await send(
+      "delete",
+      () => services.companyProductions.remove(production.id),
+      { title: PRODUCTION_DETAIL_TEXTS.deletedTitle, description: PRODUCTION_DETAIL_TEXTS.deletedDescription },
+      PRODUCTION_DETAIL_TEXTS.deleteRefused
+    );
   };
 
   return (
-    <>
-      {notice ? <StatusNotice variant={notice.variant} title={notice.title} description={notice.description} appear /> : null}
+    <DetailScreen
+      refresh={refresh}
+      primary={
+        harvested ? (
+          <Button
+            label={PRODUCTION_DETAIL_TEXTS.createCampaignShort}
+            accessibilityLabel={PRODUCTION_DETAIL_TEXTS.createCampaign}
+            fullWidth
+            disabled={pending !== null}
+            leftIcon={<Megaphone size={18} color={colors.onPrimary} />}
+            onPress={() => router.push(companyRoutes.campaignNew(production.id))}
+          />
+        ) : undefined
+      }
+      secondary={
+        <Button
+          label={PRODUCTION_DETAIL_TEXTS.edit}
+          variant="outline"
+          fullWidth
+          leftIcon={<Pencil size={16} color={colors.textSecondary} />}
+          disabled={pending !== null}
+          onPress={() => router.push(companyRoutes.productionEdit(production.id))}
+        />
+      }
+    >
+      <PreviewBanner />
+      {created ? <StatusNotice variant="success" title={PRODUCTION_FORM_TEXTS.created} description={created} /> : null}
 
       <View style={styles.hero}>
-        <MediaImage uri={production.imageUrl} label={production.title} placeholder={PRODUCTION_DETAIL_TEXTS.visual} style={styles.image} />
+        <MediaImage uri={production.imageUrl} label={production.title} placeholder={PRODUCTION_DETAIL_TEXTS.visual} style={styles.image} shortWhenEmpty />
         <View style={styles.heroBody}>
           <View style={styles.chips}>
             <StatusBadge entity="production" status={production.status} />
@@ -229,17 +266,6 @@ function ProductionContent({ detail, onChanged }: { detail: CompanyProductionDet
         </View>
       </View>
 
-      <VisibilityToggle production={production} locked={locks.visibility} busy={pending !== null} onToggle={toggleVisibility} />
-
-      <View style={styles.info}>
-        <AppText variant="caption" weight="semibold" style={{ color: amber[900] }}>
-          {PRODUCTION_DETAIL_TEXTS.infoSummary}
-        </AppText>
-        <AppText variant="caption" style={{ color: amber[900] }}>
-          {PRODUCTION_DETAIL_TEXTS.info}
-        </AppText>
-      </View>
-
       <View style={styles.volume} accessible accessibilityLabel={`${PRODUCTION_DETAIL_TEXTS.volume} : ${formatQuantityWithUnit(production.expectedQuantity, production.unit)}`}>
         <View style={styles.row}>
           <Scale size={16} color={forest[700]} />
@@ -251,7 +277,7 @@ function ProductionContent({ detail, onChanged }: { detail: CompanyProductionDet
           {formatQuantity(production.expectedQuantity)}
         </AppText>
         <AppText variant="caption" style={{ color: forest[800] }}>
-          {PRODUCTION_DETAIL_TEXTS.unit(production.unit)}
+          {PRODUCTION_DETAIL_TEXTS.unit(unitLabel(production.unit))}
         </AppText>
       </View>
 
@@ -287,12 +313,6 @@ function ProductionContent({ detail, onChanged }: { detail: CompanyProductionDet
             {PRODUCTION_DETAIL_TEXTS.noSeason}
           </AppText>
         )}
-      </DetailSection>
-
-      <DetailSection title={PRODUCTION_DETAIL_TEXTS.conditions} icon={<Layers size={18} color={forest[700]} />}>
-        <AppText variant="small" tone={production.description ? "default" : "muted"}>
-          {production.description || PRODUCTION_DETAIL_TEXTS.noConditions}
-        </AppText>
       </DetailSection>
 
       <DetailSection title={PRODUCTION_DETAIL_TEXTS.lifecycleTitle}>
@@ -336,14 +356,7 @@ function ProductionContent({ detail, onChanged }: { detail: CompanyProductionDet
               ) : null}
             </View>
           ) : null}
-          {harvested ? (
-            <Button
-              label={PRODUCTION_DETAIL_TEXTS.createCampaign}
-              fullWidth
-              leftIcon={<Megaphone size={18} color={colors.onPrimary} />}
-              onPress={() => router.push(companyRoutes.campaignNew(production.id))}
-            />
-          ) : (
+          {harvested ? null : (
             <View style={[styles.lock, styles.rowTop]}>
               <Clock size={14} color={amber[800]} />
               <AppText variant="caption" style={[styles.flex, { color: amber[800] }]}>
@@ -354,28 +367,34 @@ function ProductionContent({ detail, onChanged }: { detail: CompanyProductionDet
         </View>
       </DetailSection>
 
+      <VisibilityToggle production={production} locked={locks.visibility} busy={pending !== null} onToggle={toggleVisibility} />
+
+      <DetailSection title={PRODUCTION_DETAIL_TEXTS.conditions} icon={<Layers size={18} color={forest[700]} />}>
+        <AppText variant="small" tone={production.description ? "default" : "muted"}>
+          {production.description || PRODUCTION_DETAIL_TEXTS.noConditions}
+        </AppText>
+      </DetailSection>
+
       <DemandAnalysisSection analysis={demandAnalysis} productName={production.productName} />
 
-      <View style={styles.actions}>
-        <Button
-          label={PRODUCTION_DETAIL_TEXTS.edit}
-          variant="outline"
-          fullWidth
-          leftIcon={<Pencil size={16} color={gray[700]} />}
-          disabled={pending !== null}
-          onPress={() => router.push(companyRoutes.productionEdit(production.id))}
-        />
+      <Collapsible title={PRODUCTION_DETAIL_TEXTS.infoSummary} color={amber[900]} style={styles.info}>
+        <AppText variant="small" style={{ color: amber[900] }}>
+          {PRODUCTION_DETAIL_TEXTS.info}
+        </AppText>
+      </Collapsible>
+
+      <DangerZone>
         {!archived ? (
           <>
             <Button
               label={PRODUCTION_TEXTS.archive}
               variant="outline"
               fullWidth
-              leftIcon={<Archive size={16} color={gray[700]} />}
+              leftIcon={<Archive size={16} color={colors.textSecondary} />}
               disabled={engaged || pending !== null}
               loading={pending === "archive"}
               accessibilityHint={engaged ? PRODUCTION_LOCK_MESSAGES.status : undefined}
-              onPress={confirmArchive}
+              onPress={() => void confirmArchive()}
             />
             {engaged ? (
               <View style={styles.rowTop}>
@@ -389,15 +408,15 @@ function ProductionContent({ detail, onChanged }: { detail: CompanyProductionDet
         ) : null}
         <Button
           label={PRODUCTION_DETAIL_TEXTS.delete}
-          variant="danger"
+          variant="dangerOutline"
           fullWidth
-          leftIcon={<Trash2 size={16} color={colors.onPrimary} />}
+          leftIcon={<Trash2 size={16} color={colors.danger} />}
           disabled={pending !== null}
           loading={pending === "delete"}
-          onPress={confirmDelete}
+          onPress={() => void confirmDelete()}
         />
-      </View>
-    </>
+      </DangerZone>
+    </DetailScreen>
   );
 }
 
@@ -479,12 +498,12 @@ function DemandAnalysisSection({ analysis, productName }: { analysis: Production
                 {PRODUCTION_DETAIL_TEXTS.analysisTotal}
               </AppText>
               <AppText variant="small" weight="bold" style={{ color: earth[900] }}>
-                {analysis.quantities.map((q) => `${formatQuantity(q.total)} ${q.unitLabel}`).join(" · ")}
+                {analysis.quantities.map((q) => formatQuantityWithUnit(q.total, q.unitLabel)).join(" · ")}
               </AppText>
             </View>
             {analysis.regions.map((region) => {
               const share = regionShare(region, analysis);
-              const quantity = region.quantities.map((q) => `${formatQuantity(q.total)} ${q.unitLabel}`).join(" · ");
+              const quantity = region.quantities.map((q) => formatQuantityWithUnit(q.total, q.unitLabel)).join(" · ");
               return (
                 <View
                   key={region.provinceId || region.provinceName}
@@ -554,8 +573,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   info: {
-    gap: spacing.xs,
-    padding: spacing.md,
+    paddingHorizontal: spacing.md,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: amber[200],
@@ -609,5 +627,4 @@ const styles = StyleSheet.create({
   },
   bar: { height: 6, borderRadius: radius.full, backgroundColor: gray[100], overflow: "hidden" },
   barFill: { height: 6, borderRadius: radius.full, backgroundColor: earth[600] },
-  actions: { gap: spacing.sm },
 });

@@ -1,10 +1,11 @@
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentCompanyId, getCurrentUser } from "@/lib/auth/currentCompany";
 import CompanyAccountMissing from "@/components/company/CompanyAccountMissing";
-import { getDemandById } from "@/lib/queries/demands";
+import { getCompanyDemandResponses, getDemandById } from "@/lib/queries/demands";
 import { notFound, redirect } from "next/navigation";
 import { settleRead } from "@/lib/utils/settleRead";
-import { readOptionalRow, readRows } from "@/lib/utils/readErrors";
+import { readRows } from "@/lib/utils/readErrors";
+import CompanyClosedDemandView from "@/components/demands/CompanyClosedDemandView";
 import CompanyDemandDetailView from "@/components/demands/CompanyDemandDetailView";
 import { getCompanyLocalToday } from "@/lib/queries/companyLocalToday";
 import type { Metadata } from "next";
@@ -40,16 +41,22 @@ export default async function CompanyDemandDetailPage(props: CompanyDemandDetail
     .eq("id", companyId)
     .single();
 
-  // 2. Chargement de la demande exacte
-  const demand = await getDemandById(params.id);
+  // 2. Demande exacte et réponses de la société (l'actuelle et les précédentes, ADR-112)
+  // Lot 2C : les réponses et les productions sont des lectures isolées. Une proposition illisible
+  // n'est jamais présentée comme absente : le formulaire de nouvelle proposition est bloqué.
+  const [demand, responsesRead] = await Promise.all([
+    getDemandById(params.id),
+    settleRead(getCompanyDemandResponses(params.id, companyId), []),
+  ]);
 
   if (!demand) {
+    // Demande générale terminée : elle n'est plus lisible, les propositions de la société le restent.
+    if (responsesRead.data.length > 0) return <CompanyClosedDemandView responses={responsesRead.data} />;
+    if (responsesRead.failed) throw new Error("Lecture des propositions de la société impossible");
     notFound();
   }
 
-  // 3. Chargement conjoint des productions de l'entreprise, de la proposition existante et du revendeur
-  // Lot 2C : productions et proposition sont des lectures isolées. Une proposition illisible
-  // n'est jamais présentée comme absente : le formulaire de nouvelle proposition est bloqué.
+  // 3. Chargement conjoint des productions de l'entreprise et du revendeur
   const productionsQuery = supabase
     .from("productions")
     .select("id, title, expected_quantity, unit, status, product_id")
@@ -57,37 +64,8 @@ export default async function CompanyDemandDetailPage(props: CompanyDemandDetail
     .in("status", ["growing", "harvested"])
     .order("created_at", { ascending: false });
 
-  const proposalQuery = supabase
-    .from("demand_responses")
-    .select(`
-      id,
-      demand_id,
-      company_id,
-      production_id,
-      status,
-      proposed_quantity,
-      unit,
-      unit_price,
-      currency,
-      message,
-      estimated_delivery_date,
-      created_at,
-      updated_at,
-      production:productions (
-        id,
-        title,
-        status,
-        expected_quantity,
-        unit
-      )
-    `)
-    .eq("demand_id", params.id)
-    .eq("company_id", companyId)
-    .maybeSingle();
-
-  const [productionsRead, proposalRead, resellerRes, deliveryDateToday] = await Promise.all([
+  const [productionsRead, resellerRes, deliveryDateToday] = await Promise.all([
     settleRead(readRows(productionsQuery, "productions de la société"), []),
-    settleRead(readOptionalRow(proposalQuery, "proposition existante"), null),
     supabase
       .from("resellers")
       .select("business_name, reseller_type, city")
@@ -97,28 +75,15 @@ export default async function CompanyDemandDetailPage(props: CompanyDemandDetail
     getCompanyLocalToday(supabase, companyId),
   ]);
 
-  const companyProductions = productionsRead.data;
-  const proposalRow = proposalRead.data;
-  const myProposal = proposalRow
-    ? {
-        ...proposalRow,
-        proposed_quantity: Number(proposalRow.proposed_quantity || 0),
-        unit_price: Number(proposalRow.unit_price || 0),
-        production: Array.isArray(proposalRow.production)
-          ? proposalRow.production[0]
-          : proposalRow.production,
-      }
-    : null;
-
   // Après « Réessayer », l'état local de la vue repart des données relues
   // dès que l'une des deux lectures isolées change d'état.
   return (
     <CompanyDemandDetailView
-      key={`${proposalRead.failed ? "proposition-illisible" : "proposition-lue"}-${productionsRead.failed ? "productions-illisibles" : "productions-lues"}`}
+      key={`${responsesRead.failed ? "proposition-illisible" : "proposition-lue"}-${productionsRead.failed ? "productions-illisibles" : "productions-lues"}`}
       demand={demand}
-      companyProductions={companyProductions}
-      myProposal={myProposal as any}
-      proposalUnavailable={proposalRead.failed}
+      companyProductions={productionsRead.data}
+      responses={responsesRead.data}
+      proposalUnavailable={responsesRead.failed}
       productionsUnavailable={productionsRead.failed}
       companyName={company?.name || "Société"}
       resellerInfo={resellerRes.data}

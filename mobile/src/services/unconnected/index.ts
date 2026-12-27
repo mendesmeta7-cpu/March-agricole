@@ -54,11 +54,16 @@ export function createUnconnectedServices(): Services {
     },
     orders: {
       listMine: notConnected,
+      readNews: notConnected,
       getMine: notConnected,
       getPickupPass: notConnected,
       create: notConnected,
       cancel: notConnected,
       createFromProposal: notConnected,
+    },
+    // ADR-110 : accueil du Revendeur.
+    resellerDashboard: {
+      getSummary: notConnected,
     },
     profile: {
       getResellerProfile: notConnected,
@@ -72,16 +77,23 @@ export function createUnconnectedServices(): Services {
     demands: {
       listMine: notConnected,
       getMine: notConnected,
+      getMineByProposal: notConnected,
       getFormOptions: notConnected,
       createGeneral: notConnected,
       update: notConnected,
       createOnProduction: notConnected,
       cancel: notConnected,
+      refuseProposal: notConnected,
     },
     notifications: {
       listMine: notConnected,
+      countUnread: notConnected,
       markRead: notConnected,
       markAllRead: notConnected,
+    },
+    pushDevices: {
+      register: notConnected,
+      unregister: notConnected,
     },
     // Lot M4 : espace Société, priorité 1.
     companyOrders: {
@@ -94,6 +106,7 @@ export function createUnconnectedServices(): Services {
     },
     companyDashboard: {
       getDashboard: notConnected,
+      getInsights: notConnected,
     },
     // Lot M6.1 : demandes du marché de la Société.
     marketDemands: {

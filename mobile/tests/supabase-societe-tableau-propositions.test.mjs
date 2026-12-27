@@ -86,7 +86,8 @@ test("tableau de bord : mêmes lectures et mêmes calculs que le Web, périmètr
   const r = await dashMod.createSupabaseCompanyDashboardService(f.client).getDashboard();
   assert.equal(r.ok, true);
   const d = r.data;
-  assert.deepEqual(d.company, { name: "Société d'essai", verificationStatus: "verified", location: "Province E, Pays E" });
+  // Ni logo ni nom de contact dans cet essai : les deux sont vides, jamais inventés (ADR-110).
+  assert.deepEqual(d.company, { name: "Société d'essai", logoUrl: null, userName: null, verificationStatus: "verified", location: "Province E, Pays E" });
   assert.deepEqual(d.productsCount, { ok: true, data: 2 });
   assert.deepEqual(d.productions, { ok: true, data: { total: 3, growing: 1, harvested: 1 } });
   // c-2 est expirée (statut effectif « completed ») ; c-3 est un brouillon : seule c-1 est active.
@@ -171,26 +172,28 @@ test("composition : tableau de bord branché quand l'application est configurée
 
 // ─── Refus ────────────────────────────────────────────────────────────────────
 
-test("refus : réponse « refused » de la société, une par demande (refuseDemandAction du Web)", async () => {
-  const f = fakeDb({ auth: { getSession: session }, responses: { company_members: [member], demand_responses: [{ data: null, error: null }] } });
+test("refus : réponse « refused » de la société, après lecture de ses réponses (refuseDemandAction du Web)", async () => {
+  const f = fakeDb({ auth: { getSession: session }, responses: { company_members: [member], demand_responses: [noAnswer, saved] } });
   const r = await marketMod.createSupabaseMarketDemandService(f.client).refuse(DEMAND);
   assert.equal(r.ok, true);
-  const [op, values, options] = opsOf(f, "demand_responses")[1];
-  assert.equal(op, "upsert");
-  assert.deepEqual({ ...values, updated_at: typeof values.updated_at }, { demand_id: DEMAND, company_id: COMPANY, production_id: null, status: "refused", updated_at: "string" });
-  assert.deepEqual(options, { onConflict: "demand_id,company_id" });
+  assert.deepEqual(opsOf(f, "demand_responses", 0).slice(2), [["eq", "demand_id", DEMAND], ["eq", "company_id", COMPANY]]);
+  assert.deepEqual(opsOf(f, "demand_responses", 1).slice(1), [
+    ["insert", { demand_id: DEMAND, company_id: COMPANY, production_id: null, status: "refused" }], ["select", "id"], ["single"],
+  ]);
 });
 
 test("refus : message de la garde montré, technique masqué, réseau gardé ; identifiant mal formé sans requête", async () => {
   const guard = { data: null, error: { code: "P0001", message: "Cette proposition a déjà été convertie en commande et ne peut plus être modifiée." } };
   const tech = { data: null, error: { code: "23503", message: "insert or update on table violates foreign key constraint" } };
-  const f = fakeDb({ auth: { getSession: session }, responses: { company_members: [member, member, member, member], demand_responses: [guard, tech, networkError] } });
+  const f = fakeDb({ auth: { getSession: session }, responses: {
+    company_members: [member, member, member, member], demand_responses: [noAnswer, guard, noAnswer, tech, noAnswer, networkError],
+  } });
   const svc = marketMod.createSupabaseMarketDemandService(f.client);
   assert.deepEqual((await svc.refuse(DEMAND)).error, { code: "VALIDATION", message: guard.error.message });
   assert.deepEqual((await svc.refuse(DEMAND)).error, { code: "VALIDATION", message: marketMod.REFUSE_FAILED_MESSAGE });
   assert.equal((await svc.refuse(DEMAND)).error.code, "NETWORK");
   assert.equal((await svc.refuse("pas-un-uuid")).error.code, "NOT_FOUND");
-  assert.equal(callsOf(f, "demand_responses").length, 3);
+  assert.equal(callsOf(f, "demand_responses").length, 6, "une lecture puis une écriture par refus, aucune pour l'identifiant mal formé");
 });
 
 // ─── Proposition ──────────────────────────────────────────────────────────────
@@ -198,22 +201,24 @@ test("refus : message de la garde montré, technique masqué, réseau gardé ; i
 const input = (over = {}) => ({ demandId: DEMAND, productionId: PRODUCTION, proposedQuantity: 12.5, unitPrice: 40, currency: "USD", message: "  Livraison possible  ", ...over });
 const ownProduction = { data: { id: PRODUCTION, product_id: "p-1", unit: "tonne", company_id: COMPANY }, error: null };
 const visibleDemand = { data: { id: DEMAND, product_id: "p-1" }, error: null };
+/** Écriture d'une réponse : réponses de la société relues d'abord, puis ligne enregistrée. */
+const noAnswer = { data: [], error: null };
+const saved = { data: { id: "resp-essai" }, error: null };
 
 test("proposition : contrôles du Web, production de la société, même produit, unité de la production, puis notification", async () => {
   const f = fakeDb({ auth: { getSession: session }, responses: {
     company_members: [member], productions: [ownProduction], demands: [visibleDemand],
-    demand_responses: [{ data: { id: "resp-essai" }, error: null }], "rpc:notify_reseller_of_demand_response": [{ data: null, error: null }],
+    demand_responses: [noAnswer, saved], "rpc:notify_reseller_of_demand_response": [{ data: null, error: null }],
   } });
   const r = await marketMod.createSupabaseMarketDemandService(f.client).propose(input());
   assert.deepEqual(r, { ok: true, data: { message: marketMod.PROPOSAL_SENT_MESSAGE } });
   assert.deepEqual(opsOf(f, "productions").slice(2), [["eq", "id", PRODUCTION], ["eq", "company_id", COMPANY], ["maybeSingle"]]);
-  const [op, values, options] = opsOf(f, "demand_responses")[1];
-  assert.equal(op, "upsert");
-  assert.deepEqual({ ...values, updated_at: typeof values.updated_at }, {
+  const [op, values] = opsOf(f, "demand_responses", 1)[1];
+  assert.equal(op, "insert");
+  assert.deepEqual(values, {
     demand_id: DEMAND, company_id: COMPANY, production_id: PRODUCTION, proposed_quantity: 12.5, unit: "tonne", unit_price: 40, currency: "USD",
-    message: "Livraison possible", estimated_delivery_date: null, status: "proposed", updated_at: "string",
+    message: "Livraison possible", estimated_delivery_date: null, status: "proposed",
   });
-  assert.deepEqual(options, { onConflict: "demand_id,company_id" });
   // MP-1 (D-12) branché le 2026-12-19 : sans date saisie, la colonne est écrite à null (comme le Web).
   assert.deepEqual(opsOf(f, "rpc:notify_reseller_of_demand_response")[0], ["rpc", "notify_reseller_of_demand_response", { p_response_id: "resp-essai" }]);
 });
@@ -252,7 +257,7 @@ test("proposition : refus de la garde 030 montré tel quel ; notification en éc
   const closed = { data: null, error: { code: "P0001", message: "Cette demande n'est plus ouverte aux propositions." } };
   const f = fakeDb({ auth: { getSession: session }, responses: {
     company_members: [member, member], productions: [ownProduction, ownProduction], demands: [visibleDemand, visibleDemand],
-    demand_responses: [closed, { data: { id: "resp-essai" }, error: null }],
+    demand_responses: [noAnswer, closed, noAnswer, saved],
     "rpc:notify_reseller_of_demand_response": [new Error("Network request failed")],
   } });
   const svc = marketMod.createSupabaseMarketDemandService(f.client);

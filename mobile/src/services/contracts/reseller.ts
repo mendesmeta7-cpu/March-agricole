@@ -1,5 +1,6 @@
 import type { FeedBanner } from "@/domain/dashboard";
 import type { ProposalOrder, ProposalOrderInput } from "@/domain/demands";
+import type { OrderNews } from "@/domain/orderChanges";
 import type {
   CompanyProduction,
   CompanyProfile,
@@ -16,6 +17,7 @@ import type {
   ResellerCampaignList,
   ResellerOrderDetail,
 } from "@/domain/reseller";
+import type { ResellerSummary } from "@/domain/resellerDashboard";
 import type { Result } from "./result";
 
 /**
@@ -23,6 +25,11 @@ import type { Result } from "./result";
  * le serveur applique la RLS et calcule les valeurs métier (guide §5.1). Modèles côté Web :
  * src/lib/queries/feed.ts, companies.ts, campaigns.ts, orders.ts et src/lib/actions/orders.ts.
  */
+
+/** Accueil du revendeur connecté (ADR-110) : identité affichée en tête. */
+export interface ResellerDashboardService {
+  getSummary(): Promise<Result<ResellerSummary>>;
+}
 
 /** Flux des productions publiées (Tableau de bord du Revendeur) et fiche d'une production. */
 export interface FeedService {
@@ -56,6 +63,8 @@ export interface CampaignService {
 /** Commandes du revendeur connecté. */
 export interface OrderService {
   listMine(): Promise<Result<OrderSummary[]>>;
+  /** Statuts des commandes et notifications de commande, pour la pastille de l'onglet (ADR-111). */
+  readNews(): Promise<Result<OrderNews>>;
   getMine(orderId: string): Promise<Result<ResellerOrderDetail>>;
   /** Numéro lisible et jeton opaque du QR de retrait (BR-ORD-06, BR-ORD-07). */
   getPickupPass(orderId: string): Promise<Result<PickupPass>>;

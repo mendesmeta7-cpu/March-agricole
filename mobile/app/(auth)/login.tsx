@@ -7,7 +7,7 @@ import { validateSignIn } from "@/domain/validation/access";
 import { haptics } from "@/haptics";
 import { services, type ServiceError } from "@/services";
 import { useSession } from "@/session/SessionProvider";
-import { colors, spacing } from "@/theme";
+import { colors, fontSize, spacing, touchTarget } from "@/theme";
 
 /** Connexion par e-mail : textes repris de src/app/login/page.tsx et src/lib/actions/auth.ts. */
 export default function LoginScreen() {
@@ -127,6 +127,7 @@ const styles = StyleSheet.create({
   header: { alignItems: "center", gap: spacing.md, paddingTop: spacing.xl },
   form: { gap: spacing.lg },
   link: { color: colors.primary, fontWeight: "600" },
-  links: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: spacing.sm },
-  small: { paddingVertical: spacing.sm, fontSize: 14 },
+  links: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", columnGap: spacing.sm, marginVertical: -spacing.sm },
+  // Ligne de 20 dp et marges : chaque lien offre une zone tactile entière.
+  small: { paddingVertical: (touchTarget - 20) / 2, fontSize: fontSize.small, lineHeight: 20 },
 });

@@ -349,7 +349,7 @@ function LockedRole({ role }: { role: AccountType }) {
         <AppText variant="caption" tone="muted" weight="medium">
           Type de compte
         </AppText>
-        <AppText variant="small" weight="bold" numberOfLines={1}>
+        <AppText variant="small" weight="bold" numberOfLines={2}>
           {name}
         </AppText>
       </View>
@@ -379,7 +379,7 @@ const styles = StyleSheet.create({
   avatar: {
     width: 32,
     height: 32,
-    borderRadius: 16,
+    borderRadius: radius.full,
     backgroundColor: forest[100],
     alignItems: "center",
     justifyContent: "center",
@@ -398,7 +398,7 @@ const styles = StyleSheet.create({
   stepNumber: {
     width: 24,
     height: 24,
-    borderRadius: 12,
+    borderRadius: radius.full,
     backgroundColor: forest[600],
     alignItems: "center",
     justifyContent: "center",

@@ -14,68 +14,91 @@ import {
 } from "lucide-react-native";
 
 import { StatusBadge } from "@/components/business";
-import { CompanyLine, DetailSection, DetailState, OrderTracker } from "@/components/reseller";
-import { AppText, BottomSheet, Button, InfoRow, Screen, StatusNotice, TextField } from "@/components/ui";
+import { CompanyLine, DetailPage, DetailSection, OrderTracker } from "@/components/reseller";
+import {
+  AppText,
+  BottomSheet,
+  Button,
+  DangerZone,
+  DetailScreen,
+  InfoRow,
+  StatusNotice,
+  TextField,
+  showToast,
+  type DetailRefresh,
+} from "@/components/ui";
 import { haptics } from "@/haptics";
 import type { ResellerOrderDetail } from "@/domain/reseller";
 import { useMyOrder } from "@/hooks/reseller";
-import { formatDate, formatDateTime, formatMoney, formatQuantityWithUnit } from "@/lib/format";
+import { useReloadOnFocus } from "@/hooks/useReloadOnFocus";
+import { formatDate, formatDateTime, formatMoney, formatQuantityWithUnit, unitLabel } from "@/lib/format";
 import { UNEXPECTED_ERROR } from "@/lib/resource";
 import { resellerRoutes } from "@/navigation/resellerRoutes";
+import { useOrderChanges, useOrderViewed } from "@/orders/OrderChangesProvider";
 import { PreviewBanner } from "@/preview/PreviewBanner";
 import type { ServiceError } from "@/services";
 import { useServices } from "@/services/useServices";
 import { colors, emerald, forest, gray, radius, rose, spacing } from "@/theme";
 
-/** Détail et suivi d'une commande (ResellerOrderDetailView du Web). */
+/**
+ * Détail et suivi d'une commande (ResellerOrderDetailView du Web). Le QR code de retrait reste à
+ * portée du pouce ; l'annulation, possible tant que la société n'a pas confirmé, est à part, à la fin.
+ */
 export default function ResellerOrderScreen() {
   const { id, commande } = useLocalSearchParams<{ id: string; commande?: string }>();
   const { state, reload } = useMyOrder(String(id ?? ""));
+  const { revision } = useOrderChanges();
+  // Le statut a pu avancer pendant que l'écran du QR code, ou celui-ci, était ouvert.
+  useReloadOnFocus(reload, revision);
+  useOrderViewed(state.status === "success" ? state.data : null);
 
   return (
-    <Screen edges={["bottom"]} scroll>
-      <PreviewBanner />
-      <DetailState
-        state={state}
-        onRetry={reload}
-        unavailableTitle="Commande indisponible"
-        notFoundTitle="Commande introuvable"
-        notFoundDescription="Cette commande n'existe pas ou n'appartient pas à votre compte."
-      >
-        {(order) => <OrderContent order={order} justCreated={commande === "enregistree"} onChanged={reload} />}
-      </DetailState>
-    </Screen>
+    <DetailPage
+      state={state}
+      onRetry={reload}
+      unavailableTitle="Commande indisponible"
+      notFoundTitle="Commande introuvable"
+      notFoundDescription="Cette commande n'existe pas ou n'appartient pas à votre compte."
+    >
+      {(order, refresh) => <OrderContent order={order} justCreated={commande === "enregistree"} refresh={refresh} />}
+    </DetailPage>
   );
 }
 
 function OrderContent({
   order,
   justCreated,
-  onChanged,
+  refresh,
 }: {
   order: ResellerOrderDetail;
   justCreated: boolean;
-  onChanged: () => void;
+  refresh: DetailRefresh;
 }) {
   const router = useRouter();
   const [cancelOpen, setCancelOpen] = useState(false);
-  const [cancelled, setCancelled] = useState(false);
   const arrival = order.expectedArrivalDate;
+  const closed = order.status === "delivered" || order.status === "cancelled";
 
   return (
-    <>
+    <DetailScreen
+      refresh={refresh}
+      primary={
+        <Button
+          label="Afficher le QR code"
+          size="lg"
+          fullWidth
+          variant={closed ? "outline" : "primary"}
+          leftIcon={<QrCode size={18} color={closed ? colors.textSecondary : colors.onPrimary} />}
+          onPress={() => router.push(resellerRoutes.pickup(order.id))}
+        />
+      }
+    >
+      <PreviewBanner />
       {justCreated && order.status === "pending" ? (
         <StatusNotice
           variant="info"
           title="Commande enregistrée"
           description="Le stock correspondant est réservé. La société doit maintenant confirmer votre commande ; vous suivrez son avancement sur cette page."
-        />
-      ) : null}
-      {cancelled ? (
-        <StatusNotice
-          variant="info"
-          title="Commande annulée"
-          description={`La commande ${order.orderNumber} a été annulée et le stock libéré.`}
         />
       ) : null}
 
@@ -101,25 +124,6 @@ function OrderContent({
         <AppText variant="caption" tone="muted">
           Appui long sur le numéro pour le copier.
         </AppText>
-      </View>
-
-      <View style={styles.actions}>
-        <Button
-          label="Afficher le QR code"
-          size="lg"
-          fullWidth
-          leftIcon={<QrCode size={18} color={colors.onPrimary} />}
-          onPress={() => router.push(resellerRoutes.pickup(order.id))}
-        />
-        {order.canCancel ? (
-          <Button
-            label="Annuler la commande"
-            variant="outline"
-            fullWidth
-            leftIcon={<XCircle size={16} color={rose[700]} />}
-            onPress={() => setCancelOpen(true)}
-          />
-        ) : null}
       </View>
 
       {order.status === "delivered" ? (
@@ -176,7 +180,7 @@ function OrderContent({
             <AppText variant="caption" tone="muted">
               {line.category ? `${line.category} • ` : ""}Campagne : {order.campaignTitle}
             </AppText>
-            <InfoRow label="Prix au moment de la commande" value={`${formatMoney(line.unitPrice, order.currency)}/${line.unit}`} />
+            <InfoRow label="Prix au moment de la commande" value={`${formatMoney(line.unitPrice, order.currency)}/${unitLabel(line.unit)}`} />
             <InfoRow label="Quantité" value={formatQuantityWithUnit(line.quantity, line.unit)} />
             <InfoRow label="Sous-total" value={formatMoney(line.subtotal, order.currency)} />
           </View>
@@ -262,17 +266,32 @@ function OrderContent({
         </DetailSection>
       ) : null}
 
+      {order.canCancel ? (
+        <DangerZone description="Le volume réservé sera remis à disposition des autres revendeurs.">
+          <Button
+            label="Annuler la commande"
+            variant="dangerOutline"
+            fullWidth
+            leftIcon={<XCircle size={16} color={rose[700]} />}
+            onPress={() => setCancelOpen(true)}
+          />
+        </DangerZone>
+      ) : null}
+
       <CancelSheet
         order={order}
         visible={cancelOpen}
         onClose={() => setCancelOpen(false)}
         onCancelled={() => {
           setCancelOpen(false);
-          setCancelled(true);
-          onChanged();
+          showToast({
+            title: "Commande annulée",
+            description: `La commande ${order.orderNumber} a été annulée et le stock libéré.`,
+          });
+          refresh.reload();
         }}
       />
-    </>
+    </DetailScreen>
   );
 }
 
@@ -321,9 +340,17 @@ function CancelSheet({
         if (!cancelling) onClose();
       }}
       title="Annuler la commande"
+      notice={
+        error ? (
+          <StatusNotice
+            variant={error.code === "NOT_CONNECTED" ? "notConnected" : "error"}
+            title={error.code === "NOT_CONNECTED" ? "Annulation non envoyée" : "Annulation impossible"}
+            description={error.message}
+          />
+        ) : null
+      }
       footer={
         <View style={styles.sheetActions}>
-          <Button label="Retour" variant="outline" fullWidth disabled={cancelling} onPress={onClose} />
           <Button
             label="Confirmer l'annulation"
             variant="danger"
@@ -332,6 +359,7 @@ function CancelSheet({
             loadingLabel="Annulation en cours..."
             onPress={() => void confirm()}
           />
+          <Button label="Retour" variant="outline" fullWidth disabled={cancelling} onPress={onClose} />
         </View>
       }
     >
@@ -342,13 +370,6 @@ function CancelSheet({
         </AppText>{" "}
         ? Le volume réservé sera instantanément réintégré aux stocks disponibles de la campagne.
       </AppText>
-      {error ? (
-        <StatusNotice
-          variant={error.code === "NOT_CONNECTED" ? "notConnected" : "error"}
-          title={error.code === "NOT_CONNECTED" ? "Annulation non envoyée" : "Annulation impossible"}
-          description={error.message}
-        />
-      ) : null}
       <TextField
         label="Motif de l'annulation"
         optional
@@ -368,7 +389,6 @@ const styles = StyleSheet.create({
   headTop: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   number: { fontVariant: ["tabular-nums"], letterSpacing: 0.5 },
   line: { flexDirection: "row", alignItems: "center", gap: spacing.xs + 2 },
-  actions: { gap: spacing.sm },
   delivered: {
     flexDirection: "row",
     gap: spacing.md,

@@ -18,12 +18,13 @@ import type { OrderStatus } from "./status";
 
 export type FinancialPeriod = "today" | "this_week" | "this_month" | "custom" | "all";
 
-/** Périodes proposées sur mobile, dans l'ordre du Web. « Personnalisé » viendra avec un sélecteur de dates. */
-export const FINANCIAL_PERIOD_OPTIONS: readonly { value: Exclude<FinancialPeriod, "custom">; label: string }[] = [
+/** Périodes proposées, dans l'ordre du Web ; « Personnalisé » ouvre deux dates (ADR-110). */
+export const FINANCIAL_PERIOD_OPTIONS: readonly { value: FinancialPeriod; label: string }[] = [
   { value: "today", label: "Aujourd'hui" },
   { value: "this_week", label: "Cette semaine" },
   { value: "this_month", label: "Ce mois" },
   { value: "all", label: "Historique complet" },
+  { value: "custom", label: "Personnalisé" },
 ];
 
 /** Période choisie à l'ouverture, comme le Web. */

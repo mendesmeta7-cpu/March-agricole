@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import type { Session } from "@/domain/auth";
+import { clearListMemory } from "@/hooks/useListMemory";
 import { setRealSessionPresent } from "@/preview/store";
 import { services, type ServiceError } from "@/services";
 
@@ -24,6 +25,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // Tout changement d'état passe ici. D-21 : l'aperçu de démonstration est fermé (et ne peut s'ouvrir)
   // tant qu'une session réelle existe ou n'est pas encore écartée (lecture en cours, erreur).
   const setState = useCallback((next: SessionState) => {
+    // Plus de session : filtres et recherches gardés en mémoire oubliés, pour le compte suivant.
+    if (next.status === "ready" && next.session === null) clearListMemory();
     setRealSessionPresent(next.status !== "ready" || next.session !== null);
     setRawState(next);
   }, []);

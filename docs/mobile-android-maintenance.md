@@ -112,7 +112,7 @@ npm test
 npm run typecheck
 ```
 
-   Lancer d'abord `npm ci` sur un nouvel ordinateur ou si `package-lock.json` a changé. Attendu : aucun test en échec et aucune erreur de types. Référence au 2026-12-27 : 451 tests.
+   Lancer d'abord `npm ci` sur un nouvel ordinateur ou si `package-lock.json` a changé. Attendu : aucun test en échec et aucune erreur de types. Référence : 451 tests pour les APK installés ; 545 au 2026-12-27 pour la version 0.3.0 en préparation.
 4. Faire relire les changements, puis commit et envoi vers GitHub par le porteur du projet.
 
 ### 5.2 Contrôles de sécurité avant l'envoi
@@ -123,7 +123,7 @@ Ne pas fabriquer si une seule case manque.
 - [ ] `git status --short` n'affiche rien, et le commit est sur GitHub.
 - [ ] Tests et types sans erreur sur ce commit.
 - [ ] **Écritures** : dans `mobile/src/services/supabase/writeGate.ts`, la ligne `production` de `WRITE_POLICY_BY_APP` vaut `G2_WRITE_POLICY`, sauf autorisation distincte d'ouvrir les écritures de production.
-- [ ] **Variables Expo** : l'environnement `preview` contient deux variables, celles de l'essai ; `production` en contient trois, celles de la production. Aucune clé `service_role` ou `sb_secret_`.
+- [ ] **Variables Expo** : l'environnement `preview` contient deux variables, celles de l'essai, et une troisième, `GOOGLE_SERVICES_JSON`, si les notifications sont installées ; `production` en contient trois, celles de la production. Aucune clé `service_role` ou `sb_secret_`.
 - [ ] **Clé présente chez Expo**, avec le certificat attendu (§ 9.1).
 - [ ] **Archive contrôlée** (ci-dessous).
 - [ ] Pour la production : version validée dans Radiza Essai, même code, et migrations nécessaires déjà appliquées après sauvegarde.
@@ -134,7 +134,7 @@ Ne pas fabriquer si une seule case manque.
 eas build:inspect --platform android --profile essai --stage archive --output D:\radiza-build-tmp\archive
 ```
 
-Elle doit contenir seulement `mobile/`, sans fichier `.env` rempli, `credentials.json`, `.jks`, test ni APK. Référence au 2026-12-27 : 275 fichiers. Supprimer ce dossier après le contrôle.
+Elle doit contenir seulement `mobile/`, sans fichier `.env` rempli, `credentials.json`, `.jks`, test ni APK. Référence pour les APK installés : 275 fichiers ; il y en aura davantage à partir de 0.3.0. Supprimer ce dossier après le contrôle.
 
 ### 5.3 Lancer
 
@@ -174,6 +174,8 @@ node D:\radiza-mise-en-production\P6\outils\controle-apk.mjs <fichier.apk> <essa
 
 Attendu : « Aucun écart ». Le script contrôle l'identité, la signature, les processeurs, l'absence de secret, la décision de connexion et la politique d'écriture.
 
+**Radiza Essai, à partir de 0.3.0 (4)** : contrôler aussi la partie « notifications » et les sons à essayer, avec `controle-notifications-apk.mjs` (même dossier). Voir `docs/mobile-notifications-android.md`, § 4, étape 6.
+
 **Sans le script**, sur n'importe quel ordinateur. Adapter les chemins :
 
 ```
@@ -188,7 +190,7 @@ Get-FileHash <fichier.apk> -Algorithm SHA256
 | `versionName`, `versionCode` | la version prévue |
 | `application-label` | « Radiza Essai » ou « Radiza » |
 | `native-code` | `arm64-v8a` et `armeabi-v7a` |
-| Autorisations | ni `SYSTEM_ALERT_WINDOW`, ni `RECORD_AUDIO` |
+| Autorisations | ni `SYSTEM_ALERT_WINDOW`, ni `RECORD_AUDIO`. À partir de 0.3.0 s'ajoutent, normalement : notifications, démarrage du téléphone, état du réseau et du Wi-Fi, compteur sur l'icône |
 | Certificat SHA-256 | exactement celui du § 4 |
 | Empreinte du fichier | notée dans le registre, puis identique sur chaque copie |
 

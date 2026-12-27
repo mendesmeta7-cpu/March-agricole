@@ -1,13 +1,14 @@
 // Tableau de bord Société (lot M4) : alertes, premiers pas, actions à traiter, textes du Web.
 // Les blocs ci-dessous sont des entrées construites par le test ; aucun n'est affiché à l'écran.
 // Exécution : npm test.
+import "./helpers/aliases.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
+const {
   VISIBLE_ALERTS,
   buildDashboardAlerts,
   buildFirstSteps,
@@ -22,7 +23,7 @@ import {
   orderActionBadge,
   requiredActionsLabel,
   verificationLabel,
-} from "../src/domain/companyDashboard.ts";
+} = await import("../src/domain/companyDashboard.ts");
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const readWeb = (path) => readFileSync(join(root, "..", path), "utf8");
@@ -162,7 +163,7 @@ test("actions à traiter, en-tête : libellés du Web", () => {
   );
   assert.equal(
     demandActionSubtitle({ productName: "Maïs", quantity: 5, unit: "tonne", provinceName: null }),
-    "5 tonne — Province non précisée"
+    "5 tonnes — Province non précisée"
   );
   assert.deepEqual(["pending", "confirmed", "preparing"].map(orderActionBadge), ["En attente", "Confirmée", "En préparation"]);
   assert.equal(requiredActionsLabel(1), "1 action requise");

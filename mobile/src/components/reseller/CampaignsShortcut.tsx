@@ -5,7 +5,7 @@ import { ChevronRight, Megaphone } from "lucide-react-native";
 import { AppText, Card } from "@/components/ui";
 import { campaignsShortcutTitle } from "@/domain/dashboard";
 import { resellerRoutes } from "@/navigation/resellerRoutes";
-import { earth, gray, spacing } from "@/theme";
+import { earth, gray, radius, spacing } from "@/theme";
 
 /**
  * Accès aux campagnes, sous les productions du tableau de bord (lot M3.1) : nombre de campagnes
@@ -44,7 +44,7 @@ const styles = StyleSheet.create({
   icon: {
     width: 44,
     height: 44,
-    borderRadius: 12,
+    borderRadius: radius.md,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: earth[100],

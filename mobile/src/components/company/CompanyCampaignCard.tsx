@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { MapPin, Tractor } from "lucide-react-native";
@@ -13,7 +14,7 @@ import {
   type CompanyCampaignItem,
 } from "@/domain/companyCampaigns";
 import { statusLabel } from "@/domain/status";
-import { formatMoney, formatQuantityWithUnit } from "@/lib/format";
+import { formatMoney, formatQuantityWithUnit, unitLabel } from "@/lib/format";
 import { companyRoutes } from "@/navigation/companyRoutes";
 import { amber, blue, emerald, forest, gray, radius, rose, spacing } from "@/theme";
 
@@ -30,7 +31,7 @@ const BAND = {
  * titre, prix, volume, réservé et disponible, production adossée, destinations (trois au plus,
  * terminées signalées). L'appui ouvre la fiche, où se trouvent les actions.
  */
-export function CompanyCampaignCard({ campaign, today }: { campaign: CompanyCampaignItem; today: string }) {
+export const CompanyCampaignCard = memo(function CompanyCampaignCard({ campaign, today }: { campaign: CompanyCampaignItem; today: string }) {
   const router = useRouter();
   const effective = effectiveCampaignStatus(campaign, today);
   const summary = destinationsSummary(campaign.destinations, today);
@@ -43,13 +44,13 @@ export function CompanyCampaignCard({ campaign, today }: { campaign: CompanyCamp
   return (
     <Card
       onPress={() => router.push(companyRoutes.campaign(campaign.id))}
-      accessibilityLabel={`${campaign.title}, ${statusLabel("campaign", effective)}, ${campaign.productName}, ${formatMoney(campaign.unitPrice, campaign.currency)} par ${campaign.unit}`}
+      accessibilityLabel={`${campaign.title}, ${statusLabel("campaign", effective)}, ${campaign.productName}, ${formatMoney(campaign.unitPrice, campaign.currency)} par ${unitLabel(campaign.unit)}`}
       accessibilityHint="Ouvre la fiche de la campagne"
     >
       <View style={[styles.band, { backgroundColor: BAND[effective] }]} />
       <View style={styles.body}>
         <View style={styles.head}>
-          <AppText variant="caption" tone="muted" numberOfLines={1} style={styles.flex}>
+          <AppText variant="caption" tone="muted" numberOfLines={2} style={styles.flex}>
             {campaign.category} · {campaign.productName}
           </AppText>
           <StatusBadge entity="campaign" status={effective} compact />
@@ -98,7 +99,7 @@ export function CompanyCampaignCard({ campaign, today }: { campaign: CompanyCamp
 
         <View style={styles.row}>
           <Tractor size={14} color={forest[700]} />
-          <AppText variant="caption" tone="secondary" numberOfLines={1} style={styles.flex}>
+          <AppText variant="caption" tone="secondary" numberOfLines={2} style={styles.flex}>
             {campaign.productionTitle}
           </AppText>
         </View>
@@ -123,11 +124,12 @@ export function CompanyCampaignCard({ campaign, today }: { campaign: CompanyCamp
       </View>
     </Card>
   );
-}
+});
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  band: { height: 4, marginHorizontal: -spacing.lg, marginTop: -spacing.lg, marginBottom: spacing.md },
+  // Dans la carte, comme les cartouches du tableau de bord : collée au bord, elle dépassait des coins arrondis.
+  band: { height: 3, borderRadius: radius.full, marginBottom: spacing.md },
   body: { gap: spacing.sm },
   head: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   figures: { flexDirection: "row", gap: spacing.sm },

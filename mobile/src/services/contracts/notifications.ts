@@ -10,6 +10,8 @@ import type { Result } from "./result";
 export interface NotificationService {
   /** Notifications, des plus récentes aux plus anciennes. */
   listMine(): Promise<Result<ResellerNotification[]>>;
+  /** Nombre de notifications non lues (cloche des tableaux de bord). Illisible : erreur, jamais 0. */
+  countUnread(): Promise<Result<number>>;
   /** Marque une notification comme lue (`read_at`). */
   markRead(notificationId: string): Promise<Result<void>>;
   /** Marque comme lues toutes les notifications non lues. */

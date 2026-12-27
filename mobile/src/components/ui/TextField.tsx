@@ -1,10 +1,11 @@
-import { forwardRef, useState } from "react";
+import { forwardRef, useState, type ReactNode } from "react";
 import { Animated, StyleSheet, TextInput, View, type TextInputInstance, type TextInputProps } from "react-native";
 import { Eye, EyeOff } from "lucide-react-native";
 
 import { useAnimatedToggle } from "@/hooks/useAnimatedToggle";
-import { colors, fontSize, radius, spacing, touchTarget } from "@/theme";
+import { colors, fontSize, gray, radius, spacing, touchTarget } from "@/theme";
 import { AppText } from "./AppText";
+import { FieldFrame } from "./FieldFrame";
 import { PressableScale } from "./PressableScale";
 
 export interface TextFieldProps extends TextInputProps {
@@ -14,6 +15,12 @@ export interface TextFieldProps extends TextInputProps {
   optional?: boolean;
   error?: string | null;
   helper?: string;
+  /** Lecture de la valeur saisie, sous le champ (voir NumberField). */
+  preview?: string | null;
+  /** Unité ou devise rappelée à droite du champ (« kg », « CDF »). */
+  suffix?: string;
+  /** Icône placée à gauche du champ (18 dp). */
+  leftIcon?: ReactNode;
   /** Affiche un bouton pour montrer ou masquer le mot de passe (AUT-01 du Web). */
   revealable?: boolean;
 }
@@ -24,7 +31,24 @@ export interface TextFieldProps extends TextInputProps {
  * champ sans changer sa taille : le texte ne bouge pas quand le champ prend le focus.
  */
 export const TextField = forwardRef<TextInputInstance, TextFieldProps>(function TextField(
-  { label, required, optional, error, helper, revealable, secureTextEntry, multiline, style, onFocus, onBlur, ...rest },
+  {
+    label,
+    required,
+    optional,
+    error,
+    helper,
+    preview,
+    suffix,
+    leftIcon,
+    revealable,
+    secureTextEntry,
+    multiline,
+    editable = true,
+    style,
+    onFocus,
+    onBlur,
+    ...rest
+  },
   ref
 ) {
   const [focused, setFocused] = useState(false);
@@ -34,28 +58,25 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(function 
   const ring = useAnimatedToggle(focused);
 
   return (
-    <View style={styles.wrapper}>
-      <AppText variant="label" tone="secondary">
-        {label}
-        {required ? <AppText variant="label" tone="danger"> *</AppText> : null}
-        {optional ? (
-          <AppText variant="caption" tone="muted" weight="regular">
-            {"  "}(optionnel)
-          </AppText>
-        ) : null}
-      </AppText>
-      <View style={[styles.inputRow, { borderColor }]}>
+    <FieldFrame label={label} required={required} optional={optional} error={error} helper={helper} preview={preview}>
+      <View style={[styles.inputRow, { borderColor }, editable ? null : styles.readOnly]}>
         <Animated.View
           pointerEvents="none"
           style={[styles.ring, { borderColor: error ? colors.dangerRing : colors.focusRing, opacity: ring }]}
         />
+        {leftIcon ? (
+          <View importantForAccessibility="no-hide-descendants" style={styles.leftIcon}>
+            {leftIcon}
+          </View>
+        ) : null}
         <TextInput
           ref={ref}
-          accessibilityLabel={label}
-          accessibilityHint={helper}
+          accessibilityLabel={suffix ? `${label}, en ${suffix}` : label}
+          accessibilityHint={error ?? helper}
           placeholderTextColor={colors.placeholder}
           secureTextEntry={hidden}
           multiline={multiline}
+          editable={editable}
           textAlignVertical={multiline ? "top" : undefined}
           style={[styles.input, multiline ? styles.multiline : null, style]}
           onFocus={(e) => {
@@ -68,6 +89,11 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(function 
           }}
           {...rest}
         />
+        {suffix ? (
+          <AppText variant="small" weight="semibold" tone="muted" numberOfLines={1} style={styles.suffix}>
+            {suffix}
+          </AppText>
+        ) : null}
         {revealable ? (
           <PressableScale
             feedback="opacity"
@@ -81,21 +107,11 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(function 
           </PressableScale>
         ) : null}
       </View>
-      {error ? (
-        <AppText variant="small" tone="danger" accessibilityLiveRegion="polite">
-          {error}
-        </AppText>
-      ) : helper ? (
-        <AppText variant="small" tone="muted">
-          {helper}
-        </AppText>
-      ) : null}
-    </View>
+    </FieldFrame>
   );
 });
 
 const styles = StyleSheet.create({
-  wrapper: { gap: spacing.xs + 2 },
   inputRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -104,6 +120,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.surface,
   },
+  /** Champ verrouillé ou envoi en cours : fond gris, comme `disabled:bg-gray-50` du Web. */
+  readOnly: { backgroundColor: gray[50] },
   /** Placé depuis le bord intérieur de la bordure (1 dp) : -3 dessine 2 dp juste à l'extérieur. */
   ring: {
     position: "absolute",
@@ -114,14 +132,17 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderRadius: radius.md + 2,
   },
+  leftIcon: { paddingLeft: spacing.md },
   input: {
     flex: 1,
+    minWidth: 0,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     fontSize: fontSize.body,
     color: colors.text,
   },
   multiline: { minHeight: 96, paddingTop: spacing.md },
+  suffix: { maxWidth: "40%", paddingRight: spacing.md },
   reveal: {
     width: touchTarget,
     height: touchTarget,
