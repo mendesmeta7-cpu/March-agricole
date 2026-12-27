@@ -10,8 +10,10 @@ Toutes les modifications notables apportées à ce projet sont consignées dans 
 * Fabriqué avec EAS le 2026-12-26 : premier APK **Radiza 0.2.0 (1)**, `cd.synapta.radiza`, 61,4 Mo, contrôlé sans écart. Clé de signature propre à Radiza, deux copies chiffrées.
 * Validés sur un TECNO SPARK 20 Pro+ : installation à côté de Radiza Essai, connexion, session conservée, consultation Revendeur et Société, refus de deux modifications.
 * Contrôlé dans les journaux de production, en lecture seule et sur autorisation : aucune écriture reçue de l'application, aucune erreur hors trois connexions refusées avant de réussir.
-* Non prouvés avec cet APK : écrans Demandes, Notifications et profil détaillé du Revendeur, « Demandes du marché » de la Société, coupure de réseau, mode sombre, autres téléphones, « Fermer toutes les sessions ».
-* Réserves : copies des clés non ouvertes ; troisième copie de la clé de production à ranger ailleurs ; e-mails en spam (P5.3).
+* Second passage en Revendeur : Demandes et Notifications lues sans erreur d'après les journaux ; affichage non décrit par le porteur du projet.
+* Vérifié : copie de secours des deux clés de signature ouverte en lecture seule ; clés utilisables et conformes aux APK, copie inchangée.
+* Non prouvés avec cet APK : profil détaillé du Revendeur, « Demandes du marché » de la Société, coupure de réseau, mode sombre, autres téléphones, « Fermer toutes les sessions ».
+* Réserves : troisième copie de la clé de production à ranger ailleurs ; e-mails en spam (P5.3), y compris celui envoyé par l'essai le 2026-12-26.
 * Écritures de production fermées (G2), aucun changement Supabase ou Vercel. Voir pilotage § 30.11 et ADR-109 (suite).
 
 ## [MISE-EN-PRODUCTION-P6.4-ECRITURES] - 2026-12-26
