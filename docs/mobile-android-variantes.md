@@ -100,7 +100,16 @@ Après installation, le menu « Plus » et l'accueil affichent le nom, la versio
 4. Supprimer les fichiers en clair du projet.
 5. Vérifier chaque copie : `keytool -list -v -keystore <fichier>` doit donner la même empreinte SHA-256 que l'APK (§ 4, point 2).
 
-**État au 2026-12-27** : deux clés existent, une par application. Copie 1 de chacune sur le volume BitLocker du poste, relue et conforme à son APK. Copie 2 : fichier chiffré entier recopié sur une carte mémoire, empreintes identiques. Le dossier du 2026-12-26 contient les deux clés ; celui du 2026-12-25, conservé, contient seulement celle de l'essai. Réserves : cette carte reste dans le lecteur du poste, et l'ouverture de la copie 2 n'a pas été essayée. À faire en P6.6 : cet essai d'ouverture, et une troisième copie de la clé de production rangée ailleurs.
+**État au 2026-12-27** : deux clés existent, une par application. Copie 1 de chacune sur le volume BitLocker du poste, relue et conforme à son APK. Copie 2 : fichier chiffré entier recopié sur une carte mémoire, empreintes identiques. Le dossier du 2026-12-26 contient les deux clés ; celui du 2026-12-25, conservé, contient seulement celle de l'essai. Copie 2 ouverte et vérifiée le 2026-12-27 : les deux clés s'ouvrent, correspondent aux APK et peuvent signer. Réserve : cette carte reste dans le lecteur du poste. À faire en P6.6 : une troisième copie de la clé de production, rangée ailleurs.
+
+**Vérifier une copie sans la modifier**
+1. L'original doit être fermé : Windows peut confondre les deux fichiers.
+2. Dans PowerShell ouvert en tant qu'administrateur : `Mount-DiskImage -ImagePath "<copie>.vhdx" -Access ReadOnly`. La réponse doit afficher le chemin de la copie. Un double-clic ouvrirait le fichier en écriture.
+3. Déverrouiller le lecteur avec le mot de passe BitLocker.
+4. `node D:\radiza-mise-en-production\P6\outils\verifier-cles.mjs <lettre>` : compare les deux clés aux APK et essaie une signature en mémoire, sans rien écrire ni afficher de secret. Ce script est hors du dépôt.
+5. `Dismount-DiskImage -ImagePath "<copie>.vhdx"`, puis comparer l'empreinte SHA-256 de la copie à celle notée avant l'ouverture.
+
+L'original, lui, peut changer d'empreinte dès qu'il est ouvert en écriture : ce n'est pas une anomalie.
 
 **Google Play, plus tard** : choisir de fournir notre propre clé lors de l'inscription. Sinon Google signe avec une autre clé, et les APK déjà installés ne pourront pas être mis à jour depuis le Play Store.
 

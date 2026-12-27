@@ -3057,5 +3057,6 @@ Ce document recense l'intégralité des décisions d'architecture, de conception
   * **Écritures** : `WRITE_POLICY_BY_APP.production` reste `G2_WRITE_POLICY`. Aucune politique d'écriture de production n'existe. En ouvrir une demandera une politique propre, la porte G3, une vérification du serveur de production et une autorisation distincte.
   * **Processeurs** : le profil de production reçoit la même limite que l'essai (`arm64-v8a` et `armeabi-v7a`).
   * **Clé de signature** : créée par Expo, propre à Radiza et indépendante de celle de l'essai. Deux copies chiffrées ; une troisième, rangée hors du poste, est recommandée en P6.6.
-  * **Résultat** : installation, connexion et consultation déclarées conformes. Journaux de production lus sur autorisation : aucune écriture reçue de l'application. Les écrans Demandes et Notifications du Revendeur n'y ont pas de trace et ne sont donc pas consignés comme prouvés avec cet APK.
-  * **Suite** : P6.6 (clôture), soumis à autorisation.
+  * **Résultat** : installation, connexion et consultation déclarées conformes. Journaux de production lus sur autorisation : aucune écriture reçue de l'application. Les écrans Demandes et Notifications du Revendeur n'y ont pas de trace et ne sont donc pas consignés comme prouvés avec cet APK. **Complément du 2026-12-27** : ces deux écrans ont ensuite été ouverts ; leurs données ont été lues sans erreur, mais leur affichage n'a pas été décrit.
+  * **Copie de secours des clés** : ouverte en lecture seule le 2026-12-27, sur autorisation ; les deux clés s'ouvrent, correspondent aux APK et peuvent signer.
+  * **Suite** : P6.6 (clôture) ; la troisième copie et la procédure de maintenance restent soumises à autorisation.

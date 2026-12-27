@@ -4496,40 +4496,42 @@ Restent ouvertes les réserves de P6.4 sur les e-mails classés en spam, le site
 * **Adresse de l'essai** : présente dans l'APK, car le code commun la cite pour la refuser. La clé de l'essai est absente.
 * **Clé de signature** : créée par Expo le 2026-12-26, propre à Radiza et différente de celle de l'essai. Deux copies chiffrées : volume BitLocker du poste, relue et conforme à l'APK ; fichier chiffré entier recopié sur la carte mémoire, dossier du 2026-12-26, empreintes SHA-256 identiques. La copie du 2026-12-25 est conservée ; elle ne contient que la clé de l'essai.
 
-**Recette**, sur un TECNO SPARK 20 Pro+. L'agent a lu les journaux de production sur autorisation du porteur du projet, en lecture seule, sans adresse IP, e-mail ni identité. Fenêtre lue : du 26 décembre 02:30 au 27 décembre 00:57 UTC, 157 requêtes, toutes attribuables à l'application Android ou à ses images.
+**Recette**, sur un TECNO SPARK 20 Pro+. L'agent a lu les journaux de production sur autorisation du porteur du projet, en lecture seule, sans adresse IP, e-mail ni identité. Deux lectures qui se suivent, le 27 décembre : du 26 décembre 02:30 au 27 décembre 09:20 UTC, 173 requêtes, toutes attribuables à l'application Android ou à ses images.
 
 | Point | Déclaré par le porteur du projet | Dans les journaux |
 | :--- | :--- | :--- |
 | Nouvelle installation à côté de Radiza Essai, icône, écran de démarrage, absence de mention « ESSAI », version | conforme | sans objet |
-| Connexion | conforme | un compte Revendeur (26 décembre, 02:49:27), puis un compte Société (02:57:30 et 27 décembre, 00:31:29) |
+| Connexion | conforme | un compte Revendeur (26 décembre, 02:49:27), puis un compte Société (02:57:30 et 27 décembre, 00:31:29), puis de nouveau le Revendeur (27 décembre, 01:27:16) |
 | Session conservée | conforme | Société : trois reprises de session sans mot de passe, 07:23, 12:43 et 00:30 |
 | Consultation, Société | conforme | données du tableau de bord, des productions, des campagnes, des commandes, des produits de la société, du profil et des notifications lues, sans erreur |
-| Consultation, Revendeur | conforme | données de l'accueil, des campagnes, des productions et des commandes lues, sans erreur ; **aucune lecture des demandes ni des notifications** |
+| Consultation, Revendeur | conforme au premier passage ; affichage du second passage non décrit | premier passage : données de l'accueil, des campagnes, des productions et des commandes lues, sans erreur. Second passage, le 27 décembre : notifications (01:27:30), liste des demandes (01:29:22) et une fiche de demande (01:29:29) lues, sans erreur |
 | Deux modifications refusées : « Tout marquer comme lu » et « Mot de passe oublié » | conforme | aucune des deux n'est arrivée au serveur, ce qui est attendu : l'application refuse avant l'envoi |
 | Radiza Essai inchangée | conforme | non recherché |
 
-**Aucune écriture reçue de l'application** : aucune requête `PATCH`, `PUT` ou `DELETE` ; les seules requêtes `POST` sont la connexion, la déconnexion de l'appareil et une fonction de lecture (`get_campaigns_available_quantity`). Aucune demande de récupération de mot de passe.
+**Aucune écriture reçue de l'application** : aucune requête `PATCH`, `PUT` ou `DELETE` ; les seules requêtes `POST` sont la connexion, la déconnexion de l'appareil et une fonction de lecture (`get_campaigns_available_quantity`). Aucune demande de récupération de mot de passe. Sur la même période, les journaux de la base ne contiennent aucune erreur.
 
 Trois connexions ont été refusées par le serveur (code 400) avant de réussir. Une erreur de saisie est probable, mais la cause n'est pas démontrée. Aucune autre requête n'a échoué.
 
 **Non prouvés avec cet APK**
 
-* Revendeur : écrans Demandes, Notifications et profil détaillé, sans trace dans les journaux. Ces écrans ont été validés en consultation dans Radiza Essai 0.2.0 (2).
+* Revendeur : profil détaillé, sans trace dans les journaux. Pour les Demandes et les Notifications, le serveur a bien envoyé les données, mais leur affichage n'a pas été décrit par le porteur du projet. Ces trois écrans ont été validés en consultation dans Radiza Essai 0.2.0 (2).
 * Société : « Demandes du marché », sans trace propre dans les journaux.
 * Refus des modifications : vu sur le téléphone par le porteur du projet ; un refus ne laisse par nature aucune trace au serveur.
 * Coupure de réseau, mode sombre, autres téléphones, « Fermer toutes les sessions ».
+
+**Limite de cette vérification** : les journaux prouvent les échanges avec le serveur, pas ce qui s'affiche à l'écran. Les journaux d'authentification détaillés n'ont pas été ouverts, car ils contiennent des identités.
 
 **Réserves**
 
 | Réserve | Échéance |
 | :--- | :--- |
-| Aucune copie des clés de signature n'a été ouverte depuis son support de secours | P6.6 |
+| Copie de secours des clés de signature jamais ouverte | **levée le 2026-12-27** : copie du 2026-12-26 ouverte depuis la carte mémoire, en lecture seule ; les deux clés s'ouvrent, correspondent aux certificats des APK et peuvent signer ; empreinte de la copie inchangée après fermeture |
 | La seconde copie reste dans le lecteur du poste : elle ne protège ni du vol ni d'un sinistre. Une troisième copie, rangée ailleurs, est recommandée pour la clé de production | P6.6 |
 | Rangement des codes de secours du compte Expo non confirmé | P6.6 |
-| E-mails classés en spam (P5.3) | avant l'ouverture au public |
+| E-mails classés en spam (P5.3). L'e-mail « Mot de passe oublié » envoyé par l'essai le 2026-12-26 est lui aussi arrivé en spam, alors que son lien n'est pas en `vercel.app` : ce domaine n'est donc pas nécessaire au classement. Cause toujours non démontrée | avant l'ouverture au public |
 | Constats de P6.4 sur la règle de modification de `public-assets` et la reprise d'une commande après une coupure de réseau | avant l'ouverture au public |
 | Vérification des développeurs Android | avant une diffusion large |
 
 **État** : Radiza (production) installée, en consultation seule (G2) ; Radiza Essai 0.2.0 (3) inchangée ; aucun changement Supabase ou Vercel ; rien sur Google Play.
 
-**Suite proposée, non autorisée à ce jour** : P6.6, clôture de P6 : ouverture d'une copie de clé, troisième copie de la clé de production, procédure de maintenance. L'ouverture des écritures en production reste une étape distincte : politique propre à la production, porte G3, vérification du serveur de production et autorisation du porteur du projet.
+**Suite** : P6.6, clôture de P6. L'ouverture d'une copie des clés est faite, sur autorisation. Restent la troisième copie de la clé de production et la procédure de maintenance, soumises à autorisation. L'ouverture des écritures en production reste une étape distincte : politique propre à la production, porte G3, vérification du serveur de production et autorisation du porteur du projet.
