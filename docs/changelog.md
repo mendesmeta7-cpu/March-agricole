@@ -3,6 +3,15 @@
 
 Toutes les modifications notables apportées à ce projet sont consignées dans ce document de manière chronologique.
 
+## [MISE-EN-PRODUCTION-P6.6] - 2026-12-27
+### Procédure de Maintenance des Deux Applications Android (Documentation Seulement)
+
+* Ajouté : `docs/mobile-android-maintenance.md` : accès, séparation Essai et Production, fabrication, contrôles, clés de signature, sauvegardes, versions, erreurs fréquentes et reprise après une panne.
+* Le guide `docs/mobile-android-variantes.md` renvoie à cette procédure.
+* Jamais essayés, et indiqués comme tels : récupération du compte Expo, remise d'une clé chez Expo, fabrication et ouverture des sauvegardes depuis un autre ordinateur.
+* Corrigé après relecture du porteur du projet : vérification des clés avant toute fabrication, commande pour la clé d'essai, identification du fichier chiffré avant tout démontage, dates d'expiration réelles des APK.
+* Reste à faire : troisième copie des clés, hors de l'ordinateur. Aucun changement de code, de configuration, de sauvegarde ou de service. Voir pilotage § 30.11.
+
 ## [MISE-EN-PRODUCTION-P6.5] - 2026-12-27
 ### Radiza (Production) 0.2.0 (1) sur Téléphone, en Consultation Seulement
 

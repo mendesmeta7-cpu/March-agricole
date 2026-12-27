@@ -4535,3 +4535,25 @@ Trois connexions ont été refusées par le serveur (code 400) avant de réussir
 **État** : Radiza (production) installée, en consultation seule (G2) ; Radiza Essai 0.2.0 (3) inchangée ; aucun changement Supabase ou Vercel ; rien sur Google Play.
 
 **Suite** : P6.6, clôture de P6. L'ouverture d'une copie des clés est faite, sur autorisation. Restent la troisième copie de la clé de production et la procédure de maintenance, soumises à autorisation. L'ouverture des écritures en production reste une étape distincte : politique propre à la production, porte G3, vérification du serveur de production et autorisation du porteur du projet.
+
+#### P6.6 Clôture de P6 (ouvert le 2026-12-27, en attente de validation)
+
+| Opération | État |
+| :--- | :--- |
+| Ouverture d'une copie de secours des clés | faite le 2026-12-27, en lecture seule, sur autorisation ; les deux clés s'ouvrent, correspondent aux APK et peuvent signer ; copie inchangée |
+| Procédure de maintenance | écrite le 2026-12-27 : `docs/mobile-android-maintenance.md` ; à valider par le porteur du projet |
+| Troisième copie des clés, hors de l'ordinateur | **à faire**, soumise à autorisation |
+
+La procédure couvre les accès, la séparation des deux applications, la fabrication, les contrôles, les clés, les sauvegardes, les versions, les erreurs connues et la reprise après une panne. Aucun code, aucune configuration, aucune sauvegarde et aucun service n'a été modifié pour l'écrire.
+
+**Constats faits en l'écrivant**
+
+* Le dernier commit local, `f153a3b`, est aussi sur GitHub, branche `preparation/deploiement-v1` : le code mobile survivrait à une panne de l'ordinateur.
+* Les clés sont aussi conservées par Expo, qui les a utilisées pour la dernière fois le 2026-12-26. Après une panne, fabriquer depuis le compte Expo suppose qu'elles y soient toujours ; leur certificat doit être vérifié avant toute fabrication.
+* Expiration des APK chez Expo, d'après les réponses d'EAS du 2026-12-26 : le 2027-01-09 à 01:32 UTC pour l'essai 0.2.0 (3) et à 02:27 UTC pour la production 0.2.0 (1). Aucune durée générale n'en est déduite. Ensuite, leurs seuls exemplaires connus seront sur `D:`, en plus des applications installées.
+* Les scripts de contrôle ne sont que sur `D:` ; la procédure donne les commandes manuelles équivalentes pour l'identité et la signature.
+* En mode non interactif, EAS crée une nouvelle clé sans poser de question s'il n'en trouve aucune : la procédure impose de vérifier la clé avant.
+
+**Jamais essayés** : remise d'une clé chez Expo, fabrication depuis un autre ordinateur, ouverture du fichier chiffré sur un autre ordinateur, récupération du compte Expo avec un code de secours.
+
+**Corrections demandées par le porteur du projet après relecture, faites le 2026-12-27** : clés chez Expo à vérifier avant toute fabrication ; mention « jamais testé » maintenue pour le compte et les clés ; commande de vérification de la clé d'essai ajoutée ; fichier ouvert à identifier avant tout démontage, `I:` restant en place ; dates d'expiration réelles. À confirmer par le porteur du projet : rangement des codes de secours Expo et du mot de passe BitLocker.
