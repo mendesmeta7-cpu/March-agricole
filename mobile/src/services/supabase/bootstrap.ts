@@ -10,7 +10,8 @@
  * - Configuration prête → vrai client Supabase, session chiffrée en morceaux, rafraîchissement
  *   au premier plan, et seuls les contrats de `MOBILE_ENABLED_CONTRACTS` branchés.
  * - Les services ne reçoivent que le client VERROUILLÉ de `writeGate.ts` : lectures transmises,
- *   écritures refusées sur le téléphone selon `WRITE_POLICY_BY_APP` (porte G2 : consultation seulement).
+ *   écritures refusées sur le téléphone selon `WRITE_POLICY_BY_APP` (depuis le 2026-12-26 : ouvertes
+ *   dans Radiza Essai, vers radiza-essai seulement ; Radiza, en production, reste en consultation, G2).
  *
  * Aucune configuration n'est livrée avec le dépôt : les valeurs publiques sont saisies par le
  * propriétaire dans `mobile/.env.local` (ignoré par Git). Porte G2 validée le 2026-12-12 pour une
