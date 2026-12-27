@@ -3,6 +3,17 @@
 
 Toutes les modifications notables apportées à ce projet sont consignées dans ce document de manière chronologique.
 
+## [MISE-EN-PRODUCTION-P6.5] - 2026-12-27
+### Radiza (Production) 0.2.0 (1) sur Téléphone, en Consultation Seulement
+
+* Modifié : APK de production limité aux processeurs de téléphone 64 et 32 bits (`mobile/eas.json`) ; commentaire périmé de `mobile/src/services/supabase/bootstrap.ts` corrigé, sans effet ; test adapté. Mobile 451/451, TypeScript 0. Commit `a831c92`.
+* Fabriqué avec EAS le 2026-12-26 : premier APK **Radiza 0.2.0 (1)**, `cd.synapta.radiza`, 61,4 Mo, contrôlé sans écart. Clé de signature propre à Radiza, deux copies chiffrées.
+* Validés sur un TECNO SPARK 20 Pro+ : installation à côté de Radiza Essai, connexion, session conservée, consultation Revendeur et Société, refus de deux modifications.
+* Contrôlé dans les journaux de production, en lecture seule et sur autorisation : aucune écriture reçue de l'application, aucune erreur hors trois connexions refusées avant de réussir.
+* Non prouvés avec cet APK : écrans Demandes, Notifications et profil détaillé du Revendeur, « Demandes du marché » de la Société, coupure de réseau, mode sombre, autres téléphones, « Fermer toutes les sessions ».
+* Réserves : copies des clés non ouvertes ; troisième copie de la clé de production à ranger ailleurs ; e-mails en spam (P5.3).
+* Écritures de production fermées (G2), aucun changement Supabase ou Vercel. Voir pilotage § 30.11 et ADR-109 (suite).
+
 ## [MISE-EN-PRODUCTION-P6.4-ECRITURES] - 2026-12-26
 ### Radiza Essai 0.2.0 (3) : Écritures Ouvertes vers l'Essai Seulement, Recette Conforme
 

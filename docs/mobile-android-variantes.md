@@ -2,7 +2,7 @@
 
 *Phase P6 du plan de mise en production. Créé le 2026-12-25 (P6.2). À lire avant toute fabrication.*
 
-État au 2026-12-26 : Radiza Essai **0.2.0 (3)** est installée sur un téléphone. Ses écritures sont **ouvertes, vers radiza-essai seulement**, et leur recette est conforme, avec des éléments non testés et des réserves : pilotage § 30.11. Radiza (production) reste en consultation seule (politique G2) et n'a encore aucun APK. Versions fabriquées : § 10.
+État au 2026-12-27 : les deux applications sont installées côte à côte sur un téléphone. Radiza Essai **0.2.0 (3)** : écritures **ouvertes, vers radiza-essai seulement**, recette conforme. Radiza (production) **0.2.0 (1)** : **consultation seulement** (politique G2), recette conforme. Éléments non testés et réserves des deux : pilotage § 30.11. Versions fabriquées : § 10.
 
 ## 1. Les deux applications
 
@@ -14,8 +14,8 @@
 | Projet Supabase | radiza-essai | production |
 | Profil EAS | `essai` | `production` |
 | Environnement EAS | `preview` | `production` |
-| Première version | 0.2.0 (1) | 0.2.0 (1), à fabriquer |
-| Version en cours | 0.2.0 (3) | aucune |
+| Première version | 0.2.0 (1) | 0.2.0 (1) |
+| Version en cours | 0.2.0 (3) | 0.2.0 (1) |
 | Écritures | ouvertes depuis 0.2.0 (3) | fermées (G2) |
 
 Les identifiants sont différents : Android traite donc Radiza Essai et Radiza comme deux applications sans lien. Elles s'installent côte à côte et chacune a son propre stockage. **Un identifiant ne change plus après la première installation chez un utilisateur.**
@@ -67,7 +67,7 @@ eas build --platform android --profile production
 
 **APK ou AAB** : l'APK s'installe directement sur un téléphone. L'AAB est le format demandé par Google Play ; il n'est pas utilisé pendant P6.
 
-**Processeurs** : l'APK d'essai contient seulement `arm64-v8a` et `armeabi-v7a`, les téléphones 64 et 32 bits, grâce à la variable `ORG_GRADLE_PROJECT_reactNativeArchitectures` du profil `essai` de `eas.json`. Sa taille est divisée par deux. Il peut ne pas s'installer sur un émulateur `x86`. Le profil `production` garde les quatre familles pour l'instant.
+**Processeurs** : les APK contiennent seulement `arm64-v8a` et `armeabi-v7a`, les téléphones 64 et 32 bits, grâce à la variable `ORG_GRADLE_PROJECT_reactNativeArchitectures` des profils `essai` et `production` de `eas.json`. La taille est divisée par deux. Ils peuvent ne pas s'installer sur un émulateur `x86`.
 
 **Versions** : augmenter `versionCode` de 1 à chaque APK diffusé, pour l'application concernée seulement. Android refuse une mise à jour dont le numéro est inférieur.
 
@@ -100,7 +100,7 @@ Après installation, le menu « Plus » et l'accueil affichent le nom, la versio
 4. Supprimer les fichiers en clair du projet.
 5. Vérifier chaque copie : `keytool -list -v -keystore <fichier>` doit donner la même empreinte SHA-256 que l'APK (§ 4, point 2).
 
-**État au 2026-12-26** : une seule clé existe, celle de Radiza Essai. Copie 1 sur le volume BitLocker du poste, relue et conforme à l'APK. Copie 2 : fichier chiffré entier recopié sur une carte mémoire, empreintes identiques. Réserves : cette carte reste dans le lecteur du poste, et l'ouverture de la copie 2 n'a pas été essayée. Une nouvelle copie sera nécessaire quand la clé de Radiza (production) existera.
+**État au 2026-12-27** : deux clés existent, une par application. Copie 1 de chacune sur le volume BitLocker du poste, relue et conforme à son APK. Copie 2 : fichier chiffré entier recopié sur une carte mémoire, empreintes identiques. Le dossier du 2026-12-26 contient les deux clés ; celui du 2026-12-25, conservé, contient seulement celle de l'essai. Réserves : cette carte reste dans le lecteur du poste, et l'ouverture de la copie 2 n'a pas été essayée. À faire en P6.6 : cet essai d'ouverture, et une troisième copie de la clé de production rangée ailleurs.
 
 **Google Play, plus tard** : choisir de fournir notre propre clé lors de l'inscription. Sinon Google signe avec une autre clé, et les APK déjà installés ne pourront pas être mis à jour depuis le Play Store.
 
@@ -164,7 +164,12 @@ La fabrication est refusée si un seul fichier manque. **La forme de l'icône (c
 | Radiza Essai | 0.2.0 (1) | 2026-12-25 | `a908598` | `26368546-db9e-4de9-adf5-18e310d24563` | `58d5680a8e5425590129442a2c4ec39649dbb0640151d0acfdfcd28537de320a` | **ne pas utiliser** : connexion impossible |
 | Radiza Essai | 0.2.0 (2) | 2026-12-25 | `f7b560c` | `7e1990d6-7169-426f-81ea-2ce66e4e6f5a` | `d84746997104056baf6b6762ab5dcee5f6ec5c18ce0c301cadf68b59789774bc` | recette en consultation validée le 2026-12-26 ; remplacée par 0.2.0 (3) |
 | Radiza Essai | 0.2.0 (3) | 2026-12-26 | `e8df6ed` | `08a762aa-ebea-4efb-a2cc-79771d7c8370` | `b22587cfef72d4eaf8eb4be1bf3fc5abca1535dee44b5b63a4be7549bff12615` | **en cours** : écritures d'essai ouvertes, recette conforme le 2026-12-26 |
+| Radiza | 0.2.0 (1) | 2026-12-26 | `a831c92` | `28d85c12-a5a9-4089-9a5f-8497170a1a9b` | `755bfe09eb3e2cc1da59c8349ac08caf0920065041fc28e5e1025c85aebc0db2` | **en cours** : consultation seulement, recette conforme le 2026-12-27 avec réserves |
 
-Empreinte SHA-256 du certificat de Radiza Essai, identique pour les trois : `fa879bcc4a04321ca8e5f02ed0430e09b6fd7c042fbd557ecc494a9a632d7aeb`. Copies des APK : `D:\radiza-mise-en-production\P6\apk`. Prochain numéro Android de Radiza Essai : 4.
+Empreintes SHA-256 des certificats, à retrouver à chaque nouvelle version :
+- Radiza Essai, identique pour les trois : `fa879bcc4a04321ca8e5f02ed0430e09b6fd7c042fbd557ecc494a9a632d7aeb`
+- Radiza : `f245d28ad65cb443887f17f918aa3abe67702436ef553ca39c9c0b62db7272e8`
+
+Copies des APK : `D:\radiza-mise-en-production\P6\apk`. Prochains numéros Android : 4 pour Radiza Essai, 2 pour Radiza.
 
 **Adresse directe d'un APK chez Expo** : elle se télécharge sans connexion, même si la page de fabrication en demande une. Ne pas la partager.

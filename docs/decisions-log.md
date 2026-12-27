@@ -3053,3 +3053,9 @@ Ce document recense l'intégralité des décisions d'architecture, de conception
   * **Résultat** : recette de 0.2.0 (3) conforme, chaque écriture étant retrouvée dans la base d'essai ou ses journaux. Règle retenue : un geste déclaré conforme n'est consigné comme tel qu'après ce contrôle.
   * **À décider** : notifier ou non la société quand un revendeur annule sa commande.
   * **Production** : ni politique d'écriture, ni APK, ni clé. P6.5 est proposé d'abord en consultation seulement ; les écritures de production demanderont une politique propre, la porte G3 et une autorisation distincte.
+* **Suite (P6.5, 2026-12-26 et 2026-12-27)** : sur autorisation du porteur du projet, premier APK Radiza (production), 0.2.0 (1), fabriqué, contrôlé et installé **en consultation seulement**.
+  * **Écritures** : `WRITE_POLICY_BY_APP.production` reste `G2_WRITE_POLICY`. Aucune politique d'écriture de production n'existe. En ouvrir une demandera une politique propre, la porte G3, une vérification du serveur de production et une autorisation distincte.
+  * **Processeurs** : le profil de production reçoit la même limite que l'essai (`arm64-v8a` et `armeabi-v7a`).
+  * **Clé de signature** : créée par Expo, propre à Radiza et indépendante de celle de l'essai. Deux copies chiffrées ; une troisième, rangée hors du poste, est recommandée en P6.6.
+  * **Résultat** : installation, connexion et consultation déclarées conformes. Journaux de production lus sur autorisation : aucune écriture reçue de l'application. Les écrans Demandes et Notifications du Revendeur n'y ont pas de trace et ne sont donc pas consignés comme prouvés avec cet APK.
+  * **Suite** : P6.6 (clôture), soumis à autorisation.
