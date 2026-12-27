@@ -348,12 +348,10 @@ test("retours haptiques limités aux résultats d'action et aux changements de s
     "app/reseller/demands/[id].tsx",
     "app/reseller/demands/production/[productionId].tsx",
     "app/reseller/demands/accept/[demandId]/[responseId].tsx",
-    "app/reseller/notifications.tsx",
-    // Lot M6.1 : résultat du refus d'une demande, de la proposition, du marquage des notifications
-    // et de la modification du profil de la Société.
+    // Lot M6.1 : résultat du refus d'une demande, de la proposition et de la modification du profil de
+    // la Société.
     "app/company/demands.tsx",
     "app/company/demands/propose/[id].tsx",
-    "app/company/notifications.tsx",
     "app/company/profile/edit.tsx",
     // Lot M6.2 : résultat des actions du catalogue (ajout, modification, archivage, suppression) et
     // des productions (déclaration, modification, statut, visibilité, archivage, suppression).
@@ -370,6 +368,12 @@ test("retours haptiques limités aux résultats d'action et aux changements de s
     "app/company/campaigns/dates/[id].tsx",
     // Phase Mobile, lot M7 (2026-12-19) : résultat du renvoi de l'e-mail de confirmation.
     "app/(auth)/resend-confirmation.tsx",
+    // ADR-110 : date et filtre choisis (sélection qui change), résultat du refus d'une proposition et du
+    // marquage des notifications, commun aux deux espaces.
+    "src/components/ui/CalendarSheet.tsx",
+    "src/components/ui/FilterBar.tsx",
+    "src/components/reseller/RefuseProposalSheet.tsx",
+    "src/hooks/useNotificationInbox.ts",
   ]);
   for (const { path, text } of files) {
     if (path.startsWith("src/haptics/")) continue;
@@ -383,6 +387,8 @@ test("retours haptiques limités aux résultats d'action et aux changements de s
     "src/components/ui/ChoiceList.tsx",
     "src/components/ui/FilterSheet.tsx",
     "src/components/ui/SelectField.tsx",
+    "src/components/ui/CalendarSheet.tsx",
+    "src/components/ui/FilterBar.tsx",
     "src/components/reseller/CategoryScroller.tsx",
     "src/components/company/ChipTabs.tsx",
   ]) {

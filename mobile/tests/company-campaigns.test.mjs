@@ -78,16 +78,18 @@ const web = [
 
 /**
  * Textes propres au mobile, signalés comme tels : partage refusé, commandes de la campagne (filtre
- * de l'écran Commandes), écrans ouverts sur une destination ou une campagne non éligible, saisie
- * des dates au clavier (JJ/MM/AAAA), titre de l'avis d'échec de l'assistant.
+ * de l'écran Commandes), écrans ouverts sur une destination ou une campagne non éligible, titres des
+ * avis de l'assistant et de la partie « Gérer la campagne » de la fiche (ADR-110).
  */
 const MOBILE_ONLY = new Set([
   "CAMPAIGN_TEXTS.shareFailed",
   "CAMPAIGN_TEXTS.ordersAction",
+  "CAMPAIGN_TEXTS.ordersActionShort",
+  "CAMPAIGN_TEXTS.manageTitle",
   "POSTPONE_TEXTS.notFound",
   "REOPEN_TEXTS.notReopenable",
-  "WIZARD_TEXTS.dateHint",
   "WIZARD_TEXTS.failed",
+  "WIZARD_TEXTS.toCorrect",
   "WIZARD_ERRORS.invalidDate",
 ]);
 /** Accords au pluriel : vérifiés plus bas avec de vrais nombres. */
@@ -143,7 +145,10 @@ test("accords au pluriel identiques au Web", () => {
 test("textes propres au mobile : aucun partage ni enregistrement présenté comme réussi", () => {
   assert.match(CAMPAIGN_TEXTS.shareFailed, /impossible/);
   assert.match(WIZARD_TEXTS.failed, /n'a pas été enregistrée/);
-  assert.match(WIZARD_TEXTS.dateHint, /JJ\/MM\/AAAA/);
+  // Dates : calendrier, ou saisie guidée au même format qu'avant (JJ/MM/AAAA), dans le même champ (ADR-110).
+  const source = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+  assert.match(source("../src/components/ui/CalendarSheet.tsx"), /placeholder="JJ\/MM\/AAAA"/);
+  assert.match(source("../src/components/company/CampaignWizard.tsx"), /<DateField/);
 });
 
 const TODAY = new Date().toISOString().split("T")[0];

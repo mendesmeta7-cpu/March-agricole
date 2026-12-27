@@ -13,6 +13,9 @@
  * Le serveur refait tous les contrôles (production de la société, même produit, demande ouverte,
  * proposition non convertie) et reste seul juge.
  *
+ * Propositions successives (054, ADR-112) : après un refus du revendeur, la société peut proposer de
+ * nouveau. Chaque proposition est une réponse à part ; les précédentes ne changent plus.
+ *
  * Module pur (imports de types seulement) : testé par tests/market-demands.test.mjs.
  */
 import type { DemandType, ProposalStatus } from "./demands";
@@ -20,7 +23,7 @@ import type { DemandStatus } from "./status";
 
 // ─── Forme des données ────────────────────────────────────────────────────────
 
-/** Réponse de la société connectée à une demande (une seule par société et par demande). */
+/** Réponse de la société connectée à une demande : une proposition, ou une demande déclinée. */
 export interface CompanyDemandResponse {
   id: string;
   status: ProposalStatus;
@@ -32,8 +35,16 @@ export interface CompanyDemandResponse {
   message: string | null;
   productionTitle: string | null;
   createdAt: string;
+  /** Dernier changement (serveur) : date du retrait d'une proposition retirée par la société. */
+  updatedAt?: string | null;
+  /** Numéro quand la société a envoyé plusieurs propositions pour cette demande (1 = la première). */
+  proposalNumber?: number | null;
   /** MP-1 (D-12) : date de livraison estimée, AAAA-MM-JJ, facultative. */
   estimatedDeliveryDate?: string | null;
+  /** 054 : date du refus par le revendeur ; `null` ou absente : proposition non refusée. */
+  refusedAt?: string | null;
+  /** Motif facultatif donné par le revendeur. */
+  refusalReason?: string | null;
 }
 
 /** Demande lue par la société (getCompanyGeneralDemands du Web : générales, ou ciblant la société). */
@@ -58,8 +69,10 @@ export interface MarketDemand {
   createdAt: string;
   /** Société ciblée par le revendeur, si la demande en cible une. */
   targetCompanyName: string | null;
-  /** Réponse déjà enregistrée par la société connectée, s'il y en a une. */
+  /** Réponse de la société connectée : celle en cours, sinon sa dernière proposition terminée. */
   myResponse: CompanyDemandResponse | null;
+  /** Ses réponses précédentes, de la plus récente à la plus ancienne : elles ne changent plus. */
+  earlierResponses: CompanyDemandResponse[];
 }
 
 /** Production de la société pouvant porter une proposition (statuts `growing` et `harvested`, comme le Web). */
@@ -119,6 +132,20 @@ export interface MarketDemandDetail {
   companyToday?: string | null;
 }
 
+/**
+ * Demande générale terminée : la société ne lit plus la demande (politique demands_select), mais ses
+ * propositions, leurs refus et leurs motifs lui restent lisibles (054, ADR-112).
+ */
+export interface ClosedMarketDemand {
+  closedDemandId: string;
+  /** De la plus récente à la plus ancienne. */
+  responses: CompanyDemandResponse[];
+}
+
+export function isClosedMarketDemand(read: MarketDemandDetail | ClosedMarketDemand): read is ClosedMarketDemand {
+  return "closedDemandId" in read;
+}
+
 /** Proposition envoyée au serveur (createDemandProposalAction du Web). */
 export interface ProposalInput {
   demandId: string;
@@ -129,6 +156,8 @@ export interface ProposalInput {
   message: string | null;
   /** MP-1 (D-12) : AAAA-MM-JJ ou null ; jamais antérieure à la date du jour de la société. */
   estimatedDeliveryDate?: string | null;
+  /** Proposition en attente que cet envoi modifie ; `null` : nouvelle proposition. */
+  editedProposalId?: string | null;
 }
 
 // ─── Recherche et filtres (MarketDemandsAnalysisView) ─────────────────────────
@@ -340,14 +369,53 @@ export const RESPONSE_DISPLAY: Record<ProposalStatus, ResponseDisplay> = {
   cancelled: { title: "Proposition Annulée", badge: "Proposition annulée", tone: "danger", showTerms: false },
 };
 
+/**
+ * Proposition refusée par le revendeur (054 : statut « cancelled » daté) ou retirée par la société
+ * (« refused » avec un prix). Leurs conditions restent affichées : la société voit ce qu'elle proposait.
+ */
+export const REFUSED_BY_RESELLER_DISPLAY: ResponseDisplay = {
+  title: "Proposition refusée",
+  badge: "Refusée par le revendeur",
+  tone: "danger",
+  showTerms: true,
+};
+export const WITHDRAWN_DISPLAY: ResponseDisplay = {
+  title: "Proposition retirée",
+  badge: "Retirée par votre société",
+  tone: "neutral",
+  showTerms: true,
+};
+
+type ResponseState = Pick<CompanyDemandResponse, "status" | "refusedAt" | "unitPrice">;
+
 /** Affichage d'une réponse ; un statut inconnu prend celui de « proposée », comme le Web. */
-export function responseDisplay(status: string): ResponseDisplay {
-  return (RESPONSE_DISPLAY as Record<string, ResponseDisplay>)[status] ?? RESPONSE_DISPLAY.proposed;
+export function responseDisplay(response: ResponseState): ResponseDisplay {
+  if (response.status === "cancelled" && response.refusedAt) return REFUSED_BY_RESELLER_DISPLAY;
+  if (response.status === "refused" && response.unitPrice > 0) return WITHDRAWN_DISPLAY;
+  return (RESPONSE_DISPLAY as Record<string, ResponseDisplay>)[response.status] ?? RESPONSE_DISPLAY.proposed;
 }
 
 /** Conditions affichées seulement si le statut les montre et que quantité et prix sont positifs. */
-export function responseHasTerms(response: Pick<CompanyDemandResponse, "status" | "proposedQuantity" | "unitPrice">): boolean {
-  return responseDisplay(response.status).showTerms && response.proposedQuantity > 0 && response.unitPrice > 0;
+export function responseHasTerms(response: ResponseState & Pick<CompanyDemandResponse, "proposedQuantity">): boolean {
+  return responseDisplay(response).showTerms && response.proposedQuantity > 0 && response.unitPrice > 0;
+}
+
+/**
+ * La société peut répondre à la demande ou la décliner : tant que la demande est active et que sa
+ * proposition n'est pas commandée. Après un refus du revendeur, elle peut proposer de nouveau (ADR-112).
+ */
+export function canAnswerDemand(demand: Pick<MarketDemand, "status" | "myResponse">): boolean {
+  return demand.status === "active" && demand.myResponse?.status !== "ordered";
+}
+
+/** La fiche attend une proposition : aucune réponse encore, ou la dernière refusée par le revendeur. */
+export function awaitsProposal(demand: Pick<MarketDemand, "status" | "myResponse">): boolean {
+  return canAnswerDemand(demand) && (!demand.myResponse || demand.myResponse.status === "cancelled");
+}
+
+/** Proposition en attente que le formulaire modifie ; `null` : il en envoie une nouvelle. */
+export function editedProposalId(demand: Pick<MarketDemand, "myResponse">): string | null {
+  return demand.myResponse?.status === "proposed" ? demand.myResponse.id : null;
 }
 
 /** Phrase sans conditions (refus, proposition annulée). */
@@ -356,6 +424,33 @@ export function responseWithoutTermsText(status: string): string {
     ? "Aucune proposition n'a été transmise au revendeur pour cette demande."
     : "Cette proposition n'est plus active.";
 }
+
+/** Refus par le revendeur, vu par la société (054, ADR-110). */
+export const RESELLER_REFUSAL_TEXTS = {
+  sentence: (date: string | null) =>
+    date ? `Le revendeur a refusé cette proposition le ${date}.` : "Le revendeur a refusé cette proposition.",
+  reasonTitle: "Motif donné par le revendeur",
+  noReason: "Le revendeur n'a pas indiqué de motif.",
+  kept: "Elle reste dans l'historique et ne peut plus être modifiée.",
+} as const;
+
+/** Propositions successives pour une même demande (054, ADR-112). */
+export const SUCCESSIVE_TEXTS = {
+  number: (n: number) => `Proposition n° ${n}`,
+  sentOn: (date: string) => `Envoyée le ${date}`,
+  /** Retirée : la date est celle du serveur ; absente, la phrase reste vraie sans elle. */
+  withdrawnOn: (date: string | null) => (date ? `Votre société a retiré cette proposition le ${date}.` : "Votre société a retiré cette proposition."),
+  declinedOn: (date: string) => `Votre société a refusé cette demande le ${date}.`,
+  newTitle: "Nouvelle proposition",
+  newDescription: "Le revendeur a refusé la précédente, mais sa demande est toujours active : vous pouvez lui en envoyer une autre.",
+  newAction: "Faire une nouvelle proposition",
+  historyTitle: (count: number) => (count > 1 ? `Réponses précédentes (${count})` : "Réponse précédente"),
+  closedTitle: "Demande terminée",
+  closedDescription: "Cette demande n'est plus ouverte et ses détails ne sont plus visibles. Vos propositions restent consultables ici.",
+  notOpenTitle: "Vous ne pouvez plus répondre à cette demande",
+  notOpen: "Cette demande n'est plus ouverte aux propositions.",
+  notOpenOrdered: "Le revendeur a commandé votre proposition.",
+} as const;
 
 // ─── Textes du Web ────────────────────────────────────────────────────────────
 
@@ -374,7 +469,6 @@ export const MARKET_TEXTS = {
   filterProvince: "Province de livraison",
   allProducts: "Tous les produits",
   allProvinces: "Toutes les provinces",
-  showAll: "Voir toutes les demandes",
   resetFilters: "Réinitialiser les filtres",
   generalEmptyTitle: "Aucune demande générale en attente",
   generalEmptyDescription:
@@ -414,7 +508,10 @@ export const MARKET_TEXTS = {
   refuseTitle: "Refuser cette demande ?",
   refuseDescription: (productName: string, quantityText: string, provinceName: string) =>
     `Vous allez refuser la demande pour « ${productName} » (${quantityText}, province ${provinceName}). Elle sera retirée de votre tableau de bord.`,
+  /** Ajouté quand une proposition attend encore la décision du revendeur. */
+  refuseWithdraws: "Votre proposition en attente sera retirée : le revendeur ne pourra plus l'accepter.",
   refuseConfirm: "Confirmer le refus",
+  refuseFailed: "Le refus n'a pas été enregistré",
   refusedTitle: "Demande refusée",
   refusedDescription: "La demande a été retirée de votre tableau de bord.",
   aggregatesUnavailableTitle: "Analyse du marché incomplète",
@@ -485,9 +582,16 @@ export const PROPOSAL_TEXTS = {
   submitting: "Envoi...",
   successTitle: "Proposition envoyée",
   success: "Votre proposition commerciale a été envoyée au revendeur avec succès !",
-  /** Propre au mobile : rappel factuel de l'enregistrement du Web (une réponse par société et par demande). */
-  existing: (badge: string) =>
-    `Votre société a déjà répondu à cette demande (« ${badge} »). Le serveur n'enregistre qu'une réponse par société et par demande, et décide si elle peut être remplacée.`,
+  // Ce que l'envoi change quand la société a déjà répondu (054, ADR-112) : propre au mobile.
+  pendingTitle: "Vous modifiez votre proposition en attente",
+  pending: (terms: string) => `Proposition actuelle : ${terms}. Après l'envoi, le revendeur verra seulement les nouvelles conditions.`,
+  refusedTitle: "Nouvelle proposition après un refus",
+  refused: (terms: string, date: string, reason: string | null) =>
+    `Proposition refusée le ${date} : ${terms}. ${reason ? `Motif : « ${reason} »` : "Aucun motif donné."}`,
+  withdrawnTitle: "Votre société avait retiré sa proposition",
+  withdrawn: "Cet envoi est une nouvelle proposition. La précédente reste dans l'historique.",
+  declinedTitle: "Votre société avait refusé cette demande",
+  declined: "Cet envoi remplace ce refus par votre proposition.",
 } as const;
 
 /** Devises acceptées par createDemandProposalAction, dans l'ordre du Web ; « USD » y est présélectionnée. */

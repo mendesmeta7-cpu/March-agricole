@@ -1,11 +1,8 @@
-import { ScrollView, StyleSheet } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-
 import { ProductionFormView } from "@/components/company/ProductionFormView";
 import { DetailState } from "@/components/reseller";
+import { Screen } from "@/components/ui";
 import { useProductionProductOptions } from "@/hooks/company";
 import { PreviewBanner } from "@/preview/PreviewBanner";
-import { colors, spacing } from "@/theme";
 
 /**
  * Déclaration d'une production (ProductionForm du Web, mode création), en plein écran. Les produits
@@ -15,30 +12,19 @@ export default function NewProductionScreen() {
   const { state, reload } = useProductionProductOptions();
 
   if (state.status === "success") {
-    return (
-      <SafeAreaView edges={["bottom"]} style={styles.fill}>
-        <ProductionFormView products={state.data} />
-      </SafeAreaView>
-    );
+    return <ProductionFormView products={state.data} />;
   }
   return (
-    <SafeAreaView edges={["bottom"]} style={styles.fill}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <PreviewBanner />
-        <DetailState
-          state={state}
-          onRetry={reload}
-          unavailableTitle="Catalogue de la société indisponible"
-          notFoundTitle="Catalogue de la société introuvable"
-        >
-          {() => null}
-        </DetailState>
-      </ScrollView>
-    </SafeAreaView>
+    <Screen edges={["bottom"]} scroll>
+      <PreviewBanner />
+      <DetailState
+        state={state}
+        onRetry={reload}
+        unavailableTitle="Catalogue de la société indisponible"
+        notFoundTitle="Catalogue de la société introuvable"
+      >
+        {() => null}
+      </DetailState>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg },
-});

@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { Card, Skeleton, SkeletonLines, StatusNotice } from "@/components/ui";
+import { Card, FadeIn, Skeleton, SkeletonLines, StatusNotice } from "@/components/ui";
 import type { ResourceState } from "@/lib/resource";
-import { spacing } from "@/theme";
+import { radius, spacing } from "@/theme";
 
 export interface DetailStateProps<T> {
   state: ResourceState<T>;
@@ -31,17 +31,27 @@ export function DetailState<T>({
 }: DetailStateProps<T>) {
   if (state.status === "loading") {
     return (
-      <View accessible accessibilityLabel="Chargement en cours" accessibilityState={{ busy: true }} style={styles.loading}>
-        <Skeleton height={180} rounded={16} />
+      <View accessible accessibilityLabel="Chargement en cours" accessibilityState={{ busy: true }} style={styles.sections}>
         <Card>
           <View style={styles.lines}>
-            <Skeleton width="65%" height={20} />
-            <SkeletonLines lines={3} />
+            <View style={styles.head}>
+              <Skeleton width={56} height={56} rounded={radius.md} />
+              <View style={styles.headTexts}>
+                <Skeleton width="75%" height={20} />
+                <Skeleton width="45%" height={14} />
+              </View>
+            </View>
+            <Skeleton width={110} height={24} rounded={radius.full} />
           </View>
         </Card>
-        <Card>
-          <SkeletonLines lines={4} />
-        </Card>
+        {[4, 3].map((lines) => (
+          <Card key={lines}>
+            <View style={styles.lines}>
+              <Skeleton width="50%" height={16} />
+              <SkeletonLines lines={lines} />
+            </View>
+          </Card>
+        ))}
       </View>
     );
   }
@@ -54,17 +64,24 @@ export function DetailState<T>({
     }
     return (
       <StatusNotice
-        variant="unavailable"
+        variant={state.error.code === "NETWORK" ? "offline" : "unavailable"}
         title={unavailableTitle}
         description="Le chargement a échoué. Vérifiez votre connexion puis réessayez."
         onRetry={onRetry}
       />
     );
   }
-  return <>{children(state.data)}</>;
+  return (
+    <FadeIn offset={0} style={styles.sections}>
+      {children(state.data)}
+    </FadeIn>
+  );
 }
 
 const styles = StyleSheet.create({
-  loading: { gap: spacing.lg },
+  /** Même espacement entre les sections que l'écran, pendant l'attente comme une fois la fiche lue. */
+  sections: { gap: spacing.lg },
   lines: { gap: spacing.md },
+  head: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  headTexts: { flex: 1, gap: spacing.sm },
 });

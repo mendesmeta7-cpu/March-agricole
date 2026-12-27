@@ -227,3 +227,23 @@ Cas : un lien de confirmation ou de récupération est ouvert dans un navigateur
 | Middleware, `/login?error=confirmation_expired \| recovery_expired \| invalid_link \| access_denied` | Si une session est ouverte : effacement de ses cookies et affichage de la page de connexion avec son message, **jamais de renvoi vers l'espace** du compte connecté (couvre aussi l'ancienne route `/auth/callback` des modèles d'e-mail d'origine) |
 
 Effet voulu : la personne qui suit le lien dans un navigateur partagé déconnecte le compte qui y était ouvert. Tests : `tests/unit/routeGuard.test.ts` et `tests/unit/authConfirm.test.ts`. Essai réel avec une session ouverte : pendant la recette N-2.
+
+## 14. REFUS D'UNE PROPOSITION ET TÉLÉPHONES ENREGISTRÉS (2026-12-27 — 054 SUR L'ESSAI SEULEMENT, 055 NON APPLIQUÉE)
+
+**Aucune politique RLS existante n'est modifiée.** Le tableau du § 7 reste exact : le revendeur n'écrit pas dans `demand_responses`.
+
+| Objet | Règle | Accès |
+| :--- | :--- | :--- |
+| `refuse_demand_response` (054) | `SECURITY DEFINER`, `search_path` vide ; rôle revendeur et auteur de la demande ; proposition étrangère = « introuvable » ; ligne verrouillée ; trace dans `audit_logs` | `authenticated` |
+| Colonnes du refus (054) | Écriture directe refusée, société et administration comprises | Fonction seulement |
+| Propositions terminées (054) | Refusée, annulée, retirée ou commandée : aucune modification depuis un compte connecté, administration comprise ; aucune suppression. La proposition suivante est une autre ligne (ADR-112) | Déclencheur `guard_demand_response_write` ; aucun droit `DELETE` |
+| Une seule réponse en cours (054) | Deux envois simultanés d'une même société ne créent jamais deux propositions en attente | Index unique partiel `uq_demand_responses_current` |
+| Dates d'une proposition (054) | Écrites par le serveur ; celles d'un client sont ignorées | Déclencheur `guard_demand_response_write` |
+| `push_devices`, `push_deliveries` (055) | RLS activée **sans politique**, droits retirés : aucune lecture ni écriture directe | Fonctions seulement |
+| `register_push_device`, `unregister_push_device` (055) | Son propre téléphone seulement ; dix par compte au plus ; lié à la session en cours | `authenticated` |
+| `claim_push_deliveries`, `record_push_results`, `pending_push_receipts` (055) | Destinataire lu dans `notifications.user_id`, jamais fourni par l'appelant | `service_role` (fonction du serveur) |
+| Fonction `push-notifications` | Sans vérification de jeton : l'appelant est la base, reconnue par un secret partagé que la fonction contrôle elle-même | Secret dans Vault et dans les secrets de la fonction, jamais dans Git |
+
+**Lectures inchangées** : la société lit ses seules propositions, le revendeur celles de ses demandes. Une société ne lit pas les propositions d'une autre.
+
+**Mobile, Radiza Essai seulement** : ces écritures sont ouvertes dans `RECETTE_ESSAI_WRITE_POLICY`, et fermées dans `G2_WRITE_POLICY` (production). **Web** : « Refuser » appelle la même fonction et n'apparaît que si la base a la 054.

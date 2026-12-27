@@ -138,7 +138,8 @@ test("territoire : plus de « COD », de premier pays ni de première province p
 
   const demande = code("src/components/reseller/DemandForm.tsx");
   assert.ok(demande.includes("savedSelection(options.resellerCountryId"));
-  assert.ok(demande.includes("{PROFILE_TERRITORY_HINT}"), "provenance affichée");
+  // Aide de la partie « Territoire » du formulaire (FormSection), seulement si le profil a rempli un champ.
+  assert.ok(demande.includes("description={territoryFromProfile ? PROFILE_TERRITORY_HINT : undefined}"), "provenance affichée");
   assert.ok(demande.includes('setProvinceId("");'), "province vidée au changement de pays");
 
   assert.ok(code("app/reseller/demands/production/[productionId].tsx").includes("savedSelection(options.resellerProvinceId"));

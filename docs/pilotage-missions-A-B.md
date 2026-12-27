@@ -4535,3 +4535,120 @@ Trois connexions ont été refusées par le serveur (code 400) avant de réussir
 **État** : Radiza (production) installée, en consultation seule (G2) ; Radiza Essai 0.2.0 (3) inchangée ; aucun changement Supabase ou Vercel ; rien sur Google Play.
 
 **Suite** : P6.6, clôture de P6. L'ouverture d'une copie des clés est faite, sur autorisation. Restent la troisième copie de la clé de production et la procédure de maintenance, soumises à autorisation. L'ouverture des écritures en production reste une étape distincte : politique propre à la production, porte G3, vérification du serveur de production et autorisation du porteur du projet.
+
+#### P6.6 Clôture de P6 (ouvert le 2026-12-27, en attente de validation)
+
+| Opération | État |
+| :--- | :--- |
+| Ouverture d'une copie de secours des clés | faite le 2026-12-27, en lecture seule, sur autorisation ; les deux clés s'ouvrent, correspondent aux APK et peuvent signer ; copie inchangée |
+| Procédure de maintenance | écrite le 2026-12-27 : `docs/mobile-android-maintenance.md` ; à valider par le porteur du projet |
+| Troisième copie des clés, hors de l'ordinateur | **à faire**, soumise à autorisation |
+
+La procédure couvre les accès, la séparation des deux applications, la fabrication, les contrôles, les clés, les sauvegardes, les versions, les erreurs connues et la reprise après une panne. Aucun code, aucune configuration, aucune sauvegarde et aucun service n'a été modifié pour l'écrire.
+
+**Constats faits en l'écrivant**
+
+* Le dernier commit local, `f153a3b`, est aussi sur GitHub, branche `preparation/deploiement-v1` : le code mobile survivrait à une panne de l'ordinateur.
+* Les clés sont aussi conservées par Expo, qui les a utilisées pour la dernière fois le 2026-12-26. Après une panne, fabriquer depuis le compte Expo suppose qu'elles y soient toujours ; leur certificat doit être vérifié avant toute fabrication.
+* Expiration des APK chez Expo, d'après les réponses d'EAS du 2026-12-26 : le 2027-01-09 à 01:32 UTC pour l'essai 0.2.0 (3) et à 02:27 UTC pour la production 0.2.0 (1). Aucune durée générale n'en est déduite. Ensuite, leurs seuls exemplaires connus seront sur `D:`, en plus des applications installées.
+* Les scripts de contrôle ne sont que sur `D:` ; la procédure donne les commandes manuelles équivalentes pour l'identité et la signature.
+* En mode non interactif, EAS crée une nouvelle clé sans poser de question s'il n'en trouve aucune : la procédure impose de vérifier la clé avant.
+
+**Jamais essayés** : remise d'une clé chez Expo, fabrication depuis un autre ordinateur, ouverture du fichier chiffré sur un autre ordinateur, récupération du compte Expo avec un code de secours.
+
+**Corrections demandées par le porteur du projet après relecture, faites le 2026-12-27** : clés chez Expo à vérifier avant toute fabrication ; mention « jamais testé » maintenue pour le compte et les clés ; commande de vérification de la clé d'essai ajoutée ; fichier ouvert à identifier avant tout démontage, `I:` restant en place ; dates d'expiration réelles. À confirmer par le porteur du projet : rangement des codes de secours Expo et du mot de passe BitLocker.
+
+### 30.12 Modernisation de Radiza Mobile, hors P0 à P8 (2026-12-27, ADR-110)
+
+Demande du porteur du projet du 2026-12-27, sur Radiza Essai seulement. La production n'est pas touchée. Détail : guide mobile § 7.20.
+
+| Partie | État |
+| :--- | :--- |
+| Interface, tableaux de bord, profils et photos, saisie, filtres, fiches | codé et testé sur l'ordinateur ; **essayé sur Expo Go par le porteur du projet**, résultat général convenable ; ajustements au § 30.13 |
+| Refus d'une proposition | codé ; règle corrigée au § 30.14 ; migration 054 appliquée sur l'essai seulement, le 2026-12-27 |
+| Notifications du téléphone | codées ; migration 055 essayée sur une base locale, **non appliquée** ; fonction `push-notifications` **non déployée** |
+| Radiza Essai 0.3.0 (4) | configuration prête ; APK **non fabriqué** |
+
+**Autorisations et actions attendues du porteur du projet**
+
+1. Essayer les écrans sur Expo Go : fait le 2026-12-27.
+2. Autoriser la 054 sur radiza-essai : fait le 2026-12-27. Essayer le refus (§ 30.14).
+3. Autoriser la 055 et la fonction du serveur sur radiza-essai ; créer Firebase et déposer les deux fichiers chez Expo ; poser le secret partagé (`docs/mobile-notifications-android.md`, § 4).
+4. Choisir le son : après la fabrication, sur le téléphone (§ 30.13).
+5. Commiter, puis autoriser la fabrication de Radiza Essai 0.3.0 (4).
+
+**Décisions ouvertes** : bouton « Refuser » sur le Web (écrit, § 30.14 ; à publier avant la 054 en production) ; notifications qui n'existent pas aujourd'hui (annulation d'une commande, préparation et autres changements de statut, demande déclinée par une société).
+
+**Préalables lus sur radiza-essai le 2026-12-27, en lecture seule** : historique 54, `pg_net` disponible et non installée, `pg_cron` et Vault présents, aucune fonction Edge, une proposition en attente utilisable pour l'essai du refus.
+
+### 30.13 Ajustements après l'essai sur Expo Go (2026-12-27, ADR-111)
+
+Demande du porteur du projet du 2026-12-27, après ses essais sur Expo Go. Radiza Essai seulement ; code local, non commité.
+
+| Demande | Réalisé | Reste |
+| :--- | :--- | :--- |
+| Accueil Revendeur | raccourcis retirés, nombre retiré de la cloche ; puis bloc « À suivre » retiré, à la demande du porteur du projet après son essai sur Expo Go ; le reste inchangé | à revoir sur Expo Go |
+| Pastille sur « Commandes » | nombre de commandes qui ont changé, d'après les statuts et les notifications enregistrés ; repère « Nouveau » dans la liste | à essayer sur Expo Go avec les deux comptes d'essai |
+| Son des notifications | trois sons et une carte « Essai du son » prêts pour l'APK ; **aucun son choisi** | recette sur téléphone, avec l'APK (`docs/mobile-notifications-android.md`, § 8) |
+
+**Lecture seule de radiza-essai le 2026-12-27**, avec les droits du seul revendeur d'essai qui a des commandes : ses 5 commandes, aucune d'un autre compte, 3 notifications de commande non lues (deux livraisons, une date d'arrivée modifiée) sur trois commandes. Pastille attendue à la première ouverture : 3, si elles n'ont pas été lues entre-temps.
+
+**Ordre conseillé, chaque étape sur accord du porteur du projet**
+
+1. Essai des ajustements sur Expo Go, puis commit par le porteur du projet.
+2. Migration 054 corrigée (§ 30.14) sur radiza-essai : faite le 2026-12-27 ; essai du refus et d'une nouvelle proposition sur Expo Go.
+3. Firebase et ses deux fichiers chez Expo ; puis migration 055, fonction du serveur et secret.
+4. Un seul APK, Radiza Essai 0.3.0 (4), pour deux recettes : le son et les notifications. Fabriqué sans Firebase, il ne permettrait que la recette du son.
+5. Choix du son, d'après la recette.
+
+**Décision ouverte ajoutée** : créer de vraies notifications pour la confirmation, la préparation, la mise à disposition et l'annulation d'une commande. Il faudrait une migration. Elles préviendraient le téléphone, application fermée ; la pastille ne le fait pas.
+
+### 30.14 Migration 054 corrigée : propositions successives (2026-12-27, ADR-112)
+
+Demande du porteur du projet du 2026-12-27 : une société peut proposer de nouveau pour la même demande après un refus, et aucun refus n'est écrasé. Préparée d'abord sans rien appliquer ; **appliquée ensuite sur radiza-essai seulement**, voir la fin de ce paragraphe. Code local non commité.
+
+| Règle demandée | Réponse préparée | Contrôle |
+| :--- | :--- | :--- |
+| Accepter ou refuser | deux boutons, Web et mobile ; refus par une fonction du serveur | essais 054, tests Web et mobile |
+| Société prévenue, motif et date lisibles | notification au créateur et aux membres ; fiche de la demande | essais 054 |
+| Refus conservé, jamais écrasé | une ligne par proposition ; ligne terminée figée | ligne entière comparée avant et après |
+| Nouvelle proposition après un refus | nouvelle ligne, une seule en attente à la fois | essais 054, actions simultanées |
+| Accès et modifications interdits | politiques RLS inchangées ; garde du serveur | autre société, autre revendeur, administration, visiteur |
+
+**État de radiza-essai avant la migration, lu le 2026-12-27 en lecture seule** : deux propositions (une commandée, une en attente), aucun doublon, ancienne contrainte présente, fonction de refus absente. La 054 peut s'y appliquer telle quelle.
+
+**Ordre conseillé, chaque étape sur accord du porteur du projet**
+
+1. Commit par le porteur du projet.
+2. Migration 054 sur radiza-essai : **faite le 2026-12-27**.
+3. Essai sur Expo Go avec les deux comptes d'essai :
+   - revendeur : refuser la proposition en attente, avec un motif ;
+   - société : lire la notification, le motif et la date, puis envoyer une nouvelle proposition ;
+   - revendeur : la refuser sans motif ;
+   - société : proposer une troisième fois ;
+   - revendeur : accepter la troisième. Les deux refus doivent rester visibles des deux côtés.
+4. Suite du § 30.13 : Firebase, migration 055, APK.
+5. Production, plus tard : ce Web en ligne **d'abord**, la 054 ensuite, jamais l'inverse.
+
+**Pendant l'étape 3**, l'APK Radiza Essai 0.2.0 (3) ne peut plus proposer ni décliner : l'essai se fait avec Expo Go. Commander et livrer ne changent pas.
+
+**Banc local** : `D:\radiza-mission-mobile-054-055\banc.ps1` (essais, régressions, retour arrière) et `banc-concurrence.ps1` (deux sessions au même instant) ; résultats dans `sorties`.
+
+**Exécution sur radiza-essai (2026-12-27)**
+
+Accord du porteur du projet : « J'autorise la migration 054 sur Radiza Essai uniquement ». Appliquée par `execute_sql`, en un seul bloc avec sa ligne d'historique ; l'en-tête de commentaires du fichier n'a pas été envoyé. Fichier : sha256 `b67d5607…`.
+
+| Contrôle | Résultat |
+| :--- | :--- |
+| Historique | 54 lignes avant, 55 après ; dernière ligne : 054 |
+| Fonctions | identiques au fichier : `refuse_demand_response` `2ea7921d…`, `guard_demand_response_write` `d2db47f6…` |
+| Unicité | ancienne contrainte retirée ; `uq_demand_responses_current` présent et valide |
+| Politiques RLS et droits de la table | identiques à avant |
+| Données | deux propositions, empreinte identique à avant ; aucune date ni aucun motif de refus |
+| Visiteur | lecture vide ; appel du refus : « permission denied » |
+| Lecture avec les droits des comptes d'essai | auteur de la demande : 2 ; société qui a proposé : 2 ; autre revendeur : 0 ; autre société : 0 |
+| Conseiller de sécurité | une ligne de plus, voulue : `refuse_demand_response` appelable par un compte connecté |
+
+**Prêt pour l'étape 3** : une proposition en attente (maïs, 2 tonnes à 10 USD la tonne), demande toujours active, production compatible, 92 tonnes disponibles.
+
+**Production** : aucune opération.

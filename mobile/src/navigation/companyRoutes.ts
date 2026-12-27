@@ -6,7 +6,7 @@ import {
   companyWebPathToTarget,
   type CompanyTarget,
 } from "@/domain/companyNotifications";
-import type { ResellerNotification } from "@/domain/notifications";
+import type { NotificationTarget } from "@/domain/notifications";
 
 /**
  * Adresses des écrans de l'espace Société (lot M4), calquées sur celles du Web
@@ -89,7 +89,7 @@ export function companyTargetHref(target: CompanyTarget): Href {
  * Écran ouvert par une notification de la Société (lot M6.1) : adresse choisie comme sur le Web,
  * convertie en écran mobile ; sans écran équivalent, page de repli du type, puis tableau de bord.
  */
-export function companyNotificationHref(n: ResellerNotification): Href {
+export function companyNotificationHref(n: NotificationTarget): Href {
   const target =
     companyWebPathToTarget(companyNotificationWebPath(n)) ?? companyWebPathToTarget(companyNotificationDefaultPath(n));
   return target ? companyTargetHref(target) : companyRoutes.dashboard;

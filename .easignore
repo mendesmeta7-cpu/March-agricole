@@ -19,6 +19,8 @@ keystore.properties
 *.key
 *.pem
 *.mobileprovision
+google-services*.json
+*firebase-adminsdk*.json
 
 # 3. Dans mobile/ : fichiers générés, tests et fichiers sans rôle dans l'application.
 node_modules

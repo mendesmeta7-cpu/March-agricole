@@ -7,6 +7,7 @@ import { CatalogProduct } from "@/lib/queries/products";
 import { Province } from "@/lib/queries/geography";
 import { refuseDemandAction } from "@/lib/actions/demands";
 import CompanyDemandProposalModal from "./CompanyDemandProposalModal";
+import { responseDisplay } from "./CompanyResponseCard";
 import { useToast } from "@/components/ui/Toast";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
@@ -80,7 +81,12 @@ export default function MarketDemandsAnalysisView({
 }: MarketDemandsAnalysisViewProps) {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<ActiveTab>("general_demands");
-  const [generalDemands, setGeneralDemands] = useState<DemandItem[]>(initialGeneralDemands);
+  // Demandes relues par le serveur après chaque action ; celles refusées pendant la visite sont retirées dès sa réponse.
+  const [hiddenIds, setHiddenIds] = useState<ReadonlySet<string>>(new Set());
+  const generalDemands = useMemo(
+    () => initialGeneralDemands.filter((d) => !hiddenIds.has(d.id)),
+    [initialGeneralDemands, hiddenIds]
+  );
 
   // Filtres
   const [selectedProductId, setSelectedProductId] = useState<string>("all");
@@ -211,7 +217,7 @@ export default function MarketDemandsAnalysisView({
       if (res.error) {
         toast.error("Erreur", { description: res.error });
       } else {
-        setGeneralDemands((prev) => prev.filter((d) => d.id !== demandId));
+        setHiddenIds((prev) => new Set(prev).add(demandId));
         toast.success("Demande refusée", {
           description: "La demande a été retirée de votre tableau de bord.",
         });
@@ -223,6 +229,11 @@ export default function MarketDemandsAnalysisView({
   const handleProposalSuccess = (message: string) => {
     toast.success("Proposition envoyée", { description: message });
   };
+
+  // Fenêtres ouvertes : état relu, jamais la copie prise au clic. Demande sortie de la liste : gardée à l'écran, sans réponse connue.
+  const proposalDemand = initialGeneralDemands.find((d) => d.id === selectedDemandForProposal?.id);
+  const refusedProposalPending =
+    initialGeneralDemands.find((d) => d.id === refusingDemand?.id)?.my_response?.status === "proposed";
 
   // ─── Formatage des dates ──────────────────────────────────────────────────
   const formatPeriod = (start: string | null, end: string | null) => {
@@ -540,6 +551,7 @@ export default function MarketDemandsAnalysisView({
                 const eligibleProductionsCount = companyProductions.filter(
                   (p) => p.product_id === dem.product_id
                 ).length;
+                const answer = dem.my_response ? responseDisplay(dem.my_response) : null;
 
                 return (
                   // NAV-06 (Lot 6B, levier autorisé le 2026-11-19) : padding="none", la marge vient du bloc interne
@@ -636,6 +648,15 @@ export default function MarketDemandsAnalysisView({
                           </p>
                         )}
                       </div>
+
+                      {/* ─── Réponse déjà envoyée par la société (ADR-112) ─ */}
+                      {answer && (
+                        <div>
+                          <Badge variant={answer.badgeVariant} size="sm">
+                            {answer.badge}
+                          </Badge>
+                        </div>
+                      )}
 
                       {/* ─── Indicateur de compatibilité avec vos productions ─ */}
                       {productionsUnavailable ? (
@@ -882,12 +903,15 @@ export default function MarketDemandsAnalysisView({
 
       {/* ─── Modale de formulation de proposition ─────────────────────────── */}
       <CompanyDemandProposalModal
+        // Un formulaire neuf à chaque ouverture : une seconde proposition ne garde ni le prix ni le succès de la première.
+        key={selectedDemandForProposal?.id ?? "aucune"}
         isOpen={isProposalModalOpen}
         onClose={() => {
           setIsProposalModalOpen(false);
           setSelectedDemandForProposal(null);
         }}
-        demand={selectedDemandForProposal}
+        demand={proposalDemand ?? selectedDemandForProposal}
+        previousResponse={proposalDemand?.my_response}
         companyProductions={companyProductions}
         onSuccess={handleProposalSuccess}
         deliveryDateToday={deliveryDateToday}
@@ -901,7 +925,9 @@ export default function MarketDemandsAnalysisView({
         title="Refuser cette demande ?"
         description={
           refusingDemand
-            ? `Vous allez refuser la demande pour « ${refusingDemand.product.name} » (${formatQuantityWithUnit(refusingDemand.quantity, refusingDemand.unit)}, province ${refusingDemand.province.name}). Elle sera retirée de votre tableau de bord.`
+            ? `Vous allez refuser la demande pour « ${refusingDemand.product.name} » (${formatQuantityWithUnit(refusingDemand.quantity, refusingDemand.unit)}, province ${refusingDemand.province.name}). Elle sera retirée de votre tableau de bord.${
+                refusedProposalPending ? " Votre proposition en attente sera retirée : le revendeur ne pourra plus l'accepter." : ""
+              }`
             : ""
         }
         confirmText="Confirmer le refus"

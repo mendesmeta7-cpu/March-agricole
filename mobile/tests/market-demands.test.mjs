@@ -56,6 +56,7 @@ const web = [
   "src/components/demands/MarketDemandsAnalysisView.tsx",
   "src/components/demands/CompanyDemandDetailView.tsx",
   "src/components/demands/CompanyDemandProposalModal.tsx",
+  "src/components/demands/CompanyResponseCard.tsx",
   "src/app/dashboard/company/demands/page.tsx",
   "src/app/dashboard/company/demands/[id]/page.tsx",
 ]
@@ -83,6 +84,7 @@ const demand = (over = {}) => ({
   createdAt: "2026-11-20T08:00:00Z",
   targetCompanyName: null,
   myResponse: null,
+  earlierResponses: [],
   ...over,
 });
 
@@ -98,6 +100,15 @@ const aggregate = (over = {}) => ({
   ...over,
 });
 
+/**
+ * Titre du message quand le refus d'une demande échoue : le Web affiche la seule raison (ADR-110). Réponse
+ * après son propre refus : le Web ne la propose pas (la demande quitte la liste), le téléphone si.
+ */
+const MOBILE_ONLY = new Set([
+  "MARKET_TEXTS.refuseFailed",
+  ...["withdrawnTitle", "withdrawn", "declinedTitle", "declined"].map((key) => `PROPOSAL_TEXTS.${key}`),
+]);
+
 test("textes fixes repris du Web, mot pour mot", () => {
   for (const [name, texts] of [
     ["MARKET_TEXTS", MARKET_TEXTS],
@@ -105,6 +116,7 @@ test("textes fixes repris du Web, mot pour mot", () => {
     ["PROPOSAL_TEXTS", PROPOSAL_TEXTS],
   ]) {
     for (const [key, value] of Object.entries(texts)) {
+      if (MOBILE_ONLY.has(`${name}.${key}`)) continue;
       if (typeof value === "string") assert.ok(web.includes(value), `${name}.${key} : ${value}`);
     }
   }
@@ -215,13 +227,15 @@ test("période de la carte, typologie du revendeur", () => {
 });
 
 test("réponse de la société : affichage selon le statut, conditions seulement si renseignées", () => {
-  assert.equal(responseDisplay("proposed").title, "Proposition Commerciale Transmise");
-  assert.equal(responseDisplay("statut-inconnu"), RESPONSE_DISPLAY.proposed);
-  assert.ok(responseHasTerms({ status: "proposed", proposedQuantity: 5, unitPrice: 430 }));
-  assert.ok(responseHasTerms({ status: "ordered", proposedQuantity: 5, unitPrice: 430 }));
+  const terms = { proposedQuantity: 5, unitPrice: 430 };
+  assert.equal(responseDisplay({ status: "proposed", ...terms }).title, "Proposition Commerciale Transmise");
+  assert.equal(responseDisplay({ status: "statut-inconnu", ...terms }), RESPONSE_DISPLAY.proposed);
+  assert.ok(responseHasTerms({ status: "proposed", ...terms }));
+  assert.ok(responseHasTerms({ status: "ordered", ...terms }));
   assert.ok(!responseHasTerms({ status: "proposed", proposedQuantity: 0, unitPrice: 430 }));
-  assert.ok(!responseHasTerms({ status: "refused", proposedQuantity: 5, unitPrice: 430 }));
-  assert.ok(!responseHasTerms({ status: "cancelled", proposedQuantity: 5, unitPrice: 430 }));
+  assert.ok(!responseHasTerms({ status: "refused", proposedQuantity: 0, unitPrice: 0 }), "demande déclinée sans offre");
+  assert.ok(responseHasTerms({ status: "refused", ...terms }), "proposition retirée : ses conditions restent lisibles (054)");
+  assert.ok(!responseHasTerms({ status: "cancelled", ...terms }), "annulée sans refus daté : comme le Web");
   assert.match(responseWithoutTermsText("refused"), /Aucune proposition/);
   assert.match(responseWithoutTermsText("cancelled"), /plus active/);
 });

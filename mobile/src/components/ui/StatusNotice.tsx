@@ -1,5 +1,5 @@
 import { StyleSheet, View } from "react-native";
-import { AlertCircle, AlertTriangle, CloudOff, Info, RotateCcw } from "lucide-react-native";
+import { AlertCircle, AlertTriangle, CheckCircle2, CloudOff, Info, RotateCcw, WifiOff } from "lucide-react-native";
 
 import { colors, radius, spacing } from "@/theme";
 import { AppText } from "./AppText";
@@ -9,10 +9,12 @@ import { FadeIn } from "./FadeIn";
 /**
  * - `notConnected` : service pas encore branché (ADR-072) ;
  * - `unavailable` : lecture en échec (DataUnavailableNotice du Web, ton avertissement) ;
+ * - `offline` : le téléphone n'a pas joint le serveur ; la donnée n'est ni vide ni supprimée ;
  * - `error` : action refusée ou en échec (envoi d'un formulaire) ;
+ * - `success` : résultat d'une action, quand il doit rester lisible (sinon showToast) ;
  * - `info` : simple information.
  */
-type Variant = "notConnected" | "unavailable" | "error" | "info";
+type Variant = "notConnected" | "unavailable" | "offline" | "error" | "success" | "info";
 
 export interface StatusNoticeProps {
   variant: Variant;
@@ -31,19 +33,22 @@ export interface StatusNoticeProps {
 const look = {
   notConnected: { bg: colors.warningSoft, border: colors.warningBorder, icon: colors.warningIcon, Icon: CloudOff },
   unavailable: { bg: colors.warningSoft, border: colors.warningBorder, icon: colors.warningIcon, Icon: AlertTriangle },
+  offline: { bg: colors.warningSoft, border: colors.warningBorder, icon: colors.warningIcon, Icon: WifiOff },
   error: { bg: colors.dangerSoft, border: colors.dangerBorder, icon: colors.danger, Icon: AlertCircle },
+  success: { bg: colors.primarySoft, border: colors.border, icon: colors.success, Icon: CheckCircle2 },
   info: { bg: colors.primarySoft, border: colors.border, icon: colors.primary, Icon: Info },
 } as const;
 
 /**
- * Avis d'état : données non connectées, panne de lecture ou information.
+ * Avis d'état : données non connectées, panne de lecture, hors connexion ou information.
  * Équivalent mobile de DataUnavailableNotice : une donnée non lue n'est jamais présentée comme vide.
  */
 export function StatusNotice({ variant, title, description, onRetry, retrying = false, appear = true }: StatusNoticeProps) {
   const l = look[variant];
+  const alerting = variant === "error" || variant === "unavailable" || variant === "offline";
   const notice = (
     <View
-      accessibilityRole={variant === "error" || variant === "unavailable" ? "alert" : "summary"}
+      accessibilityRole={alerting ? "alert" : "summary"}
       style={[styles.box, { backgroundColor: l.bg, borderColor: l.border }]}
     >
       <View style={styles.header}>

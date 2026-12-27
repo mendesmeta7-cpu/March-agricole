@@ -1,11 +1,11 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { Info, PackageOpen, Plus } from "lucide-react-native";
 
-import { ChipTabs, CompanyCampaignCard } from "@/components/company";
-import { AppText, Button, DataList, SearchField } from "@/components/ui";
+import { CompanyCampaignCard } from "@/components/company";
+import { AppText, Button, DataList, ExpandableText, FilterBar, SearchField, StatGrid } from "@/components/ui";
 import {
   CAMPAIGN_TEXTS,
   campaignMatches,
@@ -16,15 +16,19 @@ import {
   type CompanyCampaignItem,
 } from "@/domain/companyCampaigns";
 import { useCompanyCampaigns } from "@/hooks/company";
-import { formatQuantity } from "@/lib/format";
+import { formatQuantityWithUnit } from "@/lib/format";
+import { useReloadOnFocus } from "@/hooks/useReloadOnFocus";
 import type { ResourceState } from "@/lib/resource";
+import { resultCount } from "@/lib/resultCount";
 import { companyRoutes } from "@/navigation/companyRoutes";
 import { PreviewBanner } from "@/preview/PreviewBanner";
-import { amber, colors, emerald, forest, gray, radius, spacing } from "@/theme";
+import { amber, colors, emerald, forest, gray, iconSize, radius, spacing } from "@/theme";
+
+const NOUN = { one: "campagne", many: "campagnes", none: "Aucune" } as const;
 
 /**
  * Campagnes de la Société (CompanyCampaignsView du Web, S-05 du guide) : compteurs (total,
- * actives, volume actif par unité, brouillons), recherche, onglets par statut effectif, cartes
+ * actives, volume actif par unité, brouillons), recherche, pastilles par statut effectif, cartes
  * ouvrant la fiche, rappel de fonctionnement. Le statut affiché est calculé comme sur le Web
  * (date de fin et dates limites des destinations), le statut enregistré restant celui du serveur.
  */
@@ -36,16 +40,7 @@ export default function CompanyCampaignsScreen() {
   const today = todayUtc();
 
   // Relecture au retour sur l'onglet (après une création, une modification, un changement de statut).
-  const firstFocus = useRef(true);
-  useFocusEffect(
-    useCallback(() => {
-      if (firstFocus.current) {
-        firstFocus.current = false;
-        return;
-      }
-      reload();
-    }, [reload])
-  );
+  useReloadOnFocus(reload);
 
   const campaigns = state.status === "success" ? state.data : null;
   const metrics = useMemo(() => (campaigns ? campaignMetrics(campaigns, today) : null), [campaigns, today]);
@@ -61,58 +56,60 @@ export default function CompanyCampaignsScreen() {
   const volume = metrics
     ? metrics.activeVolumeByUnit.length === 0
       ? "0"
-      : metrics.activeVolumeByUnit.map((u) => `${formatQuantity(u.total)} ${u.unitLabel}`).join(" · ")
+      : metrics.activeVolumeByUnit.map((u) => formatQuantityWithUnit(u.total, u.unitLabel)).join(" · ")
     : "";
 
   const header = (
     <View style={styles.header}>
       <PreviewBanner />
-      <View style={styles.titleBlock}>
-        <AppText variant="title" accessibilityRole="header">
-          {CAMPAIGN_TEXTS.title}
-        </AppText>
-        <AppText variant="small" tone="muted">
-          {CAMPAIGN_TEXTS.description}
-        </AppText>
-      </View>
-      {metrics ? (
-        <View style={styles.metrics}>
-          <Metric label={CAMPAIGN_TEXTS.metricTotal} value={String(metrics.total)} color={colors.text} />
-          <Metric label={CAMPAIGN_TEXTS.metricActive} value={String(metrics.active)} color={emerald[700]} />
-          <Metric label={CAMPAIGN_TEXTS.metricVolume} value={volume} color={forest[900]} />
-          <Metric label={CAMPAIGN_TEXTS.metricDraft} value={String(metrics.draft)} color={gray[700]} />
-        </View>
-      ) : null}
+      <AppText variant="title" accessibilityRole="header">
+        {CAMPAIGN_TEXTS.title}
+      </AppText>
+      <ExpandableText>{CAMPAIGN_TEXTS.description}</ExpandableText>
       {campaigns ? (
-        <>
-          <View style={styles.searchRow}>
-            <View style={styles.flex}>
-              <SearchField
-                value={search}
-                onChangeText={setSearch}
-                placeholder={CAMPAIGN_TEXTS.searchPlaceholder}
-                accessibilityLabel="Rechercher par titre, produit, production"
-              />
-            </View>
-          </View>
-          <Button
-            label={CAMPAIGN_TEXTS.createAction}
-            fullWidth
-            leftIcon={<Plus size={18} color={colors.onPrimary} />}
-            onPress={() => router.push(companyRoutes.campaignNew())}
-          />
-          {metrics ? (
-            <ChipTabs<CampaignTab>
-              label="Statut des campagnes"
-              tabs={campaignTabs(metrics).map((t) => ({ value: t.value, label: t.label, count: t.count }))}
-              selected={tab}
-              onSelect={setTab}
-            />
-          ) : null}
-        </>
+        <Button
+          label={CAMPAIGN_TEXTS.createAction}
+          fullWidth
+          leftIcon={<Plus size={iconSize.md} color={colors.onPrimary} />}
+          onPress={() => router.push(companyRoutes.campaignNew())}
+        />
+      ) : null}
+      {metrics ? (
+        <StatGrid
+          stats={[
+            { label: CAMPAIGN_TEXTS.metricTotal, value: metrics.total },
+            { label: CAMPAIGN_TEXTS.metricActive, value: metrics.active, color: emerald[700] },
+            { label: CAMPAIGN_TEXTS.metricVolume, value: volume, color: forest[900] },
+            { label: CAMPAIGN_TEXTS.metricDraft, value: metrics.draft, color: gray[700] },
+          ]}
+        />
+      ) : null}
+      {campaigns && campaigns.length > 0 ? (
+        <SearchField
+          value={search}
+          onChangeText={setSearch}
+          placeholder={CAMPAIGN_TEXTS.searchPlaceholder}
+          accessibilityLabel="Rechercher par titre, produit, production"
+        />
       ) : null}
     </View>
   );
+
+  const tabs = metrics ? campaignTabs(metrics) : [];
+  const tabLabel = tabs.find((t) => t.value === tab)?.label;
+  const bar =
+    campaigns && campaigns.length > 0 ? (
+      <FilterBar<CampaignTab>
+        label="Statut des campagnes"
+        chips={tabs.map((t) => ({ value: t.value, label: t.label, count: t.count }))}
+        selected={tab}
+        onSelect={setTab}
+        active={tab !== "all" && tabLabel ? [{ key: "status", label: "Statut", value: tabLabel, onRemove: () => setTab("all") }] : []}
+        onReset={reset}
+        searching={search.trim() !== ""}
+        result={resultCount(filtered.length, campaigns.length, NOUN)}
+      />
+    ) : undefined;
 
   const footer = campaigns ? (
     <View style={styles.reminder}>
@@ -131,14 +128,14 @@ export default function CompanyCampaignsScreen() {
   const empty =
     campaigns && campaigns.length === 0
       ? {
-          icon: <PackageOpen size={28} color={forest[700]} />,
+          icon: <PackageOpen size={iconSize.hero} color={forest[700]} />,
           title: CAMPAIGN_TEXTS.emptyTitle,
           description: CAMPAIGN_TEXTS.emptyDescription,
           actionLabel: CAMPAIGN_TEXTS.emptyAction,
           onAction: () => router.push(companyRoutes.campaignNew()),
         }
       : {
-          icon: <PackageOpen size={28} color={gray[400]} />,
+          icon: <PackageOpen size={iconSize.hero} color={gray[400]} />,
           title: CAMPAIGN_TEXTS.noResultTitle,
           description: CAMPAIGN_TEXTS.noResultDescription,
           actionLabel: CAMPAIGN_TEXTS.resetFilters,
@@ -153,6 +150,8 @@ export default function CompanyCampaignsScreen() {
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => <CompanyCampaignCard campaign={item} today={today} />}
         header={header}
+        bar={bar}
+        resetKey={`${tab}|${search}`}
         ListFooterComponent={footer ?? undefined}
         unavailableTitle="Campagnes indisponibles"
         empty={empty}
@@ -161,40 +160,10 @@ export default function CompanyCampaignsScreen() {
   );
 }
 
-function Metric({ label, value, color }: { label: string; value: string; color: string }) {
-  return (
-    <View accessible accessibilityLabel={`${label} : ${value}`} style={styles.metric}>
-      <AppText variant="caption" tone="muted" style={styles.metricLabel}>
-        {label}
-      </AppText>
-      <AppText variant="lead" weight="bold" style={[styles.tabular, { color }]}>
-        {value}
-      </AppText>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.background },
-  flex: { flex: 1 },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   header: { gap: spacing.md },
-  titleBlock: { gap: spacing.xs },
-  metrics: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  metric: {
-    flexGrow: 1,
-    flexBasis: "45%",
-    gap: 2,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  metricLabel: { textTransform: "uppercase" },
-  tabular: { fontVariant: ["tabular-nums"] },
-  searchRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   reminder: {
     gap: spacing.xs,
     marginTop: spacing.md,

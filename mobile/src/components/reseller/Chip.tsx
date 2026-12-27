@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { AppText } from "@/components/ui";
-import { earth, amber, emerald, forest, gray, radius, rose, spacing } from "@/theme";
+import { amber, colors, earth, emerald, forest, gray, radius, rose, spacing } from "@/theme";
 
 /** Tons des pastilles d'information du Web (éligibilité, catégorie, campagne, blocage). */
 const TONES = {
@@ -10,7 +10,7 @@ const TONES = {
   forest: { bg: forest[50], border: forest[200], text: forest[800] },
   /** Typologie du revendeur (Badge « earth » du profil Web, lot M3.1). */
   earth: { bg: earth[50], border: earth[200], text: earth[800] },
-  campaign: { bg: emerald[700], border: emerald[700], text: "#ffffff" },
+  campaign: { bg: emerald[700], border: emerald[700], text: colors.onPrimary },
   warning: { bg: amber[50], border: amber[200], text: amber[900] },
   danger: { bg: rose[50], border: rose[200], text: rose[800] },
 } as const;

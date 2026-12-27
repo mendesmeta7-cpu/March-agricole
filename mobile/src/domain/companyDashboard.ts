@@ -9,6 +9,8 @@
  *
  * Module pur : testé par tests/company-dashboard.test.mjs.
  */
+import { formatQuantityWithUnit } from "@/lib/format";
+import type { DemandRegions, DemandTrend } from "./companyInsights";
 import type { FinancialOrder } from "./financials";
 import type { OrderStatus } from "./status";
 
@@ -19,6 +21,10 @@ export type VerificationStatus = "verified" | "pending_verification" | "unverifi
 
 export interface DashboardCompany {
   name: string;
+  /** Logo enregistré (`companies.logo_url`), ou `null` : initiale de la société à la place. */
+  logoUrl: string | null;
+  /** Nom du compte connecté, à côté de la salutation (Web) ; `null` s'il manque ou n'a pas pu être lu. */
+  userName: string | null;
   verificationStatus: VerificationStatus;
   /** « Province, Pays », composée comme le Web ; `null` si inconnue. */
   location: string | null;
@@ -92,9 +98,22 @@ export interface CompanyDashboard {
   orders: DashboardBlock<OrdersStats & { pendingCount: number }>;
   /** Jusqu'à trois demandes sans réponse et trois commandes à traiter (le serveur limite). */
   pendingDemands: DashboardBlock<PendingDemandAction[]>;
+  /** « Dernières demandes du marché » (CompanyRecentActivity du Web) : les quatre plus récentes. */
+  recentDemands: DashboardBlock<PendingDemandAction[]>;
   ordersToProcess: DashboardBlock<OrderToProcessAction[]>;
   /** Commandes réduites aux champs financiers, pour les périodes (calcul de domain/financials.ts). */
   financialOrders: DashboardBlock<FinancialOrder[]>;
+}
+
+/**
+ * Seconde lecture du tableau de bord : tendance, régions et dernières commandes. Séparée de la première
+ * pour que l'en-tête et les actions à traiter s'affichent sans l'attendre (connexion lente, ADR-110).
+ */
+export interface CompanyInsights {
+  trend: DashboardBlock<DemandTrend>;
+  regions: DashboardBlock<DemandRegions>;
+  /** « Dernières commandes reçues », tous statuts : les quatre plus récentes. */
+  recentOrders: DashboardBlock<OrderToProcessAction[]>;
 }
 
 // ─── En-tête ──────────────────────────────────────────────────────────────────
@@ -293,7 +312,7 @@ export function demandActionTitle(action: PendingDemandAction): string {
 }
 
 export function demandActionSubtitle(action: PendingDemandAction): string {
-  return `${action.quantity} ${action.unit} — ${action.provinceName || "Province non précisée"}`;
+  return `${formatQuantityWithUnit(action.quantity, action.unit)} — ${action.provinceName || "Province non précisée"}`;
 }
 
 /** Pastille d'une commande à traiter (« En attente », « Confirmée », « En préparation »). */

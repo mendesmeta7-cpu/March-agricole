@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { Calendar, CheckCircle2, Clock, Megaphone, Receipt, ShieldCheck, ShoppingBag, Sprout, TrendingUp } from "lucide-react-native";
 
-import { AppText, Card } from "@/components/ui";
+import { AppText, Card, DateField } from "@/components/ui";
 import type { CampaignsStats, DashboardBlock, DemandsStats, OrdersStats, ProductionsStats } from "@/domain/companyDashboard";
 import {
   DEFAULT_FINANCIAL_PERIOD,
@@ -12,6 +12,7 @@ import {
   type FinancialOrder,
   type FinancialPeriod,
 } from "@/domain/financials";
+import { parseDateInput } from "@/domain/validation/demand";
 import { formatMoney, formatQuantityWithUnit } from "@/lib/format";
 import { amber, blue, colors, emerald, forest, gray, radius, spacing } from "@/theme";
 import { ChipTabs } from "./ChipTabs";
@@ -224,14 +225,18 @@ export function OverviewMetrics({
  */
 export function FinancialMetrics({ orders }: { orders: DashboardBlock<FinancialOrder[]> }) {
   const [period, setPeriod] = useState<FinancialPeriod>(DEFAULT_FINANCIAL_PERIOD);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const list = orders.ok ? orders.data : null;
-  const metrics = useMemo(() => (list ? calculateFinancialMetrics(list, period) : null), [list, period]);
+  const start = isoOrUndefined(from);
+  const end = isoOrUndefined(to);
+  const metrics = useMemo(() => (list ? calculateFinancialMetrics(list, period, start, end) : null), [list, period, start, end]);
 
   return (
     <View style={styles.group}>
       <View style={styles.groupHead}>
         <View style={styles.titleRow}>
-          <AppText variant="lead" weight="bold" accessibilityRole="header" style={styles.flex}>
+          <AppText variant="lead" weight="bold" accessibilityRole="header">
             Statistiques Financières & Commandes
           </AppText>
           <View style={styles.realData}>
@@ -257,6 +262,12 @@ export function FinancialMetrics({ orders }: { orders: DashboardBlock<FinancialO
         selected={period}
         onSelect={setPeriod}
       />
+      {period === "custom" ? (
+        <View style={styles.customPeriod}>
+          <DateField label="Du" value={from} onChangeText={setFrom} max={end} />
+          <DateField label="Au" value={to} onChangeText={setTo} min={start} />
+        </View>
+      ) : null}
 
       {!metrics ? (
         <View style={styles.financialError} accessibilityRole="summary">
@@ -302,6 +313,12 @@ export function FinancialMetrics({ orders }: { orders: DashboardBlock<FinancialO
       )}
     </View>
   );
+}
+
+/** Date choisie au format AAAA-MM-JJ ; aucune borne si le champ est vide. */
+function isoOrUndefined(text: string): string | undefined {
+  const parsed = parseDateInput(text);
+  return parsed.ok ? (parsed.value ?? undefined) : undefined;
 }
 
 function MoneyCard({
@@ -369,11 +386,11 @@ function CurrencyRow({ code, label, amount, strong = false }: { code: string; la
   return (
     <View style={[styles.currency, strong ? styles.currencyStrong : null]} accessible accessibilityLabel={`${label} : ${amount}`}>
       <View style={[styles.code, { backgroundColor: strong ? forest[900] : gray[800] }]}>
-        <AppText variant="caption" weight="bold" style={{ color: "#ffffff" }}>
+        <AppText variant="caption" weight="bold" style={{ color: colors.onDark }}>
           {code}
         </AppText>
       </View>
-      <AppText variant="caption" weight="semibold" tone="secondary" style={styles.flex} numberOfLines={1}>
+      <AppText variant="caption" weight="semibold" tone="secondary" style={styles.flex} numberOfLines={2}>
         {label}
       </AppText>
       <AppText variant="small" weight="bold" style={[styles.tabular, { color: strong ? forest[950] : gray[900] }]}>
@@ -388,8 +405,8 @@ const styles = StyleSheet.create({
   caps: { textTransform: "uppercase", letterSpacing: 0.6 },
   tabular: { fontVariant: ["tabular-nums"] },
   group: { gap: spacing.md },
-  groupHead: { gap: 2 },
-  titleRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  groupHead: { gap: spacing.xs },
+  titleRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: spacing.sm, rowGap: spacing.xs },
   realData: {
     flexDirection: "row",
     alignItems: "center",
@@ -401,9 +418,10 @@ const styles = StyleSheet.create({
     borderColor: forest[200],
     backgroundColor: forest[50],
   },
+  customPeriod: { gap: spacing.md },
   periodLine: { flexDirection: "row", alignItems: "center", gap: 6 },
   kpi: { gap: spacing.sm },
-  kpiAccent: { height: 3, borderRadius: 2, marginBottom: spacing.xs },
+  kpiAccent: { height: 3, borderRadius: radius.full, marginBottom: spacing.xs },
   kpiHead: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md },
   kpiValue: { flexDirection: "row", alignItems: "baseline", gap: spacing.sm },
   kpiRow: {
@@ -435,7 +453,7 @@ const styles = StyleSheet.create({
     backgroundColor: gray[50],
   },
   currencyStrong: { borderColor: forest[100], backgroundColor: forest[50] },
-  code: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6 },
+  code: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.xs },
   moneyFooter: {
     flexDirection: "row",
     gap: 6,

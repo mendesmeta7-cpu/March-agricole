@@ -1,22 +1,22 @@
 import { useState } from "react";
-import { Alert, ScrollView, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { usePreventRemove, useRouter } from "expo-router";
-import { CheckCircle2 } from "lucide-react-native";
+import { StyleSheet, View } from "react-native";
+import { useRouter } from "expo-router";
+import { Building2, CheckCircle2, MapPin, Phone } from "lucide-react-native";
 
 import { PhotoPickerField } from "@/components/company";
 import { DetailState } from "@/components/reseller";
-import { AppText, Button, StatusNotice, TextField } from "@/components/ui";
+import { AppText, Button, FormScreen, FormSection, FormTitle, Screen, StatusNotice, TextField } from "@/components/ui";
 import { COMPANY_PROFILE_EDIT_TEXTS as T, COMPANY_PROFILE_TEXTS, type CompanyProfile } from "@/domain/companyProfile";
 import { PHOTO_MESSAGES, type PhotoFile } from "@/domain/photo";
 import { validateCompanyProfile } from "@/domain/validation/companyProfile";
 import { haptics } from "@/haptics";
 import { useMyCompanyProfile } from "@/hooks/company";
+import { LEAVE_EDIT_TEXTS, useDirtyForm } from "@/hooks/useLeaveGuard";
 import { UNEXPECTED_ERROR } from "@/lib/resource";
 import { PreviewBanner } from "@/preview/PreviewBanner";
 import type { ServiceError } from "@/services";
 import { useServices } from "@/services/useServices";
-import { colors, gray, radius, spacing } from "@/theme";
+import { colors, forest, gray, iconSize, radius, spacing } from "@/theme";
 
 /**
  * Modifier le profil de la société (CompanyEditProfileDrawer du Web), en plein écran : raison
@@ -26,19 +26,14 @@ import { colors, gray, radius, spacing } from "@/theme";
  */
 export default function EditCompanyProfileScreen() {
   const { state, reload } = useMyCompanyProfile();
+  if (state.status === "success") return <EditForm profile={state.data} />;
   return (
-    <SafeAreaView edges={["bottom"]} style={styles.fill}>
-      {state.status === "success" ? (
-        <EditForm profile={state.data} />
-      ) : (
-        <ScrollView contentContainerStyle={styles.content}>
-          <PreviewBanner />
-          <DetailState state={state} onRetry={reload} unavailableTitle="Profil indisponible" notFoundTitle="Profil introuvable">
-            {() => null}
-          </DetailState>
-        </ScrollView>
-      )}
-    </SafeAreaView>
+    <Screen edges={["bottom"]} scroll>
+      <PreviewBanner />
+      <DetailState state={state} onRetry={reload} unavailableTitle="Profil indisponible" notFoundTitle="Profil introuvable">
+        {() => null}
+      </DetailState>
+    </Screen>
   );
 }
 
@@ -56,28 +51,14 @@ function EditForm({ profile }: { profile: CompanyProfile }) {
   const [nameError, setNameError] = useState<string | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<ServiceError | null>(null);
-  const [dirty, setDirty] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const { touch, release } = useDirtyForm(LEAVE_EDIT_TEXTS);
 
   // Chaque champ marque la saisie comme commencée.
   const field = (set: (value: string) => void) => (value: string) => {
-    if (!dirty) setDirty(true);
+    touch();
     set(value);
   };
-
-  // Protection de la saisie : retour (en-tête, geste, bouton Retour d'Android, « Annuler ») avec confirmation.
-  const disablePrevention = usePreventRemove(dirty, ({ repeat }) => {
-    Alert.alert("Abandonner les modifications ?", "Vos modifications ne sont pas enregistrées et seront perdues.", [
-      { text: "Continuer la saisie", style: "cancel" },
-      {
-        text: "Abandonner",
-        style: "destructive",
-        onPress: () => {
-          setDirty(false);
-          repeat();
-        },
-      },
-    ]);
-  });
 
   const submit = async () => {
     if (submitting) return;
@@ -85,6 +66,7 @@ function EditForm({ profile }: { profile: CompanyProfile }) {
     const check = validateCompanyProfile({ name, description, phone, email, city, address });
     if (!check.ok) {
       setNameError(check.error);
+      setAttempt((n) => n + 1);
       haptics.warning();
       return;
     }
@@ -99,8 +81,7 @@ function EditForm({ profile }: { profile: CompanyProfile }) {
     setSubmitting(false);
     if (result.ok) {
       haptics.success();
-      setDirty(false);
-      disablePrevention();
+      release();
       router.back();
       return;
     }
@@ -110,25 +91,43 @@ function EditForm({ profile }: { profile: CompanyProfile }) {
   };
 
   return (
-    <>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <PreviewBanner />
-        <View style={styles.titleBlock}>
-          <AppText variant="title" accessibilityRole="header">
-            {T.title}
-          </AppText>
-          <AppText variant="small" tone="muted">
-            {T.description}
-          </AppText>
-        </View>
+    <FormScreen
+      errorKey={attempt}
+      notice={
+        submitError ? (
+          <StatusNotice
+            variant={submitError.code === "NOT_CONNECTED" ? "notConnected" : "error"}
+            title={submitError.code === "NOT_CONNECTED" ? "Modifications non envoyées" : T.errorTitle}
+            description={submitError.message}
+          />
+        ) : null
+      }
+      primary={
+        <Button
+          label={T.save}
+          size="lg"
+          fullWidth
+          loading={submitting}
+          loadingLabel={T.saving}
+          leftIcon={<CheckCircle2 size={18} color={colors.onPrimary} />}
+          onPress={() => void submit()}
+        />
+      }
+      secondary={
+        <Button label="Annuler" variant="ghost" fullWidth disabled={submitting} onPress={() => router.back()} />
+      }
+    >
+      <PreviewBanner />
+      <FormTitle title={T.title} description={T.description} />
 
+      <FormSection title="Identité de la société" icon={<Building2 size={iconSize.md} color={forest[700]} />}>
         <PhotoPickerField
           label={T.logo}
           helper={`${T.logoHelper}. ${T.logoFormats}`}
           currentUrl={profile.logoUrl}
           value={logo}
           onChange={(next) => {
-            if (!dirty) setDirty(true);
+            touch();
             setLogo(next);
           }}
           sizeMessage={PHOTO_MESSAGES.logoTooLarge}
@@ -137,7 +136,7 @@ function EditForm({ profile }: { profile: CompanyProfile }) {
           removeLabel={T.logoRemove}
           removed={removeLogo}
           onRemovedChange={(next) => {
-            if (!dirty) setDirty(true);
+            touch();
             setRemoveLogo(next);
           }}
           disabled={submitting}
@@ -168,10 +167,9 @@ function EditForm({ profile }: { profile: CompanyProfile }) {
           placeholder={T.descriptionPlaceholder}
           editable={!submitting}
         />
+      </FormSection>
 
-        <AppText variant="label" accessibilityRole="header" style={styles.section}>
-          {T.contactSection}
-        </AppText>
+      <FormSection title={T.contactSection} icon={<Phone size={iconSize.md} color={forest[700]} />}>
         <TextField
           label={T.phone}
           optional
@@ -195,10 +193,9 @@ function EditForm({ profile }: { profile: CompanyProfile }) {
           textContentType="emailAddress"
           editable={!submitting}
         />
+      </FormSection>
 
-        <AppText variant="label" accessibilityRole="header" style={styles.section}>
-          {T.locationSection}
-        </AppText>
+      <FormSection title={T.locationSection} icon={<MapPin size={iconSize.md} color={forest[700]} />}>
         <TextField
           label={T.city}
           optional
@@ -218,44 +215,19 @@ function EditForm({ profile }: { profile: CompanyProfile }) {
           autoComplete="street-address"
           editable={!submitting}
         />
+      </FormSection>
 
-        <View style={styles.note}>
-          <AppText variant="caption" tone="muted" style={styles.flex}>
-            {COMPANY_PROFILE_TEXTS.editRights}
-          </AppText>
-        </View>
-
-        {submitError ? (
-          <StatusNotice
-            variant={submitError.code === "NOT_CONNECTED" ? "notConnected" : "error"}
-            title={submitError.code === "NOT_CONNECTED" ? "Modifications non envoyées" : T.errorTitle}
-            description={submitError.message}
-          />
-        ) : null}
-      </ScrollView>
-
-      <View style={styles.footer}>
-        <Button
-          label={T.save}
-          size="lg"
-          fullWidth
-          loading={submitting}
-          loadingLabel={T.saving}
-          leftIcon={<CheckCircle2 size={18} color={colors.onPrimary} />}
-          onPress={() => void submit()}
-        />
-        <Button label="Annuler" variant="ghost" fullWidth disabled={submitting} onPress={() => router.back()} />
+      <View style={styles.note}>
+        <AppText variant="caption" tone="muted" style={styles.flex}>
+          {COMPANY_PROFILE_TEXTS.editRights}
+        </AppText>
       </View>
-    </>
+    </FormScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg },
   flex: { flex: 1 },
-  titleBlock: { gap: spacing.xs },
-  section: { marginTop: spacing.xs, paddingBottom: spacing.xs, borderBottomWidth: 1, borderBottomColor: gray[200] },
   note: {
     flexDirection: "row",
     gap: spacing.sm,
@@ -264,14 +236,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: gray[200],
     backgroundColor: gray[50],
-  },
-  footer: {
-    gap: spacing.xs,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.surface,
   },
 });

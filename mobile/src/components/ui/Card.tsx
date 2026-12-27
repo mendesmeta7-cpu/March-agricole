@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
-import { colors, forest, gray, radius, spacing } from "@/theme";
+import { colors, forest, gray, radius, shadow, spacing } from "@/theme";
 import { PressableScale } from "./PressableScale";
 
 export interface CardProps {
@@ -56,11 +56,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: gray[200],
-    shadowColor: gray[900],
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
+    ...shadow.card,
   },
   pressed: { borderColor: forest[300] },
 });

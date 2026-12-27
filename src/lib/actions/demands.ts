@@ -4,6 +4,13 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { demandRpcMessage } from "@/lib/utils/demandRpc";
 import {
+  isResponseAlreadySaved,
+  planDecline,
+  planProposal,
+  RESPONSE_ALREADY_SAVED_MESSAGE,
+  type ResponseWrite,
+} from "@/lib/utils/demandResponses";
+import {
   ESTIMATED_DELIVERY_NO_TIMEZONE_MESSAGE,
   ESTIMATED_DELIVERY_PAST_MESSAGE,
   checkEstimatedDeliveryDate,
@@ -46,6 +53,39 @@ async function getCompanyIdForUser(supabase: any, userId: string): Promise<strin
     .maybeSingle();
 
   return company?.id || null;
+}
+
+/**
+ * Réponses de la société à une demande, relues juste avant une écriture. Toutes les colonnes : celles du
+ * refus par le revendeur n'existent qu'avec la migration 054 (src/lib/utils/demandResponses.ts).
+ */
+function readOwnResponses(supabase: any, demandId: string, companyId: string) {
+  return supabase.from("demand_responses").select("*").eq("demand_id", demandId).eq("company_id", companyId);
+}
+
+/**
+ * Met à jour la réponse en cours, ou en ajoute une. Jamais d'« upsert » : une proposition refusée par le
+ * revendeur ou retirée reste dans l'historique, la suivante est une nouvelle ligne (054, ADR-112).
+ */
+function saveOwnResponse(
+  supabase: any,
+  write: ResponseWrite,
+  demandId: string,
+  companyId: string,
+  values: Record<string, unknown>
+) {
+  const table = supabase.from("demand_responses");
+  const query =
+    write.kind === "update"
+      ? table.update(values).eq("id", write.id)
+      : table.insert({ demand_id: demandId, company_id: companyId, ...values });
+  return query.select("id").single();
+}
+
+/** La société voit l'état réel de ses réponses, y compris après un envoi refusé parce que l'écran n'était plus à jour. */
+function revalidateCompanyDemandPaths(demandId: string) {
+  revalidatePath("/dashboard/company/demands");
+  revalidatePath(`/dashboard/company/demands/${demandId}`);
 }
 
 /**
@@ -228,7 +268,8 @@ function revalidateProductionDemandPaths(productionId: string) {
 }
 
 /**
- * Enregistre le REFUS d'une demande générale par une entreprise
+ * Enregistre le REFUS d'une demande générale par une entreprise. Une proposition en attente est retirée ;
+ * une proposition déjà refusée par le revendeur ne change pas.
  */
 export async function refuseDemandAction(demandId: string): Promise<ActionResponse> {
   const supabase = await createClient();
@@ -243,31 +284,34 @@ export async function refuseDemandAction(demandId: string): Promise<ActionRespon
     return { error: "Aucune entreprise associée à votre compte." };
   }
 
-  // Insertion ou mise à jour du refus dans demand_responses
-  const { error } = await supabase
-    .from("demand_responses")
-    .upsert(
-      {
-        demand_id: demandId,
-        company_id: companyId,
-        production_id: null,
-        status: "refused",
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "demand_id,company_id" }
-    );
-
-  if (error) {
-    console.error("Erreur enregistrement refus:", error);
-    return { error: proposalErrorMessage(error.message, "L'enregistrement du refus a échoué. Veuillez réessayer.") };
+  const { data: ownResponses, error: readErr } = await readOwnResponses(supabase, demandId, companyId);
+  if (readErr) {
+    console.error("Erreur lecture des réponses de la société:", readErr);
+    return { error: "L'enregistrement du refus a échoué. Veuillez réessayer." };
   }
 
-  revalidatePath("/dashboard/company/demands");
+  const write = planDecline(ownResponses ?? []);
+  if (write.kind !== "none") {
+    // Les conditions d'une proposition retirée restent dans l'historique (garde de la base, 054).
+    const { error } = await saveOwnResponse(supabase, write, demandId, companyId, {
+      production_id: null,
+      status: "refused",
+    });
+    if (error) {
+      console.error("Erreur enregistrement refus:", error);
+      revalidateCompanyDemandPaths(demandId);
+      return { error: proposalErrorMessage(error, "L'enregistrement du refus a échoué. Veuillez réessayer.") };
+    }
+  }
+
+  revalidateCompanyDemandPaths(demandId);
   return { success: true, message: "Demande marquée comme refusée pour votre exploitation." };
 }
 
 /**
- * Crée une PROPOSITION / RÉPONSE FORMELLE à une demande générale par une entreprise
+ * Crée une PROPOSITION / RÉPONSE FORMELLE à une demande générale par une entreprise. Champ `proposal_id` :
+ * proposition en attente que le formulaire modifie ; vide, l'envoi est une nouvelle proposition, y compris
+ * après un refus du revendeur (054, ADR-112).
  */
 export async function createDemandProposalAction(
   prevStateOrFormData: ActionResponse | null | FormData,
@@ -291,6 +335,7 @@ export async function createDemandProposalAction(
   const rawQuantity = ((formData.get("proposedQuantity") || formData.get("proposed_quantity") || formData.get("quantity")) as string);
   const rawPrice = ((formData.get("unitPrice") || formData.get("unit_price")) as string);
   const message = (formData.get("message") as string)?.trim() || null;
+  const editedProposalId = (formData.get("proposal_id") as string | null)?.trim() || null;
 
   if (!demandId || !productionId) {
     return { error: "Veuillez sélectionner une production réelle de votre exploitation." };
@@ -370,31 +415,32 @@ export async function createDemandProposalAction(
     return { error: "La production sélectionnée ne correspond pas au produit demandé." };
   }
 
-  // 3. Enregistrement de la proposition
-  const { data: responseData, error: respErr } = await supabase
-    .from("demand_responses")
-    .upsert(
-      {
-        demand_id: demandId,
-        company_id: companyId,
-        production_id: production.id,
-        proposed_quantity: proposedQuantity,
-        unit: production.unit,
-        unit_price: unitPrice,
-        currency,
-        message,
-        estimated_delivery_date: estimatedDeliveryDate,
-        status: "proposed",
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "demand_id,company_id" }
-    )
-    .select("id")
-    .single();
+  // 3. Enregistrement : proposition en attente modifiée, ou nouvelle proposition
+  const { data: ownResponses, error: readErr } = await readOwnResponses(supabase, demandId, companyId);
+  if (readErr) {
+    console.error("Erreur lecture des réponses de la société:", readErr);
+    return { error: "L'envoi de votre proposition a échoué. Veuillez réessayer." };
+  }
+  const write = planProposal(ownResponses ?? [], editedProposalId);
+  if (write.kind === "stale") {
+    revalidateCompanyDemandPaths(demandId);
+    return { error: write.message };
+  }
+  const { data: responseData, error: respErr } = await saveOwnResponse(supabase, write, demandId, companyId, {
+    production_id: production.id,
+    proposed_quantity: proposedQuantity,
+    unit: production.unit,
+    unit_price: unitPrice,
+    currency,
+    message,
+    estimated_delivery_date: estimatedDeliveryDate,
+    status: "proposed",
+  });
 
   if (respErr) {
     console.error("Erreur enregistrement proposition:", respErr);
-    return { error: proposalErrorMessage(respErr.message, "L'envoi de votre proposition a échoué. Veuillez réessayer.") };
+    revalidateCompanyDemandPaths(demandId);
+    return { error: proposalErrorMessage(respErr, "L'envoi de votre proposition a échoué. Veuillez réessayer.") };
   }
 
   // 4. Notification du revendeur : le texte est construit en base à partir de la
@@ -406,8 +452,7 @@ export async function createDemandProposalAction(
     console.error("Erreur notification proposition:", notifErr);
   }
 
-  revalidatePath("/dashboard/company/demands");
-  revalidatePath(`/dashboard/company/demands/${demandId}`);
+  revalidateCompanyDemandPaths(demandId);
   revalidatePath("/dashboard/reseller/demands");
   revalidatePath("/dashboard/reseller/notifications");
 
@@ -415,6 +460,42 @@ export async function createDemandProposalAction(
     success: true,
     message: "Votre proposition a été transmise au revendeur avec succès.",
   };
+}
+
+/** Refus d'une proposition par le revendeur : proposition, motif facultatif, version affichée à l'écran. */
+export interface RefuseProposalInput {
+  responseId: string;
+  reason: string;
+  /** `updated_at` lu à l'écran, renvoyé tel quel ; null : sans contrôle de version. */
+  seenVersion: string | null;
+}
+
+/**
+ * Le revendeur REFUSE une proposition reçue (054, ADR-110). La fonction de la base vérifie l'auteur de la
+ * demande, l'état et la version vue, garde la date et le motif, et prévient la société, qui peut proposer de
+ * nouveau (ADR-112). Rejouée : même réponse, aucun effet.
+ */
+export async function refuseProposalAction(input: RefuseProposalInput): Promise<ActionResponse> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "Vous devez être connecté pour refuser une proposition." };
+  }
+
+  const viaRpc = await supabase.rpc("refuse_demand_response", {
+    p_demand_response_id: input.responseId,
+    p_reason: input.reason.trim() || null,
+    p_expected_updated_at: input.seenVersion,
+  });
+  // Refusée ou non, la liste est relue : elle montre l'état et les conditions réels.
+  revalidatePath("/dashboard/reseller/demands");
+  if (viaRpc.error) {
+    return { error: demandRpcMessage(viaRpc.error, "Le refus de la proposition n'a pas été enregistré. Veuillez réessayer.") };
+  }
+
+  revalidatePath("/dashboard/company/demands");
+  return { success: true, message: viaRpc.data || "Proposition refusée. La société en est informée." };
 }
 
 /**
@@ -528,18 +609,23 @@ export async function cancelDemandAction(demandId: string): Promise<ActionRespon
 const DEMAND_CANCELLED_MESSAGE = "Demande annulée. Elle ne sera plus comptabilisée dans l'analyse de marché.";
 
 /**
- * Messages levés par le trigger de garde des propositions (migration 30) qui
+ * Messages levés par le trigger de garde des propositions (migrations 30, 45 et 54) qui
  * peuvent être affichés tels quels ; tout autre message technique est masqué.
  */
-function proposalErrorMessage(message: string | undefined | null, fallback: string): string {
+function proposalErrorMessage(error: { code?: string | null; message?: string | null }, fallback: string): string {
+  // Un collègue vient de répondre : la base n'accepte qu'une réponse en cours par société et par demande.
+  if (isResponseAlreadySaved(error)) return RESPONSE_ALREADY_SAVED_MESSAGE;
   const userFacing = [
     "La production proposée doit appartenir à votre exploitation.",
     "Cette demande n'est plus ouverte aux propositions.",
     "Cette proposition a déjà été convertie en commande et ne peut plus être modifiée.",
     "Quantité et prix unitaire doivent être strictement positifs.",
+    "Cette proposition a été refusée par le revendeur et ne peut plus être modifiée.",
+    "Cette proposition a été annulée et ne peut plus être modifiée.",
+    "Votre société a retiré cette proposition : elle ne peut plus être modifiée.",
     ESTIMATED_DELIVERY_PAST_MESSAGE,
     ESTIMATED_DELIVERY_NO_TIMEZONE_MESSAGE,
   ];
-  const match = userFacing.find((m) => message?.includes(m));
+  const match = userFacing.find((m) => error.message?.includes(m));
   return match ?? fallback;
 }

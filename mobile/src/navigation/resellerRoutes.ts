@@ -1,7 +1,7 @@
 import type { Href } from "expo-router";
 
 import { webPathToTarget, type ResellerTarget } from "@/domain/dashboard";
-import { notificationDefaultPath, notificationWebPath, type ResellerNotification } from "@/domain/notifications";
+import { notificationDefaultPath, notificationWebPath, type NotificationTarget } from "@/domain/notifications";
 
 /**
  * Adresses des écrans de l'espace Revendeur (lot M3), calquées sur celles du Web
@@ -35,6 +35,8 @@ export const resellerRoutes = {
     `/reseller/demands/${seg(id)}${notice ? `?avis=${encodeURIComponent(notice)}` : ""}` as Href,
   demandEdit: (id: string) => `/reseller/demands/edit/${seg(id)}` as Href,
   demandProposals: (id: string) => `/reseller/demands/proposals/${seg(id)}` as Href,
+  /** Les propositions de la demande à laquelle répond cette proposition (notification reçue, ADR-110). */
+  proposalReceived: (proposalId: string) => `/reseller/demands/proposals/${seg(proposalId)}?par=proposition` as Href,
   proposalOrder: (demandId: string, proposalId: string) =>
     `/reseller/demands/accept/${seg(demandId)}/${seg(proposalId)}` as Href,
   productionDemand: (productionId: string) => `/reseller/demands/production/${seg(productionId)}` as Href,
@@ -67,11 +69,18 @@ export function resellerTargetHref(target: ResellerTarget): Href {
 }
 
 /**
- * Écran ouvert par une notification (lot M5) : adresse du Web choisie comme sur le Web
- * (domain/notifications.ts), convertie en écran mobile ; sans écran équivalent, page de repli du
- * type, puis tableau de bord.
+ * Écran ouvert par une notification (lot M5) : la page de l'élément concerné quand la notification le
+ * désigne (ADR-110 : le Web n'ouvre que la liste des demandes ou des campagnes) ; sinon l'adresse
+ * choisie comme sur le Web (domain/notifications.ts), convertie en écran mobile ; sans écran
+ * équivalent, page de repli du type, puis tableau de bord.
  */
-export function notificationHref(n: ResellerNotification): Href {
+export function notificationHref(n: NotificationTarget): Href {
+  if (n.relatedEntityId && n.type === "DEMANDE_REPONSE" && n.relatedEntityType === "demand_response") {
+    return resellerRoutes.proposalReceived(n.relatedEntityId);
+  }
+  if (n.relatedEntityId && n.type === "CAMPAGNE_OUVERTE" && n.relatedEntityType === "campaign") {
+    return resellerRoutes.campaign(n.relatedEntityId);
+  }
   const target = webPathToTarget(notificationWebPath(n)) ?? webPathToTarget(notificationDefaultPath(n));
   return target ? resellerTargetHref(target) : resellerRoutes.dashboard;
 }

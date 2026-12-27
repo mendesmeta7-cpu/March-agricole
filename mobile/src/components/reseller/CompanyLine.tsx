@@ -85,7 +85,7 @@ const styles = StyleSheet.create({
   logo: {
     width: 18,
     height: 18,
-    borderRadius: 5,
+    borderRadius: radius.xs - 1,
     borderWidth: 1,
     borderColor: forest[100],
     backgroundColor: forest[50],

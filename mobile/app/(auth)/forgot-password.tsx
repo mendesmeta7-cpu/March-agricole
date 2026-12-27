@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
   sentIcon: {
     width: 56,
     height: 56,
-    borderRadius: 28,
+    borderRadius: radius.full,
     borderWidth: 1,
     borderColor: forest[200],
     backgroundColor: forest[50],

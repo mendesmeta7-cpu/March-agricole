@@ -5,9 +5,11 @@ import { Drawer } from "@/components/ui/Drawer";
 import { DemandItem, DemandResponseItem } from "@/lib/queries/demands";
 import { Province } from "@/lib/queries/geography";
 import { createOrderFromDemandResponseAction } from "@/lib/actions/orders";
+import { refuseProposalAction } from "@/lib/actions/demands";
+import { ConfirmDialog } from "@/components/ui/Dialog";
 import Select from "@/components/ui/Select";
+import ReceivedProposalBadge, { DECLINED_WITHOUT_OFFER, hasOffer } from "./ReceivedProposalBadge";
 import {
-  CheckCircle,
   Building2,
   Calendar,
   MapPin,
@@ -21,6 +23,10 @@ import { useRouter } from "next/navigation";
 import { formatMoney, formatQuantity, formatQuantityWithUnit } from "@/lib/utils/numberFormat";
 import { formatEstimatedDeliveryDate } from "@/lib/demands/estimatedDeliveryDate";
 import { DEMAND_PROVINCE_HINT, PROVINCE_PLACEHOLDER, savedSelection } from "@/lib/utils/territorySelection";
+import { proposalNumbers } from "@/lib/utils/demandResponses";
+
+/** Longueur maximale du motif (contrainte de la migration 054). */
+const REFUSAL_REASON_MAX = 500;
 
 interface DemandResponsesModalProps {
   isOpen: boolean;
@@ -28,6 +34,7 @@ interface DemandResponsesModalProps {
   demand: DemandItem | null;
   provinces: Province[];
   onOrderSuccess?: (orderNumber: string) => void;
+  onRefused?: (message: string) => void;
 }
 
 export default function DemandResponsesModal({
@@ -36,6 +43,7 @@ export default function DemandResponsesModal({
   demand,
   provinces,
   onOrderSuccess,
+  onRefused,
 }: DemandResponsesModalProps) {
   const router = useRouter();
   const [selectedResponse, setSelectedResponse] = useState<DemandResponseItem | null>(null);
@@ -59,6 +67,11 @@ export default function DemandResponsesModal({
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [orderNotes, setOrderNotes] = useState("");
 
+  // Refus d'une proposition (054) : suivie par son identifiant, avec ses conditions relues.
+  const [refusingId, setRefusingId] = useState<string | null>(null);
+  const [refusalReason, setRefusalReason] = useState("");
+  const [refusalError, setRefusalError] = useState<string | null>(null);
+
   const provinceOptions = useMemo(
     () => provinces.map((p) => ({ value: p.id, label: p.name })),
     [provinces]
@@ -67,6 +80,10 @@ export default function DemandResponsesModal({
   if (!isOpen || !demand) return null;
 
   const responses = demand.responses || [];
+  const numbers = proposalNumbers(responses);
+  // Date du refus absente : base sans la migration 054, le refus n'est pas proposé.
+  const canRefuse = (resp: DemandResponseItem) => resp.status === "proposed" && resp.reseller_refused_at === null;
+  const refusing = responses.find((resp) => resp.id === refusingId && canRefuse(resp)) ?? null;
 
   const handleStartOrder = (resp: DemandResponseItem) => {
     setSelectedResponse(resp);
@@ -114,8 +131,38 @@ export default function DemandResponsesModal({
     });
   };
 
+  const startRefusal = (responseId: string) => {
+    setRefusingId(responseId);
+    setRefusalReason("");
+    setRefusalError(null);
+  };
+
+  const handleConfirmRefusal = () => {
+    if (!refusing || isPending) return;
+    setRefusalError(null);
+    startTransition(async () => {
+      try {
+        // Version affichée : une proposition modifiée entre-temps n'est jamais refusée sans être relue.
+        const res = await refuseProposalAction({
+          responseId: refusing.id,
+          reason: refusalReason,
+          seenVersion: refusing.updated_at,
+        });
+        if (res.error) {
+          setRefusalError(res.error);
+        } else {
+          setRefusingId(null);
+          onRefused?.(res.message || "Proposition refusée. La société en est informée.");
+        }
+      } catch {
+        setRefusalError("Le refus n'a pas pu être envoyé. Vérifiez votre connexion puis réessayez.");
+      }
+    });
+  };
+
   // Lot UX/UI 5B : grand tiroir partagé (focus, Échap bloqué pendant l'envoi, verrouillage compté).
   return (
+    <>
     <Drawer
       isOpen={isOpen}
       onClose={onClose}
@@ -311,50 +358,48 @@ export default function DemandResponsesModal({
               </p>
             </div>
           ) : (
-            /* Liste des propositions reçues */
+            /* Liste des propositions reçues : à décider d'abord, puis l'historique (ADR-112) */
             <div className="space-y-3">
+              {refusalError && !refusing && (
+                <div role="alert" className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" aria-hidden="true" />
+                  <div className="flex-1 leading-relaxed">{refusalError}</div>
+                </div>
+              )}
               {responses.map((resp) => {
                 const isProposed = resp.status === "proposed";
-                const isOrdered = resp.status === "ordered";
-                const isRefused = resp.status === "refused";
+                const offer = hasOffer(resp);
+                const number = numbers.get(resp.id);
+                const companyName = resp.company?.name || "Société";
 
                 return (
                   <div
                     key={resp.id}
                     className="p-4 rounded-2xl border border-gray-200 hover:border-earth-300 transition-all bg-white hover:shadow-sm space-y-3"
                   >
-                    <div className="flex items-start justify-between">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-xl bg-earth-100 text-earth-800 font-bold flex items-center justify-center text-xs shadow-2xs">
+                        <div className="w-9 h-9 shrink-0 rounded-xl bg-earth-100 text-earth-800 font-bold flex items-center justify-center text-xs shadow-2xs">
                           <Building2 className="w-4 h-4" />
                         </div>
                         <div>
-                          <h4 className="text-xs font-bold text-gray-900">{resp.company?.name || "Société"}</h4>
-                          <p className="text-xs text-gray-500">
-                            Proposition adossée à : <strong className="text-gray-700">{resp.production?.title || "Production réelle"}</strong>
-                          </p>
+                          <h4 className="text-xs font-bold text-gray-900">{companyName}</h4>
+                          {number && <p className="text-xs font-semibold text-gray-700">Proposition n° {number}</p>}
+                          {offer && (
+                            <p className="text-xs text-gray-500">
+                              Proposition adossée à : <strong className="text-gray-700">{resp.production?.title || "Production réelle"}</strong>
+                            </p>
+                          )}
                         </div>
                       </div>
 
                       {/* Statut badge */}
-                      {isOrdered && (
-                        <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 flex items-center gap-1">
-                          <CheckCircle className="w-3 h-3" /> Commandée
-                        </span>
-                      )}
-                      {isRefused && (
-                        <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 flex items-center gap-1">
-                          <XCircle className="w-3 h-3" /> Demande refusée
-                        </span>
-                      )}
-                      {isProposed && (
-                        <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 flex items-center gap-1">
-                          <Clock className="w-3 h-3" /> En attente de votre décision
-                        </span>
-                      )}
+                      <ReceivedProposalBadge response={resp} />
                     </div>
 
                     {/* Données chiffrées */}
+                    {!offer && <p className="text-xs text-gray-600">{DECLINED_WITHOUT_OFFER}</p>}
+                    {offer && (
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 p-2.5 rounded-xl bg-gray-50 text-xs">
                       <div>
                         <span className="text-xs text-gray-500 block">Quantité</span>
@@ -371,10 +416,11 @@ export default function DemandResponsesModal({
                         </span>
                       </div>
                     </div>
+                    )}
 
                     <p className="text-xs text-gray-500 flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5 text-gray-400" />
-                      Proposé le : <strong>{new Date(resp.created_at).toLocaleDateString("fr-FR")}</strong>
+                      {offer ? "Proposé le" : "Réponse du"} : <strong>{new Date(resp.created_at).toLocaleDateString("fr-FR")}</strong>
                     </p>
 
                     {/* MP-1 : date de livraison estimée par la société (facultative) */}
@@ -391,9 +437,32 @@ export default function DemandResponsesModal({
                       </p>
                     )}
 
-                    {/* Bouton d'action */}
+                    {/* Refus du revendeur : conservé avec sa date et son motif */}
+                    {resp.reseller_refused_at && (
+                      <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs space-y-0.5">
+                        <p className="font-semibold text-rose-800">
+                          Refusée le {new Date(resp.reseller_refused_at).toLocaleDateString("fr-FR")}
+                        </p>
+                        {resp.reseller_refusal_reason && (
+                          <p className="text-gray-700 whitespace-pre-line break-words">Motif : {resp.reseller_refusal_reason}</p>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Boutons d'action */}
                     {isProposed && (
-                      <div className="pt-2 flex justify-end">
+                      <div className="pt-2 flex flex-wrap justify-end gap-2">
+                        {canRefuse(resp) && (
+                          <button
+                            type="button"
+                            onClick={() => startRefusal(resp.id)}
+                            aria-label={`Refuser la proposition de ${companyName}`}
+                            className="px-4 py-2 text-xs font-bold text-rose-700 bg-white border border-rose-200 hover:bg-rose-50 active:scale-95 rounded-xl transition-all flex items-center gap-1.5"
+                          >
+                            <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                            Refuser
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleStartOrder(resp)}
@@ -411,5 +480,50 @@ export default function DemandResponsesModal({
           )}
         </div>
     </Drawer>
+
+    {refusing && (
+      <ConfirmDialog
+        isOpen
+        onClose={() => setRefusingId(null)}
+        onConfirm={handleConfirmRefusal}
+        title="Refuser cette proposition ?"
+        description={`Vous refusez la proposition de ${refusing.company?.name || "la société"}. Elle ne pourra plus être acceptée. La société est informée de votre refus, avec votre motif si vous en donnez un.${
+          demand.status === "active"
+            ? " Elle pourra vous envoyer une nouvelle proposition, et votre demande reste ouverte aux autres sociétés."
+            : ""
+        }`}
+        confirmText="Refuser la proposition"
+        cancelText="Garder la proposition"
+        isLoading={isPending}
+      >
+        <p className="mt-2 text-xs font-semibold text-gray-900">
+          Conditions proposées : {formatQuantityWithUnit(refusing.proposed_quantity, refusing.unit || demand.unit)} à{" "}
+          {formatMoney(refusing.unit_price, refusing.currency)}/{refusing.unit || demand.unit}
+        </p>
+        <label htmlFor="proposal-refusal-reason" className="block text-xs font-semibold text-gray-700 mt-3">
+          Motif du refus (facultatif)
+        </label>
+        <textarea
+          id="proposal-refusal-reason"
+          rows={3}
+          maxLength={REFUSAL_REASON_MAX}
+          placeholder="Ex: prix trop élevé, livraison trop tardive..."
+          value={refusalReason}
+          onChange={(e) => setRefusalReason(e.target.value)}
+          disabled={isPending}
+          aria-describedby="proposal-refusal-help"
+          className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-300 text-sm text-gray-900 focus:ring-2 focus:ring-earth-600 focus:border-earth-600"
+        />
+        <p id="proposal-refusal-help" className="text-xs text-gray-500">
+          Il sera lu par la société. Ne donnez pas d&apos;information confidentielle.
+        </p>
+        {refusalError && (
+          <p role="alert" className="mt-2 text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+            {refusalError}
+          </p>
+        )}
+      </ConfirmDialog>
+    )}
+    </>
   );
 }

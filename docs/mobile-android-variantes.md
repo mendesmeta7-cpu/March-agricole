@@ -4,6 +4,8 @@
 
 État au 2026-12-27 : les deux applications sont installées côte à côte sur un téléphone. Radiza Essai **0.2.0 (3)** : écritures **ouvertes, vers radiza-essai seulement**, recette conforme. Radiza (production) **0.2.0 (1)** : **consultation seulement** (politique G2), recette conforme. Éléments non testés et réserves des deux : pilotage § 30.11. Versions fabriquées : § 10.
 
+**Fabriquer, vérifier, sauvegarder les clés ou reprendre après une panne** : suivre `docs/mobile-android-maintenance.md`.
+
 ## 1. Les deux applications
 
 | | Radiza Essai | Radiza |
@@ -107,7 +109,7 @@ Après installation, le menu « Plus » et l'accueil affichent le nom, la versio
 2. Dans PowerShell ouvert en tant qu'administrateur : `Mount-DiskImage -ImagePath "<copie>.vhdx" -Access ReadOnly`. La réponse doit afficher le chemin de la copie. Un double-clic ouvrirait le fichier en écriture.
 3. Déverrouiller le lecteur avec le mot de passe BitLocker.
 4. `node D:\radiza-mise-en-production\P6\outils\verifier-cles.mjs <lettre>` : compare les deux clés aux APK et essaie une signature en mémoire, sans rien écrire ni afficher de secret. Ce script est hors du dépôt.
-5. `Dismount-DiskImage -ImagePath "<copie>.vhdx"`, puis comparer l'empreinte SHA-256 de la copie à celle notée avant l'ouverture.
+5. Avant de fermer, lire le chemin exact du fichier ouvert (`docs/mobile-android-maintenance.md`, § 10.1). Puis `Dismount-DiskImage -ImagePath "<copie>.vhdx"`, sans éjecter `I:`, et comparer l'empreinte SHA-256 de la copie à celle notée avant l'ouverture.
 
 L'original, lui, peut changer d'empreinte dès qu'il est ouvert en écriture : ce n'est pas une anomalie.
 

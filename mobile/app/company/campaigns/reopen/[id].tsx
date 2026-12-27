@@ -1,11 +1,22 @@
 import { useState } from "react";
-import { Alert, ScrollView, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
-import { RotateCcw } from "lucide-react-native";
+import { StyleSheet } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { CalendarClock, RotateCcw } from "lucide-react-native";
 
 import { DetailState } from "@/components/reseller";
-import { AppText, Button, StatusNotice, TextField } from "@/components/ui";
+import {
+  AppText,
+  Button,
+  Collapsible,
+  DateField,
+  FormScreen,
+  FormSection,
+  FormTitle,
+  Screen,
+  StatusNotice,
+  showToast,
+} from "@/components/ui";
+import { latestDate, nextDay } from "@/domain/calendar";
 import {
   REOPEN_TEXTS,
   WIZARD_ERRORS,
@@ -19,12 +30,13 @@ import {
 import { parseDateInput } from "@/domain/validation/demand";
 import { haptics } from "@/haptics";
 import { useCompanyCampaign } from "@/hooks/company";
+import { useDirtyForm } from "@/hooks/useLeaveGuard";
 import { formatDate } from "@/lib/format";
 import { UNEXPECTED_ERROR } from "@/lib/resource";
 import { PreviewBanner } from "@/preview/PreviewBanner";
 import type { Result, ServerMessage, ServiceError } from "@/services";
 import { useServices } from "@/services/useServices";
-import { amber, colors, gray, radius, spacing } from "@/theme";
+import { amber, colors, forest, iconSize, radius, spacing } from "@/theme";
 
 /**
  * Réouverture d'une campagne clôturée ou arrivée à échéance (ReopenCampaignDialog du Web), en plein
@@ -36,28 +48,20 @@ export default function ReopenCampaignScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { state, reload } = useCompanyCampaign(String(id ?? ""));
 
-  if (state.status === "success") {
-    return (
-      <SafeAreaView edges={["bottom"]} style={styles.fill}>
-        <ReopenForm campaign={state.data} />
-      </SafeAreaView>
-    );
-  }
+  if (state.status === "success") return <ReopenForm campaign={state.data} />;
   return (
-    <SafeAreaView edges={["bottom"]} style={styles.fill}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <PreviewBanner />
-        <DetailState
-          state={state}
-          onRetry={reload}
-          unavailableTitle="Campagne indisponible"
-          notFoundTitle="Campagne introuvable"
-          notFoundDescription="Cette campagne n'existe pas ou n'appartient pas à votre société."
-        >
-          {() => null}
-        </DetailState>
-      </ScrollView>
-    </SafeAreaView>
+    <Screen edges={["bottom"]} scroll>
+      <PreviewBanner />
+      <DetailState
+        state={state}
+        onRetry={reload}
+        unavailableTitle="Campagne indisponible"
+        notFoundTitle="Campagne introuvable"
+        notFoundDescription="Cette campagne n'existe pas ou n'appartient pas à votre société."
+      >
+        {() => null}
+      </DetailState>
+    </Screen>
   );
 }
 
@@ -78,28 +82,19 @@ function ReopenForm({ campaign }: { campaign: CompanyCampaignItem }) {
   });
   const [submitError, setSubmitError] = useState<ServiceError | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [dirty, setDirty] = useState(false);
-
-  const disablePrevention = usePreventRemove(dirty, ({ repeat }) => {
-    Alert.alert("Abandonner la réouverture ?", "La campagne n'est pas rouverte : votre saisie sera perdue.", [
-      { text: "Continuer la saisie", style: "cancel" },
-      {
-        text: "Abandonner",
-        style: "destructive",
-        onPress: () => {
-          setDirty(false);
-          repeat();
-        },
-      },
-    ]);
+  const [attempt, setAttempt] = useState(0);
+  const { touch, release } = useDirtyForm({
+    title: "Abandonner la réouverture ?",
+    message: "La campagne n'est pas rouverte : votre saisie sera perdue.",
+    confirmLabel: "Abandonner la réouverture",
   });
 
   if (!reopenable) {
     return (
-      <ScrollView contentContainerStyle={styles.content}>
+      <Screen edges={["bottom"]} scroll>
         <PreviewBanner />
         <StatusNotice variant="info" title={REOPEN_TEXTS.title} description={REOPEN_TEXTS.notReopenable} appear={false} />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -117,12 +112,14 @@ function ReopenForm({ campaign }: { campaign: CompanyCampaignItem }) {
     }
     if (!end.ok || Object.keys(formatErrors).length > 0) {
       setErrors({ endDate: end.ok ? null : WIZARD_ERRORS.invalidDate, deadlines: formatErrors, destinations: null });
+      setAttempt((n) => n + 1);
       haptics.warning();
       return;
     }
     const check = validateReopen(campaign, end.value, deadlines, today);
     if (!check.ok) {
       setErrors({ endDate: check.endDate, deadlines: check.deadlines, destinations: check.destinations });
+      setAttempt((n) => n + 1);
       haptics.warning();
       return;
     }
@@ -137,9 +134,8 @@ function ReopenForm({ campaign }: { campaign: CompanyCampaignItem }) {
     setSubmitting(false);
     if (result.ok) {
       haptics.success();
-      setDirty(false);
-      disablePrevention();
-      Alert.alert(REOPEN_TEXTS.success, result.data.message || REOPEN_TEXTS.success);
+      release();
+      showToast({ title: REOPEN_TEXTS.success, description: result.data.message });
       router.back();
       return;
     }
@@ -154,86 +150,24 @@ function ReopenForm({ campaign }: { campaign: CompanyCampaignItem }) {
       ? REOPEN_TEXTS.endDateRequired(formatDate(campaign.endDate, "long"))
       : REOPEN_TEXTS.endDateValid(formatDate(campaign.endDate, "long"));
 
+  // Première date proposée : aujourd'hui, et après l'ancienne date de fin (validateReopenEndDate).
+  const endMin = latestDate(today, campaign.endDate ? nextDay(campaign.endDate) : null);
+
   return (
-    <>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <PreviewBanner />
-        <View style={styles.titleBlock}>
-          <AppText variant="title" accessibilityRole="header">
-            {REOPEN_TEXTS.title}
-          </AppText>
-          <AppText variant="small" tone="muted">
-            {campaign.title}
-          </AppText>
-        </View>
-        <View style={styles.rules}>
-          <AppText variant="label" style={{ color: amber[900] }}>
-            {REOPEN_TEXTS.rulesTitle}
-          </AppText>
-          {REOPEN_TEXTS.rules.map((rule) => (
-            <AppText key={rule} variant="caption" style={{ color: amber[900] }}>
-              • {rule}
-            </AppText>
-          ))}
-        </View>
-        <TextField
-          label={REOPEN_TEXTS.endDate}
-          required={endRequired}
-          optional={!endRequired}
-          placeholder="JJ/MM/AAAA"
-          keyboardType="numbers-and-punctuation"
-          helper={endHelper}
-          error={errors.endDate}
-          value={endText}
-          onChangeText={(v) => {
-            setEndText(v);
-            if (!dirty) setDirty(true);
-          }}
-          editable={!submitting}
-        />
-        {campaign.destinations.length > 0 ? (
-          <View style={styles.list}>
-            <AppText variant="label">{REOPEN_TEXTS.deadlinesTitle}</AppText>
-            <AppText variant="caption" tone="muted">
-              {allExpired ? REOPEN_TEXTS.deadlinesAllExpired : REOPEN_TEXTS.deadlinesOptional}
-            </AppText>
-            {campaign.destinations.map((dest) => {
-              const expired = destinationState(dest, today) === "expired";
-              return (
-                <View key={dest.id} style={styles.destination}>
-                  <TextField
-                    label={REOPEN_TEXTS.destinationLabel(dest.cityName, dest.provinceName)}
-                    optional
-                    placeholder="JJ/MM/AAAA"
-                    keyboardType="numbers-and-punctuation"
-                    helper={
-                      dest.orderDeadlineDate
-                        ? REOPEN_TEXTS.currentDeadline(formatDate(dest.orderDeadlineDate, "long"), expired)
-                        : REOPEN_TEXTS.noDeadline
-                    }
-                    error={errors.deadlines[dest.id] ?? null}
-                    value={deadlineTexts[dest.id] ?? ""}
-                    onChangeText={(v) => {
-                      setDeadlineTexts((t) => ({ ...t, [dest.id]: v }));
-                      if (!dirty) setDirty(true);
-                    }}
-                    editable={!submitting}
-                  />
-                </View>
-              );
-            })}
-          </View>
-        ) : null}
-        {errors.destinations ? <StatusNotice variant="error" title={REOPEN_TEXTS.failed} description={errors.destinations} /> : null}
-        {submitError ? (
+    <FormScreen
+      errorKey={attempt}
+      notice={
+        submitError ? (
           <StatusNotice
             variant={submitError.code === "NOT_CONNECTED" ? "notConnected" : "error"}
             title={REOPEN_TEXTS.failed}
             description={submitError.message}
           />
-        ) : null}
-      </ScrollView>
-      <View style={styles.footer}>
+        ) : errors.destinations ? (
+          <StatusNotice variant="error" title={REOPEN_TEXTS.failed} description={errors.destinations} />
+        ) : null
+      }
+      primary={
         <Button
           label={REOPEN_TEXTS.submit}
           size="lg"
@@ -243,39 +177,82 @@ function ReopenForm({ campaign }: { campaign: CompanyCampaignItem }) {
           loadingLabel={REOPEN_TEXTS.submitting}
           onPress={() => void submit()}
         />
+      }
+      secondary={
         <Button label="Annuler" variant="ghost" fullWidth disabled={submitting} onPress={() => router.back()} />
-      </View>
-    </>
+      }
+    >
+      <PreviewBanner />
+      <FormTitle title={REOPEN_TEXTS.title} description={campaign.title} />
+      <Collapsible title={REOPEN_TEXTS.rulesTitle} color={amber[900]} style={styles.rules}>
+        {REOPEN_TEXTS.rules.map((rule) => (
+          <AppText key={rule} variant="caption" style={{ color: amber[900] }}>
+            • {rule}
+          </AppText>
+        ))}
+      </Collapsible>
+      <DateField
+        label={REOPEN_TEXTS.endDate}
+        required={endRequired}
+        optional={!endRequired}
+        helper={endHelper}
+        error={errors.endDate}
+        value={endText}
+        onChangeText={(v) => {
+          setEndText(v);
+          setErrors((e) => ({ ...e, endDate: null }));
+          touch();
+        }}
+        min={endMin}
+        today={today}
+        disabled={submitting}
+      />
+      {campaign.destinations.length > 0 ? (
+        <FormSection
+          title={REOPEN_TEXTS.deadlinesTitle}
+          icon={<CalendarClock size={iconSize.md} color={forest[700]} />}
+          description={allExpired ? REOPEN_TEXTS.deadlinesAllExpired : REOPEN_TEXTS.deadlinesOptional}
+        >
+          {campaign.destinations.map((dest) => {
+            const expired = destinationState(dest, today) === "expired";
+            return (
+              <DateField
+                key={dest.id}
+                label={REOPEN_TEXTS.destinationLabel(dest.cityName, dest.provinceName)}
+                optional
+                helper={
+                  dest.orderDeadlineDate
+                    ? REOPEN_TEXTS.currentDeadline(formatDate(dest.orderDeadlineDate, "long"), expired)
+                    : REOPEN_TEXTS.noDeadline
+                }
+                error={errors.deadlines[dest.id] ?? null}
+                value={deadlineTexts[dest.id] ?? ""}
+                onChangeText={(v) => {
+                  setDeadlineTexts((t) => ({ ...t, [dest.id]: v }));
+                  setErrors((e) => {
+                    const { [dest.id]: _corrected, ...deadlines } = e.deadlines;
+                    return { ...e, deadlines, destinations: null };
+                  });
+                  touch();
+                }}
+                min={today}
+                today={today}
+                disabled={submitting}
+              />
+            );
+          })}
+        </FormSection>
+      ) : null}
+    </FormScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg },
-  titleBlock: { gap: spacing.xs },
-  list: { gap: spacing.sm },
   rules: {
-    gap: spacing.xs,
-    padding: spacing.md,
+    paddingHorizontal: spacing.md,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: amber[200],
     backgroundColor: amber[50],
-  },
-  destination: {
-    padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: gray[200],
-    backgroundColor: colors.surface,
-  },
-  footer: {
-    gap: spacing.xs,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.surface,
   },
 });

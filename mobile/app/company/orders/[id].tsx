@@ -15,9 +15,15 @@ import {
 } from "lucide-react-native";
 
 import { StatusBadge } from "@/components/business";
-import { CancelOrderSheet, StatusChangeSheet, useStatusUpdate, type ActionNotice } from "@/components/company";
-import { DetailSection, DetailState, OrderTracker } from "@/components/reseller";
-import { AppText, Button, InfoRow, Screen, StatusNotice } from "@/components/ui";
+import {
+  CancelOrderSheet,
+  StatusChangeSheet,
+  announce,
+  useStatusUpdate,
+  type ActionNotice,
+} from "@/components/company";
+import { DetailPage, DetailSection, OrderTracker } from "@/components/reseller";
+import { AppText, Button, DangerZone, DetailScreen, InfoRow, type DetailRefresh } from "@/components/ui";
 import {
   COMPANY_ORDER_STEPS,
   RESERVATION_STATUS_LABELS,
@@ -29,35 +35,39 @@ import {
   type CompanyOrderDetail,
 } from "@/domain/companyOrders";
 import { useReceivedOrder } from "@/hooks/company";
-import { formatDate, formatDateTime, formatMoney, formatQuantityWithUnit } from "@/lib/format";
+import { useReloadOnFocus } from "@/hooks/useReloadOnFocus";
+import { formatDate, formatDateTime, formatMoney, formatQuantityWithUnit, unitLabel } from "@/lib/format";
 import { companyRoutes } from "@/navigation/companyRoutes";
 import { PreviewBanner } from "@/preview/PreviewBanner";
 import { colors, emerald, forest, gray, radius, rose, spacing } from "@/theme";
 
-/** Fiche d'une commande reçue (CompanyOrderDetailView du Web). */
+/**
+ * Fiche d'une commande reçue (CompanyOrderDetailView du Web). L'étape suivante, ou la livraison d'une
+ * commande prête, est fixée en bas ; « Changer le statut » suit la progression ; l'annulation est à
+ * part, à la fin.
+ */
 export default function CompanyOrderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { state, reload } = useReceivedOrder(String(id ?? ""));
+  // Relecture au retour (après la confirmation de la livraison).
+  useReloadOnFocus(reload);
 
   return (
-    <Screen edges={["bottom"]} scroll>
-      <PreviewBanner />
-      <DetailState
-        state={state}
-        onRetry={reload}
-        unavailableTitle="Commande indisponible"
-        notFoundTitle="Commande introuvable"
-        notFoundDescription="Cette commande n'existe pas ou n'a pas été passée sur une campagne de votre société."
-      >
-        {(order) => <OrderContent order={order} onChanged={reload} />}
-      </DetailState>
-    </Screen>
+    <DetailPage
+      state={state}
+      onRetry={reload}
+      unavailableTitle="Commande indisponible"
+      notFoundTitle="Commande introuvable"
+      notFoundDescription="Cette commande n'existe pas ou n'a pas été passée sur une campagne de votre société."
+    >
+      {(order, refresh) => <OrderContent order={order} refresh={refresh} />}
+    </DetailPage>
   );
 }
 
-function OrderContent({ order, onChanged }: { order: CompanyOrderDetail; onChanged: () => void }) {
+function OrderContent({ order, refresh }: { order: CompanyOrderDetail; refresh: DetailRefresh }) {
   const router = useRouter();
-  const { advance, pendingId, notice, setNotice } = useStatusUpdate(onChanged);
+  const { advance, pendingId } = useStatusUpdate(refresh.reload);
   const [statusOpen, setStatusOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const quick = detailQuickAction(order.status);
@@ -66,14 +76,37 @@ function OrderContent({ order, onChanged }: { order: CompanyOrderDetail; onChang
 
   const settle = (close: () => void) => (next: ActionNotice) => {
     close();
-    setNotice(next);
-    onChanged();
+    announce(next);
+    refresh.reload();
   };
 
   return (
-    <>
-      {notice ? <StatusNotice variant={notice.variant} title={notice.title} description={notice.description} /> : null}
-
+    <DetailScreen
+      refresh={refresh}
+      primary={
+        canConfirmDelivery(order.status) ? (
+          <Button
+            label="Confirmer livraison"
+            size="lg"
+            fullWidth
+            disabled={busy}
+            leftIcon={<PackageCheck size={18} color={colors.onPrimary} />}
+            onPress={() => router.push(companyRoutes.delivery(order.orderNumber))}
+          />
+        ) : quick ? (
+          <Button
+            label={quick.label}
+            size="lg"
+            fullWidth
+            loading={busy}
+            loadingLabel="Mise à jour..."
+            leftIcon={<ArrowRight size={18} color={colors.onPrimary} />}
+            onPress={() => void advance(order, quick.next)}
+          />
+        ) : undefined
+      }
+    >
+      <PreviewBanner />
       <View style={styles.head}>
         <View style={styles.headTop}>
           <StatusBadge entity="order" status={order.status} />
@@ -85,58 +118,6 @@ function OrderContent({ order, onChanged }: { order: CompanyOrderDetail; onChang
           Reçue le {formatDate(order.createdAt, "long")} • Réf. {order.orderNumber}
         </AppText>
       </View>
-
-      {!closed ? (
-        <View style={styles.actions}>
-          {canConfirmDelivery(order.status) ? (
-            <Button
-              label="Confirmer livraison"
-              size="lg"
-              fullWidth
-              disabled={busy}
-              leftIcon={<PackageCheck size={18} color={colors.onPrimary} />}
-              onPress={() => router.push(companyRoutes.delivery(order.orderNumber))}
-            />
-          ) : null}
-          {quick ? (
-            <Button
-              label={quick.label}
-              size="lg"
-              fullWidth
-              loading={busy}
-              loadingLabel="Mise à jour..."
-              leftIcon={<ArrowRight size={18} color={colors.onPrimary} />}
-              onPress={() => void advance(order, quick.next)}
-            />
-          ) : null}
-          <View style={styles.secondary}>
-            {quick ? (
-              <View style={styles.flex}>
-                <Button
-                  label="Changer le statut"
-                  variant="outline"
-                  fullWidth
-                  disabled={busy}
-                  leftIcon={<Settings2 size={16} color={colors.textSecondary} />}
-                  onPress={() => setStatusOpen(true)}
-                />
-              </View>
-            ) : null}
-            {canCompanyCancel(order.status) ? (
-              <View style={styles.flex}>
-                <Button
-                  label="Annuler"
-                  variant="outline"
-                  fullWidth
-                  disabled={busy}
-                  leftIcon={<XCircle size={16} color={rose[700]} />}
-                  onPress={() => setCancelOpen(true)}
-                />
-              </View>
-            ) : null}
-          </View>
-        </View>
-      ) : null}
 
       {order.status === "cancelled" ? (
         <View style={styles.cancelledBox}>
@@ -154,6 +135,16 @@ function OrderContent({ order, onChanged }: { order: CompanyOrderDetail; onChang
       ) : (
         <DetailSection title="Progression logistique de la commande">
           <OrderTracker status={order.status} steps={COMPANY_ORDER_STEPS} />
+          {quick ? (
+            <Button
+              label="Changer le statut"
+              variant="outline"
+              fullWidth
+              disabled={busy}
+              leftIcon={<Settings2 size={16} color={colors.textSecondary} />}
+              onPress={() => setStatusOpen(true)}
+            />
+          ) : null}
         </DetailSection>
       )}
 
@@ -185,7 +176,7 @@ function OrderContent({ order, onChanged }: { order: CompanyOrderDetail; onChang
         {order.lines.map((line) => (
           <View key={line.id} style={styles.orderLine}>
             <AppText variant="label">{line.productName}</AppText>
-            <InfoRow label="Prix Unitaire" value={`${formatMoney(line.unitPrice, order.currency)}/${line.unit}`} />
+            <InfoRow label="Prix Unitaire" value={`${formatMoney(line.unitPrice, order.currency)}/${unitLabel(line.unit)}`} />
             <InfoRow label="Volume" value={formatQuantityWithUnit(line.quantity, line.unit)} />
             <InfoRow label="Total Ligne" value={formatMoney(line.subtotal, order.currency)} />
           </View>
@@ -273,6 +264,19 @@ function OrderContent({ order, onChanged }: { order: CompanyOrderDetail; onChang
         </DetailSection>
       ) : null}
 
+      {!closed && canCompanyCancel(order.status) ? (
+        <DangerZone description="Le volume réservé sera remis en stock disponible sur votre campagne.">
+          <Button
+            label="Annuler la commande"
+            variant="dangerOutline"
+            fullWidth
+            disabled={busy}
+            leftIcon={<XCircle size={16} color={rose[700]} />}
+            onPress={() => setCancelOpen(true)}
+          />
+        </DangerZone>
+      ) : null}
+
       <StatusChangeSheet
         order={order}
         visible={statusOpen}
@@ -285,7 +289,7 @@ function OrderContent({ order, onChanged }: { order: CompanyOrderDetail; onChang
         onClose={() => setCancelOpen(false)}
         onCancelled={settle(() => setCancelOpen(false))}
       />
-    </>
+    </DetailScreen>
   );
 }
 
@@ -293,8 +297,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   head: { gap: spacing.xs + 2 },
   headTop: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  actions: { gap: spacing.sm },
-  secondary: { flexDirection: "row", gap: spacing.sm },
   delivered: {
     flexDirection: "row",
     gap: spacing.md,

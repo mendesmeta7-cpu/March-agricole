@@ -3,6 +3,7 @@
 // Les commandes ci-dessous sont des entrées de calcul construites par le test ; aucune n'est affichée.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import {
   DEFAULT_FINANCIAL_PERIOD,
@@ -85,8 +86,11 @@ test("CDF et USD jamais additionnés, annulées exclues, ventes livrées selon l
 test("périodes proposées : celles du Web, « Ce mois » à l'ouverture", () => {
   assert.deepEqual(
     FINANCIAL_PERIOD_OPTIONS.map((o) => o.label),
-    ["Aujourd'hui", "Cette semaine", "Ce mois", "Historique complet"]
+    ["Aujourd'hui", "Cette semaine", "Ce mois", "Historique complet", "Personnalisé"]
   );
+  // « Personnalisé » (deux dates) : présent sur le Web depuis l'origine, repris par l'ADR-110.
+  const web = readFileSync(new URL("../../src/components/company/dashboard/CompanyFinancialMetrics.tsx", import.meta.url), "utf8");
+  for (const { label } of FINANCIAL_PERIOD_OPTIONS) assert.ok(web.includes(`label: "${label}"`), label);
   assert.equal(DEFAULT_FINANCIAL_PERIOD, "this_month");
   assert.equal(ordersCountLabel(1, "passée"), "commande passée");
   assert.equal(ordersCountLabel(0, "réceptionnée"), "commande réceptionnée");

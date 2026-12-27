@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { Alert, ScrollView, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
-import { CheckCircle2, ShoppingBag } from "lucide-react-native";
+import { StyleSheet, View } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { CheckCircle2, MapPin, ShoppingBag } from "lucide-react-native";
 
 import { DetailState } from "@/components/reseller";
-import { AppText, Button, SelectField, StatusNotice, TextField } from "@/components/ui";
+import { AppText, Button, FormScreen, FormSection, Screen, SelectField, StatusNotice, TextField } from "@/components/ui";
 import { haptics } from "@/haptics";
 import {
   DEMAND_TEXTS,
@@ -17,16 +16,18 @@ import {
   type ProposalOrder,
   type ResellerDemand,
 } from "@/domain/demands";
+import { formatEstimatedDeliveryDate } from "@/domain/estimatedDeliveryDate";
 import { DEMAND_PROVINCE_HINT, PROVINCE_PLACEHOLDER } from "@/domain/territorySelection";
 import { validateProposalOrder } from "@/domain/validation/demand";
 import { useDemandFormOptions, useMyDemand } from "@/hooks/demands";
-import { formatMoney, formatQuantityWithUnit } from "@/lib/format";
+import { useDirtyForm } from "@/hooks/useLeaveGuard";
+import { formatMoney, formatQuantityWithUnit, unitLabel } from "@/lib/format";
 import { UNEXPECTED_ERROR, type ResourceState } from "@/lib/resource";
 import { resellerRoutes } from "@/navigation/resellerRoutes";
 import { PreviewBanner } from "@/preview/PreviewBanner";
 import type { ServiceError } from "@/services";
 import { useServices } from "@/services/useServices";
-import { colors, earth, emerald, gray, radius, spacing } from "@/theme";
+import { colors, earth, emerald, gray, iconSize, radius, spacing } from "@/theme";
 
 /**
  * Commander depuis une proposition (formulaire « Accepter et Commander » du DemandResponsesModal du
@@ -42,35 +43,29 @@ export default function ProposalOrderScreen() {
 
   const proposal = state.status === "success" ? state.data.proposals.find((p) => p.id === proposalId) : undefined;
   if (state.status === "success" && proposal && canOrderProposal(proposal)) {
-    return (
-      <SafeAreaView edges={["bottom"]} style={styles.fill}>
-        <OrderForm demand={state.data} proposal={proposal} options={options.state} onRetryOptions={options.reload} />
-      </SafeAreaView>
-    );
+    return <OrderForm demand={state.data} proposal={proposal} options={options.state} onRetryOptions={options.reload} />;
   }
 
   return (
-    <SafeAreaView edges={["bottom"]} style={styles.fill}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <PreviewBanner />
-        <DetailState
-          state={state}
-          onRetry={reload}
-          unavailableTitle="Proposition indisponible"
-          notFoundTitle="Demande introuvable"
-          notFoundDescription="Cette demande n'existe pas ou n'appartient pas à votre compte."
-        >
-          {(demand) => <NotOrderable demand={demand} proposal={proposal} />}
-        </DetailState>
-      </ScrollView>
-    </SafeAreaView>
+    <Screen edges={["bottom"]} scroll>
+      <PreviewBanner />
+      <DetailState
+        state={state}
+        onRetry={reload}
+        unavailableTitle="Proposition indisponible"
+        notFoundTitle="Demande introuvable"
+        notFoundDescription="Cette demande n'existe pas ou n'appartient pas à votre compte."
+      >
+        {(demand) => <NotOrderable demand={demand} proposal={proposal} />}
+      </DetailState>
+    </Screen>
   );
 }
 
 /** Proposition absente ou déjà traitée : rien à commander, retour aux propositions. */
 function NotOrderable({ demand, proposal }: { demand: ResellerDemand; proposal: DemandProposal | undefined }) {
   const router = useRouter();
-  const badge = proposal ? proposalBadge(proposal.status) : null;
+  const badge = proposal ? proposalBadge(proposal) : null;
   return (
     <>
       <StatusNotice
@@ -106,6 +101,7 @@ function OrderForm({ demand, proposal, options, onRetryOptions }: OrderFormProps
   const unit = proposal.unit ?? demand.unit;
   const total = proposalTotal(proposal);
   const totalText = formatMoney(total, proposal.currency);
+  const delivery = formatEstimatedDeliveryDate(proposal.estimatedDeliveryDate);
 
   // Provinces de livraison : toutes celles du référentiel, comme sur le Web. Tant qu'elles ne sont
   // pas lues (ou si leur lecture échoue), seule la province de la demande est proposée.
@@ -125,25 +121,11 @@ function OrderForm({ demand, proposal, options, onRetryOptions }: OrderFormProps
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<ServiceError | null>(null);
   const [order, setOrder] = useState<ProposalOrder | null>(null);
-  const [dirty, setDirty] = useState(false);
-
-  const touch = () => {
-    if (!dirty) setDirty(true);
-  };
-
-  // Protection de la saisie : retour (en-tête, geste, bouton Retour d'Android, « Annuler ») avec confirmation.
-  const disablePrevention = usePreventRemove(dirty, ({ repeat }) => {
-    Alert.alert("Abandonner la commande ?", "Votre saisie n'est pas enregistrée et sera perdue.", [
-      { text: "Continuer la saisie", style: "cancel" },
-      {
-        text: "Abandonner",
-        style: "destructive",
-        onPress: () => {
-          setDirty(false);
-          repeat();
-        },
-      },
-    ]);
+  const [attempt, setAttempt] = useState(0);
+  const { touch, release } = useDirtyForm({
+    title: "Abandonner la commande ?",
+    message: "Votre saisie n'est pas enregistrée et sera perdue.",
+    confirmLabel: "Abandonner la commande",
   });
 
   const submit = async () => {
@@ -152,6 +134,7 @@ function OrderForm({ demand, proposal, options, onRetryOptions }: OrderFormProps
     const check = validateProposalOrder({ provinceId });
     if (!check.ok) {
       setProvinceError(check.error);
+      setAttempt((n) => n + 1);
       haptics.warning();
       return;
     }
@@ -174,8 +157,7 @@ function OrderForm({ demand, proposal, options, onRetryOptions }: OrderFormProps
     setSubmitting(false);
     if (result.ok) {
       haptics.success();
-      setDirty(false);
-      disablePrevention();
+      release();
       setOrder(result.data);
       return;
     }
@@ -187,45 +169,71 @@ function OrderForm({ demand, proposal, options, onRetryOptions }: OrderFormProps
   if (order) return <OrderSuccess order={order} fallbackCurrency={proposal.currency} />;
 
   return (
-    <>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <PreviewBanner />
-        <View style={styles.titleBlock}>
-          <AppText variant="title" accessibilityRole="header">
-            Confirmation de commande chez {proposal.companyName ?? "Société"}
-          </AppText>
-          <AppText variant="small" tone="muted">
-            Demande : {demand.productName} • {formatQuantityWithUnit(demand.quantity, demand.unit)}
-          </AppText>
-        </View>
-
-        <View style={styles.recap}>
-          <RecapRow label="Production :" value={proposal.productionTitle ?? demand.productName} />
-          <RecapRow label="Quantité :" value={formatQuantityWithUnit(proposal.proposedQuantity, unit)} />
-          <RecapRow label="Prix unitaire :" value={`${formatMoney(proposal.unitPrice, proposal.currency)}/${unit}`} />
-          <View
-            style={styles.recapTotal}
-            accessible
-            accessibilityLabel={`Total à régler : ${totalText}`}
-          >
-            <AppText variant="small" weight="bold" style={{ color: earth[900] }}>
-              Total à régler :
-            </AppText>
-            <AppText variant="lead" weight="bold" style={{ color: earth[800], fontVariant: ["tabular-nums"] }}>
-              {totalText}
-            </AppText>
-          </View>
-        </View>
-
-        {provincesFailed ? (
+    <FormScreen
+      errorKey={attempt}
+      notice={
+        submitError ? (
           <StatusNotice
-            variant="unavailable"
-            title="Liste des provinces indisponible"
-            description="Seule la province de votre demande est proposée pour le moment."
-            onRetry={onRetryOptions}
+            variant={submitError.code === "NOT_CONNECTED" ? "notConnected" : "error"}
+            title={submitError.code === "NOT_CONNECTED" ? "Commande non envoyée" : "La commande n'a pas été enregistrée"}
+            description={submitError.message}
           />
-        ) : null}
+        ) : null
+      }
+      primary={
+        <Button
+          label={`Confirmer et Commander (${totalText})`}
+          size="lg"
+          fullWidth
+          loading={submitting}
+          loadingLabel="Création de la commande..."
+          leftIcon={<ShoppingBag size={18} color={colors.onPrimary} />}
+          onPress={() => void submit()}
+        />
+      }
+      secondary={
+        <Button label="Annuler" variant="ghost" fullWidth disabled={submitting} onPress={() => router.back()} />
+      }
+    >
+      <PreviewBanner />
+      <View style={styles.titleBlock}>
+        <AppText variant="title" accessibilityRole="header">
+          Confirmation de commande chez {proposal.companyName ?? "Société"}
+        </AppText>
+        <AppText variant="small" tone="muted">
+          Demande : {demand.productName} • {formatQuantityWithUnit(demand.quantity, demand.unit)}
+        </AppText>
+      </View>
 
+      <View style={styles.recap}>
+        <RecapRow label="Production :" value={proposal.productionTitle ?? demand.productName} />
+        <RecapRow label="Quantité :" value={formatQuantityWithUnit(proposal.proposedQuantity, unit)} />
+        <RecapRow label="Prix unitaire :" value={`${formatMoney(proposal.unitPrice, proposal.currency)}/${unitLabel(unit)}`} />
+        {delivery ? <RecapRow label="Livraison estimée :" value={delivery} /> : null}
+        <View
+          style={styles.recapTotal}
+          accessible
+          accessibilityLabel={`Total à régler : ${totalText}`}
+        >
+          <AppText variant="small" weight="bold" style={{ color: earth[900] }}>
+            Total à régler :
+          </AppText>
+          <AppText variant="lead" weight="bold" style={{ color: earth[800], fontVariant: ["tabular-nums"] }}>
+            {totalText}
+          </AppText>
+        </View>
+      </View>
+
+      {provincesFailed ? (
+        <StatusNotice
+          variant="unavailable"
+          title="Liste des provinces indisponible"
+          description="Seule la province de votre demande est proposée pour le moment."
+          onRetry={onRetryOptions}
+        />
+      ) : null}
+
+      <FormSection title="Livraison" icon={<MapPin size={iconSize.md} color={earth[700]} />}>
         <SelectField
           label="Province de livraison"
           required
@@ -278,29 +286,8 @@ function OrderForm({ demand, proposal, options, onRetryOptions }: OrderFormProps
           placeholder="Instructions de déchargement ou contact sur place..."
           editable={!submitting}
         />
-
-        {submitError ? (
-          <StatusNotice
-            variant={submitError.code === "NOT_CONNECTED" ? "notConnected" : "error"}
-            title={submitError.code === "NOT_CONNECTED" ? "Commande non envoyée" : "La commande n'a pas été enregistrée"}
-            description={submitError.message}
-          />
-        ) : null}
-      </ScrollView>
-
-      <View style={styles.footer}>
-        <Button
-          label={`Confirmer et Commander (${totalText})`}
-          size="lg"
-          fullWidth
-          loading={submitting}
-          loadingLabel="Création de la commande..."
-          leftIcon={<ShoppingBag size={18} color={colors.onPrimary} />}
-          onPress={() => void submit()}
-        />
-        <Button label="Annuler" variant="ghost" fullWidth disabled={submitting} onPress={() => router.back()} />
-      </View>
-    </>
+      </FormSection>
+    </FormScreen>
   );
 }
 
@@ -321,7 +308,7 @@ function RecapRow({ label, value }: { label: string; value: string }) {
 function OrderSuccess({ order, fallbackCurrency }: { order: ProposalOrder; fallbackCurrency: string }) {
   const router = useRouter();
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <Screen edges={["bottom"]} scroll>
       <PreviewBanner />
       <View style={styles.success} accessibilityLiveRegion="polite">
         <View style={styles.successIcon}>
@@ -351,13 +338,11 @@ function OrderSuccess({ order, fallbackCurrency }: { order: ProposalOrder; fallb
         onPress={() => router.replace(resellerRoutes.order(order.orderId))}
       />
       <Button label="Voir mes commandes" variant="outline" fullWidth onPress={() => router.navigate(resellerRoutes.orders)} />
-    </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg },
   flex: { flex: 1 },
   titleBlock: { gap: spacing.xs },
   recap: {
@@ -382,7 +367,7 @@ const styles = StyleSheet.create({
   successIcon: {
     width: 56,
     height: 56,
-    borderRadius: 28,
+    borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: emerald[50],
@@ -394,14 +379,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: gray[200],
     backgroundColor: gray[50],
-  },
-  footer: {
-    gap: spacing.xs,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.surface,
   },
 });

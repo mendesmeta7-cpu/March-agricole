@@ -17,7 +17,8 @@ import {
   TrendingUp,
 } from "lucide-react-native";
 
-import { AppText, Button, Card, PressableScale } from "@/components/ui";
+import { NotificationBell } from "@/components/app/NotificationBell";
+import { AppText, Avatar, Button, Card, GradientFill, PressableScale } from "@/components/ui";
 import {
   VISIBLE_ALERTS,
   demandActionSubtitle,
@@ -39,38 +40,80 @@ import {
 } from "@/domain/companyDashboard";
 import { formatDate, formatMoney } from "@/lib/format";
 import { companyRoutes } from "@/navigation/companyRoutes";
-import { amber, blue, colors, emerald, forest, gray, radius, spacing } from "@/theme";
+import { amber, avatarSize, blue, colors, earth, emerald, forest, gray, iconSize, radius, spacing } from "@/theme";
 
 // ─── En-tête et alertes ──────────────────────────────────────────────────────
 
+/** Dégradé du bandeau du Web : from-forest-900 via-forest-800 to-earth-900. */
+const HEADER_GRADIENT = [
+  { offset: 0, color: forest[900] },
+  { offset: 0.5, color: forest[800] },
+  { offset: 1, color: earth[900] },
+] as const;
+
 /**
- * Bandeau d'accueil compact (CompanyDashboardHeader du Web, moins de 640 px) : salutation, nom,
- * état de vérification, localisation, alertes (3 visibles), accès Productions et Campagnes.
+ * Bandeau d'accueil (CompanyDashboardHeader et CompanyHeader du Web) : logo, salutation et nom du
+ * compte, cloche, nom de la société, état de vérification, localisation, alertes (3 visibles), accès
+ * Productions et Campagnes. Le logo ouvre le profil.
  */
-export function DashboardHeader({ company, alerts }: { company: DashboardCompany; alerts: DashboardAlert[] }) {
+export function DashboardHeader({
+  company,
+  alerts,
+  unreadCount,
+}: {
+  company: DashboardCompany;
+  alerts: DashboardAlert[];
+  /** Notifications non lues (voir useUnreadNotifications). */
+  unreadCount: number | null | undefined;
+}) {
   const router = useRouter();
   const verified = company.verificationStatus === "verified";
+  const name = company.name || "Ma société";
+  const now = new Date();
   return (
     <View style={styles.header}>
-      <AppText variant="caption" weight="bold" style={styles.space}>
-        Espace Société
-      </AppText>
-      <AppText variant="small" style={styles.onDarkMuted}>
-        {greeting(new Date().getHours())}
-      </AppText>
-      <AppText variant="title" accessibilityRole="header" style={styles.onDark} numberOfLines={2}>
-        {company.name || "Ma société"}
+      <GradientFill id="bandeau-societe" stops={HEADER_GRADIENT} direction="diagonal" />
+      <View style={styles.identity}>
+        <PressableScale
+          feedback="opacity"
+          onPress={() => router.push(companyRoutes.profile)}
+          accessibilityRole="link"
+          accessibilityLabel={`Profil de ${name}`}
+        >
+          <Avatar name={name} uri={company.logoUrl} kind="company" size={avatarSize.xl} onDark />
+        </PressableScale>
+        <View style={styles.flex}>
+          <AppText variant="lead" weight="bold" style={styles.greeting}>
+            {greeting(now.getHours())} 👋
+          </AppText>
+          {company.userName ? (
+            <AppText variant="small" weight="semibold" numberOfLines={2} style={styles.onDark}>
+              {company.userName}
+            </AppText>
+          ) : null}
+          <AppText variant="caption" numberOfLines={2} style={styles.onDarkMuted}>
+            {capitalized(todayFormat.format(now))}
+          </AppText>
+        </View>
+        <NotificationBell count={unreadCount} onPress={() => router.push(companyRoutes.notifications)} onDark />
+      </View>
+      <AppText variant="display" accessibilityRole="header" style={styles.onDark} numberOfLines={2}>
+        {name}
       </AppText>
       <View style={styles.badges}>
-        <View style={[styles.pill, verified ? styles.pillVerified : null]}>
-          {verified ? <CheckCircle2 size={12} color={emerald[200]} /> : <Clock size={12} color={forest[100]} />}
-          <AppText variant="caption" weight="semibold" style={styles.onDark}>
+        <View style={[styles.pill, verified ? styles.pillVerified : styles.pillRegistered]}>
+          {verified ? (
+            <CheckCircle2 size={iconSize.xs} color={colors.onDarkSuccess} />
+          ) : (
+            <Clock size={iconSize.xs} color={colors.onDarkWarning} />
+          )}
+          <AppText variant="caption" weight="semibold" style={{ color: verified ? colors.onDarkSuccess : colors.onDarkWarning }}>
             {verificationLabel(company.verificationStatus)}
           </AppText>
         </View>
         {company.location ? (
           <View style={styles.pill}>
-            <MapPin size={12} color={forest[100]} />
+            <MapPin size={iconSize.xs} color={colors.onDarkGreeting} />
             <AppText variant="caption" weight="semibold" style={styles.onDark} numberOfLines={1}>
               {company.location}
             </AppText>
@@ -103,6 +146,9 @@ export function DashboardHeader({ company, alerts }: { company: DashboardCompany
     </View>
   );
 }
+
+const todayFormat = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const ALERT_HREF: Record<"orders" | "campaigns", Href> = {
   orders: companyRoutes.orders,
@@ -366,10 +412,10 @@ function ActionRow({
     >
       <View style={[styles.actionIcon, { backgroundColor: iconBg }]}>{icon}</View>
       <View style={styles.flex}>
-        <AppText variant="small" weight="semibold" numberOfLines={1}>
+        <AppText variant="small" weight="semibold" numberOfLines={2}>
           {title}
         </AppText>
-        <AppText variant="caption" tone="muted" numberOfLines={1}>
+        <AppText variant="caption" tone="muted" numberOfLines={2}>
           {subtitle}
         </AppText>
         <View style={styles.actionMeta}>
@@ -389,14 +435,16 @@ function ActionRow({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   header: {
-    gap: spacing.sm,
+    gap: spacing.md,
     padding: spacing.lg,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
+    overflow: "hidden",
     backgroundColor: forest[900],
   },
-  space: { color: forest[100], textTransform: "uppercase", letterSpacing: 0.8 },
-  onDark: { color: "#ffffff" },
-  onDarkMuted: { color: forest[100] },
+  identity: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  greeting: { color: colors.onDarkGreeting },
+  onDark: { color: colors.onDark },
+  onDarkMuted: { color: colors.onDarkMuted },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   pill: {
     flexDirection: "row",
@@ -406,18 +454,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
     borderRadius: radius.full,
-    backgroundColor: forest[800],
+    borderWidth: 1,
+    borderColor: colors.onDarkBorder,
+    backgroundColor: colors.onDarkSoft,
   },
-  pillVerified: { backgroundColor: emerald[800] },
+  pillVerified: { backgroundColor: colors.onDarkSuccessSoft },
+  pillRegistered: { backgroundColor: colors.onDarkWarningSoft },
   alerts: {
     gap: spacing.sm,
-    marginTop: spacing.xs,
     padding: spacing.md,
     borderRadius: radius.md,
-    backgroundColor: forest[800],
+    borderWidth: 1,
+    borderColor: colors.onDarkBorder,
+    backgroundColor: colors.onDarkSoft,
   },
   alert: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 32 },
-  headerActions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.xs },
+  headerActions: { flexDirection: "row", gap: spacing.sm },
   section: { gap: spacing.md },
   sectionHead: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   sectionIcon: { width: 36, height: 36, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },

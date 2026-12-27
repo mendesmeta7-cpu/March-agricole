@@ -1,6 +1,6 @@
-import { useCallback, useRef, useState } from "react";
-import { Alert, Share, StyleSheet, View } from "react-native";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useRef, useState } from "react";
+import { Share, StyleSheet, View } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   AlertCircle,
   Building,
@@ -22,9 +22,18 @@ import {
 } from "lucide-react-native";
 
 import { StatusBadge } from "@/components/business";
-import { failureNotice, type ActionNotice } from "@/components/company";
-import { Chip, DetailSection, DetailState } from "@/components/reseller";
-import { AppText, Button, Card, Screen, StatusNotice } from "@/components/ui";
+import { announce, failureNotice } from "@/components/company";
+import { Chip, DetailPage, DetailSection } from "@/components/reseller";
+import {
+  AppText,
+  Button,
+  Card,
+  DangerZone,
+  DetailScreen,
+  StatusNotice,
+  confirmAction,
+  type DetailRefresh,
+} from "@/components/ui";
 import {
   CAMPAIGN_ACTION_STATUS,
   CAMPAIGN_CONFIRMS,
@@ -42,7 +51,8 @@ import {
 } from "@/domain/companyCampaigns";
 import { haptics } from "@/haptics";
 import { useCompanyCampaign } from "@/hooks/company";
-import { formatAmount, formatDate, formatQuantity, formatQuantityWithUnit } from "@/lib/format";
+import { useReloadOnFocus } from "@/hooks/useReloadOnFocus";
+import { formatAmount, formatDate, formatQuantity, formatQuantityWithUnit, unitLabel } from "@/lib/format";
 import { UNEXPECTED_ERROR } from "@/lib/resource";
 import { companyRoutes } from "@/navigation/companyRoutes";
 import { PreviewBanner } from "@/preview/PreviewBanner";
@@ -54,42 +64,45 @@ import { amber, blue, colors, emerald, forest, gray, radius, rose, spacing } fro
  * Fiche d'une campagne (CompanyCampaignDetailDrawer du Web, S-05 du guide), en plein écran :
  * statut effectif, campagne clôturée ou arrivée à échéance (réouverture), partage du lien public
  * (campagne ouverte seulement), stock et réservations, tarification, validité, production adossée,
- * destinations et dépôts (report des dates), description, commandes de la campagne, puis les
- * actions permises par le statut enregistré, chacune confirmée. Le serveur reste l'autorité.
+ * destinations et dépôts (report des dates), description. L'action attendue par le statut (ouvrir,
+ * rouvrir, ou voir les commandes) est fixée en bas avec « Modifier » ; suspendre et clôturer sont
+ * réunis, annuler est à part, à la fin. Chaque changement est confirmé ; le serveur reste l'autorité.
  */
 export default function CompanyCampaignScreen() {
   const { id, avis } = useLocalSearchParams<{ id: string; avis?: string }>();
   const { state, reload } = useCompanyCampaign(String(id ?? ""));
   // Relecture au retour sur la fiche (après une modification, une réouverture, un report de dates).
-  const firstFocus = useRef(true);
-  useFocusEffect(
-    useCallback(() => {
-      if (firstFocus.current) {
-        firstFocus.current = false;
-        return;
-      }
-      reload();
-    }, [reload])
-  );
+  useReloadOnFocus(reload);
 
   return (
-    <Screen edges={["bottom"]} scroll>
-      <PreviewBanner />
-      {typeof avis === "string" && avis ? <StatusNotice variant="info" title={WIZARD_TEXTS.created} description={avis} /> : null}
-      <DetailState
-        state={state}
-        onRetry={reload}
-        unavailableTitle="Campagne indisponible"
-        notFoundTitle="Campagne introuvable"
-        notFoundDescription="Cette campagne n'existe pas ou n'appartient pas à votre société."
-      >
-        {(campaign) => <CampaignContent campaign={campaign} onChanged={reload} />}
-      </DetailState>
-    </Screen>
+    <DetailPage
+      state={state}
+      onRetry={reload}
+      unavailableTitle="Campagne indisponible"
+      notFoundTitle="Campagne introuvable"
+      notFoundDescription="Cette campagne n'existe pas ou n'appartient pas à votre société."
+    >
+      {(campaign, refresh) => (
+        <CampaignContent
+          campaign={campaign}
+          created={typeof avis === "string" && avis ? avis : null}
+          refresh={refresh}
+        />
+      )}
+    </DetailPage>
   );
 }
 
-function CampaignContent({ campaign, onChanged }: { campaign: CompanyCampaignItem; onChanged: () => void }) {
+function CampaignContent({
+  campaign,
+  created,
+  refresh,
+}: {
+  campaign: CompanyCampaignItem;
+  /** Message d'arrivée après la création de la campagne. */
+  created: string | null;
+  refresh: DetailRefresh;
+}) {
   const router = useRouter();
   const services = useServices();
   const today = todayUtc();
@@ -97,14 +110,12 @@ function CampaignContent({ campaign, onChanged }: { campaign: CompanyCampaignIte
   const summary = destinationsSummary(campaign.destinations, today);
   const rate = reservationRate(campaign);
   const [pending, setPending] = useState<CampaignStatusAction | "share" | null>(null);
-  const [notice, setNotice] = useState<ActionNotice | null>(null);
   const busy = useRef(false);
 
   const changeStatus = async (action: CampaignStatusAction) => {
     if (busy.current) return;
     busy.current = true;
     setPending(action);
-    setNotice(null);
     const status = CAMPAIGN_ACTION_STATUS[action];
     let result: Result<ServerMessage>;
     try {
@@ -116,28 +127,32 @@ function CampaignContent({ campaign, onChanged }: { campaign: CompanyCampaignIte
     setPending(null);
     if (result.ok) {
       haptics.success();
-      setNotice({ variant: "info", title: CAMPAIGN_TEXTS.statusUpdated, description: statusChangedDescription(status) });
-      onChanged();
+      announce({ variant: "info", title: CAMPAIGN_TEXTS.statusUpdated, description: statusChangedDescription(status) });
+      refresh.reload();
       return;
     }
     // Envoi refusé ou échoué, « non connecté » compris (ADR-075).
     haptics.error();
-    setNotice(failureNotice(result.error, CAMPAIGN_TEXTS.statusFailed));
+    announce(failureNotice(result.error, CAMPAIGN_TEXTS.statusFailed));
   };
 
-  const confirm = (action: CampaignStatusAction) => {
+  const confirm = async (action: CampaignStatusAction) => {
     const c = CAMPAIGN_CONFIRMS[action];
-    Alert.alert(c.title, c.description, [
-      { text: "Annuler", style: "cancel" },
-      { text: c.confirm, style: action === "cancel" ? "destructive" : "default", onPress: () => void changeStatus(action) },
-    ]);
+    const confirmed = await confirmAction({
+      title: c.title,
+      message: c.description,
+      confirmLabel: c.confirm,
+      // « Annuler » prêterait à confusion avec l'annulation de la campagne.
+      cancelLabel: "Retour",
+      tone: action === "cancel" || action === "complete" ? "danger" : "default",
+    });
+    if (confirmed) await changeStatus(action);
   };
 
   const share = async () => {
     if (busy.current) return;
     busy.current = true;
     setPending("share");
-    setNotice(null);
     let link: Result<string>;
     try {
       link = await services.companyCampaigns.publicLink(campaign.id);
@@ -148,22 +163,71 @@ function CampaignContent({ campaign, onChanged }: { campaign: CompanyCampaignIte
     setPending(null);
     if (!link.ok) {
       haptics.error();
-      setNotice(failureNotice(link.error, CAMPAIGN_TEXTS.shareFailed));
+      announce(failureNotice(link.error, CAMPAIGN_TEXTS.shareFailed));
       return;
     }
     // Partage natif de l'appareil ; l'annulation par l'utilisateur n'est pas une erreur.
     try {
       await Share.share({ title: campaign.title, message: `${CAMPAIGN_TEXTS.shareMessage(campaign.title)}\n${link.data}`, url: link.data });
     } catch {
-      setNotice({ variant: "error", title: CAMPAIGN_TEXTS.shareFailed, description: link.data });
+      announce({ variant: "error", title: CAMPAIGN_TEXTS.shareFailed, description: link.data });
     }
   };
 
   const disabled = pending !== null;
+  const opening = openingAction(campaign.status);
+  const openOrders = () => router.push(companyRoutes.campaignOrders(campaign.id, campaign.title));
+
+  const openLabel = campaign.status === "draft" ? CAMPAIGN_TEXTS.open : CAMPAIGN_TEXTS.reactivate;
+
+  const primary = actions.reopenable ? (
+    <Button
+      label={CAMPAIGN_TEXTS.reopen}
+      size="lg"
+      fullWidth
+      leftIcon={<RotateCcw size={18} color={colors.onPrimary} />}
+      disabled={disabled}
+      onPress={() => router.push(companyRoutes.campaignReopen(campaign.id))}
+    />
+  ) : actions.canOpen ? (
+    <Button
+      label={openLabel}
+      size="lg"
+      fullWidth
+      leftIcon={<Play size={18} color={colors.onPrimary} />}
+      loading={pending === opening}
+      disabled={disabled}
+      onPress={() => void confirm(opening)}
+    />
+  ) : (
+    <Button
+      label={CAMPAIGN_TEXTS.ordersActionShort}
+      accessibilityLabel={CAMPAIGN_TEXTS.ordersAction}
+      fullWidth
+      leftIcon={<ListOrdered size={18} color={colors.onPrimary} />}
+      onPress={openOrders}
+    />
+  );
 
   return (
-    <>
-      {notice ? <StatusNotice variant={notice.variant} title={notice.title} description={notice.description} appear /> : null}
+    <DetailScreen
+      refresh={refresh}
+      primary={primary}
+      secondary={
+        actions.canEdit ? (
+          <Button
+            label={CAMPAIGN_TEXTS.edit}
+            variant="outline"
+            fullWidth
+            leftIcon={<Pencil size={16} color={colors.textSecondary} />}
+            disabled={disabled}
+            onPress={() => router.push(companyRoutes.campaignEdit(campaign.id))}
+          />
+        ) : undefined
+      }
+    >
+      <PreviewBanner />
+      {created ? <StatusNotice variant="success" title={WIZARD_TEXTS.created} description={created} /> : null}
 
       <View style={styles.head}>
         <View style={styles.chips}>
@@ -200,22 +264,6 @@ function CampaignContent({ campaign, onChanged }: { campaign: CompanyCampaignIte
         </View>
       ) : null}
 
-      {actions.canShare ? (
-        <View style={styles.share}>
-          <AppText variant="label">{CAMPAIGN_TEXTS.shareTitle}</AppText>
-          <AppText variant="caption" tone="secondary">
-            {CAMPAIGN_TEXTS.shareText}
-          </AppText>
-          <Button
-            label={CAMPAIGN_TEXTS.shareAction}
-            leftIcon={<Share2 size={16} color={colors.onPrimary} />}
-            loading={pending === "share"}
-            disabled={disabled}
-            onPress={() => void share()}
-          />
-        </View>
-      ) : null}
-
       <DetailSection title={CAMPAIGN_TEXTS.stockTitle}>
         <View style={styles.stock}>
           <StockFigure label={CAMPAIGN_TEXTS.total} value={campaign.marketableQuantity} unit={campaign.unit} color={colors.text} />
@@ -245,7 +293,7 @@ function CampaignContent({ campaign, onChanged }: { campaign: CompanyCampaignIte
         <AppText variant="title" style={{ color: forest[900] }}>
           {formatAmount(campaign.unitPrice)} {campaign.currency}
           <AppText variant="caption" tone="muted">
-            {" "}/ {campaign.unit}
+            {" "}/ {unitLabel(campaign.unit)}
           </AppText>
         </AppText>
         {campaign.minOrderQuantity > 1 ? (
@@ -261,6 +309,22 @@ function CampaignContent({ campaign, onChanged }: { campaign: CompanyCampaignIte
           {CAMPAIGN_TEXTS.validity(formatDate(campaign.startDate, "long"), campaign.endDate ? formatDate(campaign.endDate, "long") : null)}
         </AppText>
       </View>
+
+      {actions.canShare ? (
+        <View style={styles.share}>
+          <AppText variant="label">{CAMPAIGN_TEXTS.shareTitle}</AppText>
+          <AppText variant="caption" tone="secondary">
+            {CAMPAIGN_TEXTS.shareText}
+          </AppText>
+          <Button
+            label={CAMPAIGN_TEXTS.shareAction}
+            leftIcon={<Share2 size={16} color={colors.onPrimary} />}
+            loading={pending === "share"}
+            disabled={disabled}
+            onPress={() => void share()}
+          />
+        </View>
+      ) : null}
 
       <Card
         onPress={() => router.push(companyRoutes.production(campaign.productionId))}
@@ -370,79 +434,69 @@ function CampaignContent({ campaign, onChanged }: { campaign: CompanyCampaignIte
         </AppText>
       ) : null}
 
-      <Button
-        label={CAMPAIGN_TEXTS.ordersAction}
-        variant="outline"
-        fullWidth
-        leftIcon={<ListOrdered size={16} color={gray[700]} />}
-        onPress={() => router.push(companyRoutes.campaignOrders(campaign.id, campaign.title))}
-      />
-
-      <View style={styles.actions}>
+      {actions.canOpen || actions.reopenable ? (
         <Button
-          label={CAMPAIGN_TEXTS.edit}
+          label={CAMPAIGN_TEXTS.ordersAction}
           variant="outline"
           fullWidth
-          leftIcon={<Pencil size={16} color={gray[700]} />}
-          disabled={disabled || !actions.canEdit}
-          accessibilityHint={actions.reopenable ? CAMPAIGN_TEXTS.closedHelp : undefined}
-          onPress={() => router.push(companyRoutes.campaignEdit(campaign.id))}
+          leftIcon={<ListOrdered size={16} color={colors.textSecondary} />}
+          onPress={openOrders}
         />
-        {actions.reopenable ? (
-          <Button
-            label={CAMPAIGN_TEXTS.reopen}
-            variant="brandOutline"
-            fullWidth
-            leftIcon={<RotateCcw size={16} color={forest[700]} />}
-            disabled={disabled}
-            onPress={() => router.push(companyRoutes.campaignReopen(campaign.id))}
-          />
-        ) : null}
-        {actions.canOpen ? (
-          <Button
-            label={campaign.status === "draft" ? CAMPAIGN_TEXTS.open : CAMPAIGN_TEXTS.reactivate}
-            fullWidth
-            leftIcon={<Play size={16} color={colors.onPrimary} />}
-            loading={pending === openingAction(campaign.status)}
-            disabled={disabled}
-            onPress={() => confirm(openingAction(campaign.status))}
-          />
-        ) : null}
-        {actions.canPause ? (
-          <Button
-            label={CAMPAIGN_TEXTS.pause}
-            variant="outline"
-            fullWidth
-            leftIcon={<Pause size={16} color={amber[700]} />}
-            loading={pending === "pause"}
-            disabled={disabled}
-            onPress={() => confirm("pause")}
-          />
-        ) : null}
-        {actions.canComplete ? (
-          <Button
-            label={CAMPAIGN_TEXTS.complete}
-            variant="outline"
-            fullWidth
-            leftIcon={<CheckCircle size={16} color={blue[700]} />}
-            loading={pending === "complete"}
-            disabled={disabled}
-            onPress={() => confirm("complete")}
-          />
-        ) : null}
-        {actions.canCancel ? (
+      ) : null}
+
+      {actions.canPause || actions.canComplete || (actions.canOpen && actions.reopenable) ? (
+        <DetailSection title={CAMPAIGN_TEXTS.manageTitle}>
+          {/* Suspendue et arrivée à échéance : « Rouvrir » est en bas, la réactivation reste possible. */}
+          {actions.canOpen && actions.reopenable ? (
+            <Button
+              label={openLabel}
+              variant="outline"
+              fullWidth
+              leftIcon={<Play size={16} color={forest[700]} />}
+              loading={pending === opening}
+              disabled={disabled}
+              onPress={() => void confirm(opening)}
+            />
+          ) : null}
+          {actions.canPause ? (
+            <Button
+              label={CAMPAIGN_TEXTS.pause}
+              variant="outline"
+              fullWidth
+              leftIcon={<Pause size={16} color={amber[700]} />}
+              loading={pending === "pause"}
+              disabled={disabled}
+              onPress={() => void confirm("pause")}
+            />
+          ) : null}
+          {actions.canComplete ? (
+            <Button
+              label={CAMPAIGN_TEXTS.complete}
+              variant="outline"
+              fullWidth
+              leftIcon={<CheckCircle size={16} color={blue[700]} />}
+              loading={pending === "complete"}
+              disabled={disabled}
+              onPress={() => void confirm("complete")}
+            />
+          ) : null}
+        </DetailSection>
+      ) : null}
+
+      {actions.canCancel ? (
+        <DangerZone>
           <Button
             label={CAMPAIGN_TEXTS.cancel}
-            variant="danger"
+            variant="dangerOutline"
             fullWidth
-            leftIcon={<XCircle size={16} color={colors.onPrimary} />}
+            leftIcon={<XCircle size={16} color={colors.danger} />}
             loading={pending === "cancel"}
             disabled={disabled}
-            onPress={() => confirm("cancel")}
+            onPress={() => void confirm("cancel")}
           />
-        ) : null}
-      </View>
-    </>
+        </DangerZone>
+      ) : null}
+    </DetailScreen>
   );
 }
 
@@ -456,7 +510,7 @@ function StockFigure({ label, value, unit, color }: { label: string; value: numb
         {formatQuantity(value)}
       </AppText>
       <AppText variant="caption" tone="muted">
-        {unit}
+        {unitLabel(unit, value) || unit}
       </AppText>
     </View>
   );
@@ -518,6 +572,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   destinationExpired: { borderColor: rose[200], backgroundColor: rose[50] },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  actions: { gap: spacing.sm },
+  dot: { width: 8, height: 8, borderRadius: radius.full },
 });

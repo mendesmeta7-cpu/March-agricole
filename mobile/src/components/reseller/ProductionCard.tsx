@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { AlertCircle, ChevronRight, Megaphone, ShoppingCart } from "lucide-react-native";
@@ -10,7 +11,7 @@ import {
   orderActionLabel,
   type FeedProduction,
 } from "@/domain/reseller";
-import { formatAmount, formatQuantityWithUnit } from "@/lib/format";
+import { formatAmount, formatQuantityWithUnit, unitLabel } from "@/lib/format";
 import { resellerRoutes } from "@/navigation/resellerRoutes";
 import { amber, colors, forest, gray, radius, spacing } from "@/theme";
 import { Chip } from "./Chip";
@@ -22,7 +23,7 @@ import { MediaImage } from "./MediaImage";
  * téléphone : vignette, société, produit, prix et disponible de la campagne ouverte, action.
  * L'appui sur la carte ouvre la fiche ; « Commander » ouvre directement le formulaire.
  */
-export function ProductionCard({ production }: { production: FeedProduction }) {
+export const ProductionCard = memo(function ProductionCard({ production }: { production: FeedProduction }) {
   const router = useRouter();
   const campaign = production.campaign;
   const orderable = campaign ? canPlaceOrder(campaign.access, campaign.availability) : false;
@@ -43,7 +44,7 @@ export function ProductionCard({ production }: { production: FeedProduction }) {
             {production.productName}
           </AppText>
           {showTitle ? (
-            <AppText variant="caption" tone="muted" numberOfLines={1}>
+            <AppText variant="caption" tone="muted" numberOfLines={2}>
               {production.title}
             </AppText>
           ) : null}
@@ -64,7 +65,7 @@ export function ProductionCard({ production }: { production: FeedProduction }) {
             <AppText variant="label" style={styles.price} numberOfLines={1}>
               {formatAmount(campaign.unitPrice)}{" "}
               <AppText variant="caption" weight="bold" style={styles.priceUnit}>
-                {campaign.currency}/{campaign.unit}
+                {campaign.currency}/{unitLabel(campaign.unit)}
               </AppText>
             </AppText>
             {campaign.availability.known ? (
@@ -112,7 +113,7 @@ export function ProductionCard({ production }: { production: FeedProduction }) {
       </View>
     </Card>
   );
-}
+});
 
 const styles = StyleSheet.create({
   top: { flexDirection: "row", gap: spacing.md },

@@ -8,8 +8,10 @@ import { PressableScale, type PressableScaleProps } from "./PressableScale";
 /**
  * `accent` : bouton plein du Revendeur (earth-700 sur le Web), `primary` celui de la Société (forest-700).
  * `brandOutline` : bouton blanc bordé de forest-600 (« Créer un compte » de la page d'accueil du Web).
+ * `dangerOutline` : action sensible proposée dans une fiche (DangerZone) ; `danger`, plein, est réservé à
+ * la confirmation.
  */
-type Variant = "primary" | "accent" | "secondary" | "outline" | "brandOutline" | "ghost" | "danger";
+type Variant = "primary" | "accent" | "secondary" | "outline" | "brandOutline" | "ghost" | "danger" | "dangerOutline";
 
 export interface ButtonProps extends Omit<PressableScaleProps, "children" | "style" | "feedback" | "dimWhenDisabled"> {
   label: string;
@@ -24,7 +26,7 @@ export interface ButtonProps extends Omit<PressableScaleProps, "children" | "sty
 
 const palette: Record<
   Variant,
-  { bg: string; pressed: string; text: "onPrimary" | "default" | "secondary"; border?: string; borderWidth?: number }
+  { bg: string; pressed: string; text: "onPrimary" | "default" | "secondary" | "danger"; border?: string; borderWidth?: number }
 > = {
   primary: { bg: colors.primary, pressed: colors.primaryPressed, text: "onPrimary" },
   accent: { bg: spaceColors.reseller.solid, pressed: spaceColors.reseller.solidPressed, text: "onPrimary" },
@@ -33,6 +35,7 @@ const palette: Record<
   brandOutline: { bg: colors.surface, pressed: forest[50], text: "default", border: forest[600], borderWidth: 2 },
   ghost: { bg: "transparent", pressed: gray[100], text: "secondary" },
   danger: { bg: colors.danger, pressed: colors.dangerPressed, text: "onPrimary" },
+  dangerOutline: { bg: colors.surface, pressed: colors.dangerSoft, text: "danger", border: colors.dangerBorder },
 };
 
 /**
@@ -74,7 +77,7 @@ export function Button({
     >
       <View style={styles.content}>
         {loading ? (
-          <ActivityIndicator size="small" color={p.text === "onPrimary" ? colors.onPrimary : colors.primary} />
+          <ActivityIndicator size="small" color={p.text === "onPrimary" ? colors.onPrimary : p.text === "danger" ? colors.danger : colors.primary} />
         ) : (
           leftIcon
         )}
@@ -94,7 +97,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   md: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm + 2 },
-  lg: { paddingHorizontal: spacing.xl, paddingVertical: spacing.md, borderRadius: radius.lg },
+  lg: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderRadius: radius.lg },
   fullWidth: { alignSelf: "stretch" },
   content: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
 });

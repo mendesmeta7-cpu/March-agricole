@@ -12,6 +12,8 @@
  *   minimum, rôle). Le mobile ne garantit aucune règle métier à lui seul (guide §5.1).
  */
 import type { ProposalOrder } from "@/domain/demands";
+import { ORDER_NOTIFICATION_TYPES } from "@/domain/notifications";
+import type { OrderNews } from "@/domain/orderChanges";
 import type {
   CompanySummary,
   CreatedOrder,
@@ -40,6 +42,8 @@ export const NO_PROVINCE_MESSAGE =
 export const QUANTITY_INVALID_MESSAGE = "La quantité commandée doit être un nombre fini strictement supérieur à zéro.";
 export const QUANTITY_TOO_LARGE_MESSAGE = "La quantité commandée dépasse la limite maximale autorisée.";
 const MAX_QUANTITY = 999999999;
+/** Commandes et notifications les plus récentes suivies par la pastille de l'onglet. */
+export const ORDER_NEWS_LIMIT = 200;
 
 /**
  * Messages des fonctions SQL montrés tels quels (liste USER_FACING_RPC_ERRORS du Web). Tout autre
@@ -274,6 +278,20 @@ function toOrderLine(raw: Row): OrderLine | null {
   };
 }
 
+/** Lignes complètes seulement : une ligne incomplète n'annonce aucun changement. */
+export function toOrderNews(orders: Row[], notices: Row[]): OrderNews {
+  return {
+    orders: orders.flatMap((row) => {
+      const id = text(row.id);
+      return id ? [{ id, status: normalizeStatus("order", text(row.status)), createdAt: text(row.created_at) ?? "" }] : [];
+    }),
+    notices: notices.flatMap((row) => {
+      const id = text(row.id), type = text(row.type), orderId = text(row.related_entity_id);
+      return id && type && orderId ? [{ id, type, orderId, read: text(row.read_at) !== null }] : [];
+    }),
+  };
+}
+
 export function toResellerOrderDetail(row: Row): ResellerOrderDetail | null {
   const summary = toOrderSummary(row);
   if (!summary) return null;
@@ -347,6 +365,34 @@ export function createSupabaseOrderService(db: DbClient): OrderService {
           .order("created_at", { ascending: false });
         if (error) return failFrom(error, ORDERS_LOAD_FAILED_MESSAGE);
         return ok(((data as Row[] | null) ?? []).map(toOrderSummary).filter((o): o is OrderSummary => o !== null));
+      } catch (thrown) {
+        return failFrom(fromThrown(thrown), ORDERS_LOAD_FAILED_MESSAGE);
+      }
+    },
+
+    /** Lecture légère, répétée pendant que l'application est ouverte : ni montant, ni nom, ni jeton. */
+    async readNews(): Promise<Result<OrderNews>> {
+      const user = await currentUserId(ORDERS_LOAD_FAILED_MESSAGE);
+      if (!user.ok) return user;
+      try {
+        const [orders, notices] = await Promise.all([
+          db
+            .from("orders")
+            .select("id, status, created_at")
+            .eq("reseller_id", user.data)
+            .order("created_at", { ascending: false })
+            .limit(ORDER_NEWS_LIMIT),
+          db
+            .from("notifications")
+            .select("id, type, related_entity_id, read_at")
+            .eq("user_id", user.data)
+            .in("type", ORDER_NOTIFICATION_TYPES)
+            .order("created_at", { ascending: false })
+            .limit(ORDER_NEWS_LIMIT),
+        ]);
+        const error = orders.error ?? notices.error;
+        if (error) return failFrom(error, ORDERS_LOAD_FAILED_MESSAGE);
+        return ok(toOrderNews((orders.data as Row[] | null) ?? [], (notices.data as Row[] | null) ?? []));
       } catch (thrown) {
         return failFrom(fromThrown(thrown), ORDERS_LOAD_FAILED_MESSAGE);
       }

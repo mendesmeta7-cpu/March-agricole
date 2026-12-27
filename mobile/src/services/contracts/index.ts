@@ -9,7 +9,8 @@ import type { MarketDemandService } from "./marketDemands";
 import type { NotificationService } from "./notifications";
 import type { OnboardingService } from "./onboarding";
 import type { ProfileService } from "./profile";
-import type { CampaignService, CompanyService, FeedService, OrderService } from "./reseller";
+import type { PushDeviceService } from "./pushDevices";
+import type { CampaignService, CompanyService, FeedService, OrderService, ResellerDashboardService } from "./reseller";
 
 export type { AccountDeletionService, AccountDeletionStatus } from "./account";
 export type { AuthService, ChangePasswordInput, ChangePasswordOutcome, SignInInput, SignUpInput, SignUpOutcome } from "./auth";
@@ -22,7 +23,8 @@ export type { MarketDemandService } from "./marketDemands";
 export type { NotificationService } from "./notifications";
 export type { OnboardingService } from "./onboarding";
 export type { ProfileService } from "./profile";
-export type { CampaignService, CompanyService, FeedService, OrderService } from "./reseller";
+export type { PushDeviceService } from "./pushDevices";
+export type { CampaignService, CompanyService, FeedService, OrderService, ResellerDashboardService } from "./reseller";
 export type { Result, ServiceError, ServiceErrorCode } from "./result";
 export { ok, fail } from "./result";
 
@@ -34,10 +36,13 @@ export interface Services {
   companies: CompanyService;
   campaigns: CampaignService;
   orders: OrderService;
+  resellerDashboard: ResellerDashboardService;
   profile: ProfileService;
   /** Espace Revendeur, priorité 2 (lot M5) : demandes, propositions (commande : `orders`) et notifications. */
   demands: DemandService;
   notifications: NotificationService;
+  /** Notifications affichées par le téléphone (ADR-110, migration 055) : enregistrement de l'appareil. */
+  pushDevices: PushDeviceService;
   /** Espace Société, priorité 1 (lot M4). */
   companyOrders: CompanyOrderService;
   companyDashboard: CompanyDashboardService;

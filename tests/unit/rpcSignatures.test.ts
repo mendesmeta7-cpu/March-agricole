@@ -179,7 +179,9 @@ test("signatures : la référence de production est complète et lisible", () =>
  * Lot Web 3b-3c (ADR-106, 2026-12-18) : fonctions créées par les migrations en attente
  * (supabase/pending), pas encore appliquées en production. Depuis P2 (ADR-108, 2026-12-21), les
  * fonctions de ces lots sont en production et dans la référence ; depuis P4 (052), plus aucune migration
- * n'est en attente.
+ * n'était en attente. ADR-110 (2026-12-27) : 054 (refus d'une proposition) et 055 (notifications du
+ * téléphone) préparées ; le mobile n'ouvre leurs fonctions que pour l'essai. ADR-112 : le Web appelle celle
+ * de la 054, depuis un bouton absent tant que la base ne connaît pas le refus.
  */
 function signaturesEnAttente(): Map<string, Signature> {
   const dossier = "supabase/pending";
@@ -206,10 +208,23 @@ function signaturesEnAttente(): Map<string, Signature> {
   return resultat;
 }
 
-test("signatures : aucune fonction appelée par le Web ou le mobile n'attend une migration (P2 appliquée)", () => {
+/** Fonctions des migrations 054 et 055 (ADR-110), pas encore en production. */
+const EN_ATTENTE_MOBILE = ["refuse_demand_response", "register_push_device", "unregister_push_device"];
+
+test("signatures : fonctions de la 054 et de la 055 seulement en attente ; mobile fermé en production, Web sans bouton avant la 054", () => {
   const enAttente = signaturesEnAttente();
-  const appelees = [...new Set(appels().trouves.map((a) => a.fonction).filter((n) => enAttente.has(n)))].sort();
-  assert.deepEqual(appelees, []);
+  const attendues = appels().trouves.filter((a) => enAttente.has(a.fonction));
+  assert.deepEqual([...new Set(attendues.map((a) => a.fonction))].sort(), EN_ATTENTE_MOBILE);
+  assert.deepEqual(
+    attendues.filter((a) => !a.fichier.startsWith("mobile/")).map((a) => [a.fichier, a.fonction]),
+    [["src/lib/actions/demands.ts", "refuse_demand_response"]],
+    "le Web n'appelle aucune autre fonction en attente"
+  );
+  // Le Web peut être en ligne avant la 054 : la date du refus manque alors, et « Refuser » n'est pas proposé.
+  assert.match(lire("src/components/demands/DemandResponsesModal.tsx"), /resp\.reseller_refused_at === null/);
+  // Verrou mobile : la politique de production n'ouvre aucune fonction (tests/supabase-verrou-ecritures.test.mjs).
+  const verrou = lire("mobile/src/services/supabase/writeGate.ts");
+  for (const nom of EN_ATTENTE_MOBILE) assert.ok(verrou.includes(`"${nom}"`), `${nom} : classée dans le verrou`);
   // Les fonctions des lots Web 3b-3c sont maintenant dans la référence de production.
   for (const nom of [
     "cancel_account_deletion_request",
@@ -339,8 +354,10 @@ test("signatures : les lectures ouvertes par le verrou mobile existent et n'écr
   // company_local_today (045, MP-1) ouverte le 2026-12-19 pour la date de livraison estimée du mobile ;
   // la 045 est appliquée en production depuis le 2026-12-21 (P2, ADR-108).
   // auth_user_has_password (AUTH-6, en production) ouverte le 2026-12-19 : changement du mot de passe du mobile.
+  // company_demand_trend (050, en production depuis P2) ouverte par l'ADR-110 : graphique du tableau de bord Société.
   assert.deepEqual(lectures.sort(), [
     "auth_user_has_password",
+    "company_demand_trend",
     "company_local_today",
     "get_campaigns_available_quantity",
     "get_productions_campaign_availability",

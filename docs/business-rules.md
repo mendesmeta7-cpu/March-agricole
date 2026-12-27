@@ -402,3 +402,29 @@
     - **Adresse e-mail** : l'adresse d'origine **redevient disponible** après l'anonymisation effective du compte (elle est remplacée par une adresse non distribuable) ; l'identifiant du compte est conservé pour les références historiques.
     - **Minimisation (migration 053, préparée, non appliquée)** : les coordonnées d'une société désactivée ne sont conservées **que dans la mesure strictement nécessaire** à l'historique commercial et aux obligations applicables : nom, identifiant, province, ville, présentation, logo et statut de vérification conservés ; **téléphone, e-mail et adresse effacés**. Dans les commandes passées du revendeur supprimé, **l'adresse de livraison et sa note libre sont effacées** ; montants, statuts, dates, numéros, ville et province de livraison, instantanés et compte rendu de livraison de la société sont conservés. La liste des données conservées est à confirmer par le porteur du projet ; les obligations légales de conservation (comptables notamment) sont à préciser hors de l'outil.
 
+---
+
+## 18. REFUS D'UNE PROPOSITION, PROPOSITIONS SUCCESSIVES ET NOTIFICATIONS DU TÉLÉPHONE (ADR-110, ADR-112 — 2026-12-27)
+
+*Demandes du porteur du projet du 2026-12-27. Les règles côté base sont dans les migrations 054 et 055 (`supabase/pending/`). **La 054 s'impose sur radiza-essai depuis le 2026-12-27. La production n'a ni la 054, ni la 055** ; la 055 n'est appliquée nulle part.*
+
+* **BR-DEM-08 (Refus d'une proposition par le revendeur)** : le revendeur qui a publié une demande peut **accepter ou refuser** chaque proposition reçue.
+  - Seul l'auteur de la demande peut refuser, et seulement une proposition encore en attente. Une proposition déjà commandée, retirée ou refusée ne se traite pas une seconde fois.
+  - Le refus termine **cette proposition seulement** : la société peut en envoyer une nouvelle (BR-DEM-09). L'application le dit avant la confirmation.
+  - Si la société vient de modifier sa proposition, le refus n'est pas enregistré : le revendeur voit d'abord les nouvelles conditions.
+  - Le revendeur peut donner un motif (facultatif, 500 caractères au plus). La société est prévenue et lit la date et le motif.
+  - La demande reste ouverte ; les propositions des autres sociétés ne changent pas.
+  - Statuts : `refused` = la **société** a décliné la demande (sans conditions) ou retiré sa proposition (avec ses conditions) ; `cancelled` avec une date de refus = le **revendeur** a refusé la proposition. Rien n'est supprimé.
+* **BR-DEM-09 (Propositions successives, ADR-112)** : après un refus, la société peut envoyer une **nouvelle proposition** pour la même demande, tant que cette demande est ouverte. Règle donnée par le porteur du projet ; elle remplace « une seule proposition par société et par demande ».
+  - Chaque proposition est un enregistrement à part, avec son statut, ses conditions, ses dates et, s'il y a lieu, son motif de refus. Une proposition refusée, retirée ou commandée n'est plus jamais modifiée.
+  - **Une seule proposition en attente à la fois** par société et par demande. Tant que le revendeur n'a pas répondu, la société modifie celle-là.
+  - Le revendeur ne peut commander que la proposition en attente, jamais une ancienne.
+  - Le revendeur et la société lisent toutes les propositions, numérotées dans l'ordre d'envoi.
+  - Aucun nombre maximal de propositions n'est fixé.
+* **BR-NOT-01 (Notifications du téléphone)** : le téléphone annonce **seulement** les notifications que Radiza crée déjà, à leur destinataire. La page des notifications reste la référence ; un message peut se perdre sans effet sur Radiza.
+* **BR-NOT-02 (Confidentialité)** : le message affiché par le téléphone ne contient ni montant, ni nom, ni produit, ni quantité.
+* **BR-NOT-03 (Pastille « Commandes » du revendeur, ADR-111)** : dans l'application, l'onglet « Commandes » porte le nombre de commandes qui ont changé depuis la dernière consultation sur ce téléphone.
+  - Une commande a changé si son statut enregistré a avancé (confirmée, en préparation, prête, livrée, annulée), ou si l'une de ses notifications n'est pas lue (date d'arrivée modifiée, offre fermée, livraison). Elle compte une seule fois.
+  - Ouvrir la commande, ou « Tout marquer comme vu », éteint la pastille. Aucun événement n'est créé, et les notifications gardent leur état.
+  - Un nombre qui n'a pas pu être lu s'affiche « ? », jamais zéro.
+* **À décider** : aucune notification n'existe aujourd'hui pour l'annulation d'une commande, sa préparation et ses autres changements de statut, ni pour une demande déclinée par une société. La pastille signale les premiers dans l'application ouverte ; elle ne prévient pas le téléphone.

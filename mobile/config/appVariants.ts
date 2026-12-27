@@ -40,8 +40,8 @@ export const APP_VARIANTS: Readonly<Record<AppVariant, Readonly<VariantDefinitio
     name: "Radiza Essai",
     applicationId: "cd.synapta.radiza.essai",
     scheme: "radiza-essai",
-    version: "0.2.0",
-    versionCode: 3,
+    version: "0.3.0",
+    versionCode: 4,
     supabaseOrigin: "https://ptbzpnizrjbsmehwhvby.supabase.co",
     // Site d'essai HTTPS à décider avant la recette complète (docs/mobile-android-variantes.md § 6).
     webOrigin: null,
@@ -170,6 +170,46 @@ export const ICON_BACKGROUND: Readonly<Record<AppVariant, string>> = Object.free
   production: "#0F5A14",
 });
 
+/** Couleur principale de la marque (src/theme/colors.ts), appliquée par Android à la petite icône. */
+const NOTIFICATION_COLOR = "#2f563d";
+/** Même identifiant que PUSH_CHANNEL (src/domain/push.ts), que ce module ne peut pas importer. */
+const NOTIFICATION_CHANNEL = "radiza-activite-1";
+/** Sons à essayer sur le téléphone (src/domain/soundTrial.ts). Un nom de ressource Android : a-z, 0-9 et _. */
+const TRIAL_SOUND_FILES = ["radiza_1_likembe.wav", "radiza_2_marimba.wav", "radiza_3_clochette.wav"];
+/** Fichier Firebase déposé à la main pour un essai local ; ignoré par Git. */
+const LOCAL_GOOGLE_SERVICES = "./google-services.json";
+
+/**
+ * Notifications Android (ADR-110) : RADIZA ESSAI SEULEMENT. La configuration de production ne change pas.
+ * L'envoi demande le fichier Firebase de « cd.synapta.radiza.essai » : EAS le fournit par la variable de
+ * type fichier `GOOGLE_SERVICES_JSON` (jamais dans Git). Sans lui, la fabrication reste possible, mais
+ * l'application ne propose pas les notifications du téléphone (`extra.push` absent). Les sons à essayer
+ * (ADR-111) n'en dépendent pas : l'application en reçoit la liste (`extra.sons`).
+ */
+function notificationConfig(definition: VariantDefinition, env: BuildEnv, fileExists: (path: string) => boolean) {
+  if (definition.variant !== "essai") return { plugins: [], android: {}, extra: {} };
+  const dir = `./assets/variants/${definition.variant}`;
+  const icon = `${dir}/notification.png`;
+  const sounds = TRIAL_SOUND_FILES.filter((file) => fileExists(`${dir}/sons/${file}`));
+  const googleServicesFile =
+    env.GOOGLE_SERVICES_JSON?.trim() || (fileExists(LOCAL_GOOGLE_SERVICES) ? LOCAL_GOOGLE_SERVICES : "");
+  return {
+    plugins: [
+      [
+        "expo-notifications",
+        {
+          ...(fileExists(icon) ? { icon } : {}),
+          color: NOTIFICATION_COLOR,
+          defaultChannel: NOTIFICATION_CHANNEL,
+          ...(sounds.length > 0 ? { sounds: sounds.map((file) => `${dir}/sons/${file}`) } : {}),
+        },
+      ],
+    ],
+    android: googleServicesFile ? { googleServicesFile } : {},
+    extra: { ...(googleServicesFile ? { push: "android" } : {}), ...(sounds.length > 0 ? { sons: sounds } : {}) },
+  };
+}
+
 /** Partie commune lue dans app.json. */
 export interface BaseConfig {
   android?: Record<string, unknown>;
@@ -194,6 +234,7 @@ export function buildAppConfig(base: BaseConfig, env: BuildEnv, fileExists: (pat
     throw new VariantError(`images de « ${definition.name} » absentes (${missing.length} sur 4) ; maquettes à valider puis à intégrer.`);
   }
   const ready = missing.length === 0;
+  const notifications = notificationConfig(definition, env, fileExists);
 
   return {
     ...base,
@@ -214,15 +255,18 @@ export function buildAppConfig(base: BaseConfig, env: BuildEnv, fileExists: (pat
             },
           }
         : {}),
+      ...notifications.android,
     },
     plugins: [
       ...(base.plugins ?? []),
+      ...notifications.plugins,
       ...(ready
         ? [["expo-splash-screen", { image: images.splash, imageWidth: 200, resizeMode: "contain", backgroundColor: definition.splashBackground }]]
         : []),
     ],
     extra: {
       ...base.extra,
+      ...notifications.extra,
       // Identité relue au démarrage (barrière 2) : celle de cette application seulement.
       radiza: {
         variant: definition.variant,

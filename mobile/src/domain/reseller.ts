@@ -353,6 +353,15 @@ export const ORDER_FILTER_LABELS: Record<OrderFilter, string> = {
   cancelled: "Commandes annulées",
 };
 
+/** Libellés courts des pastilles de la barre de filtres ; le panneau garde les libellés complets. */
+export const ORDER_FILTER_CHIPS: Record<OrderFilter, string> = {
+  all: "Toutes",
+  pending: "En attente",
+  in_progress: "En préparation",
+  delivered: "Livrées",
+  cancelled: "Annulées",
+};
+
 const IN_PROGRESS: readonly OrderStatus[] = ["confirmed", "preparing", "ready"];
 
 export function orderMatchesFilter(status: OrderStatus, filter: OrderFilter): boolean {

@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Camera, X } from "lucide-react-native";
 
 import { AppText, Button } from "@/components/ui";
-import { radius, spacing } from "@/theme";
+import { colors, radius, spacing } from "@/theme";
 
 /**
  * Scanner du QR présenté par le revendeur (QRScannerModal du Web, `html5-qrcode`), par la caméra du
@@ -59,7 +59,7 @@ export function QrScannerModal({
           />
         ) : (
           <View style={[styles.center, { paddingTop: insets.top + spacing.xl }]}>
-            <Camera size={40} color="#ffffff" />
+            <Camera size={40} color={colors.onDark} />
             <AppText variant="label" align="center" style={styles.light}>
               {permission === null ? "Préparation de la caméra…" : "Accès à la caméra nécessaire"}
             </AppText>
@@ -97,7 +97,7 @@ export function QrScannerModal({
           hitSlop={12}
           style={[styles.close, { top: insets.top + spacing.md }]}
         >
-          <X size={22} color="#ffffff" />
+          <X size={22} color={colors.onDark} />
         </Pressable>
       </View>
     </Modal>
@@ -105,20 +105,20 @@ export function QrScannerModal({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#000000" },
+  root: { flex: 1, backgroundColor: colors.camera },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, paddingHorizontal: spacing.xl },
-  light: { color: "#ffffff" },
+  light: { color: colors.onDark },
   frameWrap: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", gap: spacing.lg },
-  frame: { width: 240, height: 240, borderRadius: radius.lg, borderWidth: 3, borderColor: "#ffffff" },
+  frame: { width: 240, height: 240, borderRadius: radius.lg, borderWidth: 3, borderColor: colors.onDark },
   hint: { paddingHorizontal: spacing.xl },
   close: {
     position: "absolute",
     right: spacing.md,
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(0,0,0,0.55)",
+    backgroundColor: colors.cameraOverlay,
   },
 });

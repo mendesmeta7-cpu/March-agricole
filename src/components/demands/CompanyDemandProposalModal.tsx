@@ -1,11 +1,12 @@
 import { useState, useRef, useTransition, useMemo } from "react";
 import { Drawer } from "@/components/ui/Drawer";
-import { DemandItem } from "@/lib/queries/demands";
+import { DemandItem, DemandResponseItem } from "@/lib/queries/demands";
 import { createDemandProposalAction } from "@/lib/actions/demands";
 import { Select } from "@/components/ui/Select";
 import { Send, AlertCircle, DollarSign, Scale, FileText, Info, CheckCircle2, Sprout } from "lucide-react";
 import { formatMoney, formatQuantityWithUnit } from "@/lib/utils/numberFormat";
 import EstimatedDeliveryDateField from "@/components/demands/EstimatedDeliveryDateField";
+import { formatLongDate } from "@/components/demands/CompanyResponseCard";
 
 interface CompanyProductionOption {
   id: string;
@@ -20,16 +21,42 @@ interface CompanyDemandProposalModalProps {
   isOpen: boolean;
   onClose: () => void;
   demand: DemandItem | null;
+  /** Réponse actuelle de la société : proposition en attente (l'envoi la modifie) ou refusée (il en crée une autre). */
+  previousResponse?: DemandResponseItem | null;
   companyProductions: CompanyProductionOption[];
   onSuccess?: (message: string) => void;
   /** MP-1 / D-12 (Z1) : date du jour de la société (fuseau de sa province) ; null → champ de date indisponible. */
   deliveryDateToday?: string | null;
 }
 
+/** Ce que l'envoi change quand la société a déjà proposé pour cette demande (054, ADR-112). */
+function PreviousProposal({ response, demandUnit }: { response: DemandResponseItem; demandUnit: string }) {
+  const unit = response.unit || demandUnit;
+  const terms = `${formatQuantityWithUnit(response.proposed_quantity, unit)} à ${formatMoney(response.unit_price, response.currency)}/${unit}`;
+  const refusedAt = response.status === "cancelled" ? response.reseller_refused_at : null;
+  if (response.status !== "proposed" && !refusedAt) return null;
+  return (
+    <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs flex items-start gap-2.5">
+      <Info className="w-4 h-4 shrink-0 text-blue-700 mt-0.5" aria-hidden="true" />
+      <div className="flex-1 min-w-0 leading-relaxed space-y-1">
+        <p className="font-bold">{refusedAt ? "Nouvelle proposition après un refus" : "Vous modifiez votre proposition en attente"}</p>
+        <p className="break-words">
+          {refusedAt
+            ? `Proposition refusée le ${formatLongDate(refusedAt)} : ${terms}. ${
+                response.reseller_refusal_reason ? `Motif : « ${response.reseller_refusal_reason} »` : "Aucun motif donné."
+              }`
+            : `Proposition actuelle : ${terms}. Après l'envoi, le revendeur verra seulement les nouvelles conditions.`}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export default function CompanyDemandProposalModal({
   isOpen,
   onClose,
   demand,
+  previousResponse = null,
   companyProductions,
   onSuccess,
   deliveryDateToday = null,
@@ -74,6 +101,8 @@ export default function CompanyDemandProposalModal({
 
     const formData = new FormData(formRef.current || undefined);
     formData.set("demand_id", demand.id);
+    // Proposition en attente affichée ci-dessus, que cet envoi modifie ; sinon, nouvelle proposition (ADR-112).
+    if (previousResponse?.status === "proposed") formData.set("proposal_id", previousResponse.id);
 
     startTransition(async () => {
       const res = await createDemandProposalAction(formData);
@@ -122,7 +151,7 @@ export default function CompanyDemandProposalModal({
           <button
             type="submit"
             form="proposal-form"
-            disabled={isPending || eligibleProductions.length === 0 || !quantity || !unitPrice}
+            disabled={isPending || successMessage !== null || eligibleProductions.length === 0 || !quantity || !unitPrice}
             className="px-5 py-2 text-xs font-bold text-white bg-earth-800 hover:bg-earth-900 active:scale-95 disabled:opacity-50 disabled:pointer-events-none rounded-xl shadow-sm transition-all flex items-center gap-1.5"
           >
             {isPending ? (
@@ -159,6 +188,8 @@ export default function CompanyDemandProposalModal({
             </p>
           )}
         </div>
+
+        {previousResponse && !successMessage && <PreviousProposal response={previousResponse} demandUnit={demand.unit} />}
 
         {/* Form Body */}
         <form id="proposal-form" ref={formRef} onSubmit={handleSubmit} className="space-y-4">

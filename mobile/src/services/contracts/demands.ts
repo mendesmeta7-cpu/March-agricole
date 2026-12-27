@@ -24,6 +24,8 @@ export interface DemandService {
   listMine(): Promise<Result<ResellerDemand[]>>;
   /** Une demande du revendeur (NOT_FOUND si elle n'existe pas ou appartient à un autre compte). */
   getMine(demandId: string): Promise<Result<ResellerDemand>>;
+  /** La demande à laquelle répond une proposition reçue : une notification ne désigne que la proposition. */
+  getMineByProposal(proposalId: string): Promise<Result<ResellerDemand>>;
   /** Catalogue, pays, provinces, sociétés et territoire du revendeur ; chaque liste illisible vaut `null`. */
   getFormOptions(): Promise<Result<DemandFormOptions>>;
   /** Demande générale (BR-DEM-01, BR-DEM-02) ; le serveur vérifie le rôle et le produit actif. */
@@ -34,4 +36,11 @@ export interface DemandService {
   createOnProduction(input: ProductionDemandInput): Promise<Result<DemandWriteResult>>;
   /** Retrait d'une demande (statut `cancelled`) : elle n'est plus visible des sociétés. */
   cancel(demandId: string): Promise<Result<DemandWriteResult>>;
+  /**
+   * Refus d'une proposition reçue (054, ADR-110), avec un motif facultatif : enregistré par le serveur, la
+   * société est prévenue et peut proposer de nouveau (ADR-112). `seenVersion` : `updatedAt` de la
+   * proposition affichée ; si la société l'a modifiée depuis, rien n'est écrit. Rejoué : même réponse,
+   * aucun effet. NOT_CONNECTED si la base ne connaît pas encore cette action.
+   */
+  refuseProposal(proposalId: string, reason: string, seenVersion: string | null): Promise<Result<{ message: string }>>;
 }

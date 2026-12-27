@@ -1,20 +1,21 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { Alert, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { BarChart3, Building2, Globe2, Inbox, Info, MapPin, Search, Sparkles, TrendingUp, Users } from "lucide-react-native";
 
-import { ChipTabs, MarketDemandCard, failureNotice, type ActionNotice } from "@/components/company";
+import { ChipTabs, MarketDemandCard, announce, failureNotice } from "@/components/company";
 import {
-  ActiveFilters,
   AppText,
   Button,
   DataList,
+  ExpandableText,
+  FilterBar,
   FilterGroup,
   FilterSheet,
-  FilterTrigger,
   SearchField,
   StatusNotice,
+  confirmAction,
   type ActiveFilter,
 } from "@/components/ui";
 import { haptics } from "@/haptics";
@@ -34,13 +35,18 @@ import {
   type MarketFilters,
 } from "@/domain/marketDemands";
 import { useMarketDemands } from "@/hooks/company";
-import { formatQuantity, formatQuantityWithUnit, unitLabel } from "@/lib/format";
+import { useListMemory } from "@/hooks/useListMemory";
+import { useReloadOnFocus } from "@/hooks/useReloadOnFocus";
+import { formatQuantityWithUnit } from "@/lib/format";
 import { UNEXPECTED_ERROR, type ResourceState } from "@/lib/resource";
+import { resultCount } from "@/lib/resultCount";
 import { companyRoutes } from "@/navigation/companyRoutes";
 import { PreviewBanner } from "@/preview/PreviewBanner";
 import type { Result } from "@/services";
 import { useServices } from "@/services/useServices";
-import { blue, colors, earth, forest, gray, radius, spacing } from "@/theme";
+import { blue, colors, earth, forest, gray, iconSize, radius, spacing } from "@/theme";
+
+const LINE = { one: "ligne", many: "lignes", none: "Aucune" } as const;
 
 type Tab = "general" | "territorial";
 
@@ -48,8 +54,9 @@ type Row = { kind: "demand"; demand: MarketDemand } | { kind: "aggregate"; item:
 
 /**
  * Demandes du marché (MarketDemandsAnalysisView du Web, S-04 du guide) : indicateurs de l'analyse
- * territoriale, onglets « Demandes générales » et « Analyse territoriale », recherche et filtres
- * (produit, province de livraison), cartes avec « Examiner », « Répondre » et refus confirmé.
+ * territoriale, onglets « Demandes générales » et « Analyse territoriale », recherche, produits
+ * demandés en pastilles et filtres (produit, province de livraison) retrouvés au retour sur l'écran,
+ * cartes avec « Examiner », « Répondre » et refus confirmé.
  * L'analyse territoriale, présentée en tableau sur le Web, devient une liste de lignes agrégées.
  * Compteurs et indicateurs n'apparaissent qu'après une lecture réussie (jamais un faux zéro).
  */
@@ -57,27 +64,17 @@ export default function CompanyDemandsScreen() {
   const router = useRouter();
   const services = useServices();
   const { state, reload } = useMarketDemands();
-  const [tab, setTab] = useState<Tab>("general");
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<MarketFilters>(NO_MARKET_FILTERS);
+  const [tab, setTab] = useListMemory<Tab>("societe-demandes-rubrique", "general");
+  const [search, setSearch] = useListMemory("societe-demandes-recherche", "");
+  const [filters, setFilters] = useListMemory<MarketFilters>("societe-demandes-filtres", NO_MARKET_FILTERS);
   const [filtersOpen, setFiltersOpen] = useState(false);
   // Demandes refusées pendant cette visite : retirées de la liste, comme sur le Web.
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [refusingId, setRefusingId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<ActionNotice | null>(null);
   const busy = useRef(false);
 
   // Relecture au retour sur l'écran (après une proposition).
-  const firstFocus = useRef(true);
-  useFocusEffect(
-    useCallback(() => {
-      if (firstFocus.current) {
-        firstFocus.current = false;
-        return;
-      }
-      reload();
-    }, [reload])
-  );
+  useReloadOnFocus(reload);
 
   const overview = state.status === "success" ? state.data : null;
   const demands = useMemo(() => visibleMarketDemands(overview?.demands ?? [], hidden), [overview, hidden]);
@@ -129,40 +126,63 @@ export default function CompanyDemandsScreen() {
     setFilters(NO_MARKET_FILTERS);
   };
 
-  const refuse = async (demand: MarketDemand) => {
-    if (busy.current) return;
-    busy.current = true;
-    setRefusingId(demand.id);
-    setNotice(null);
-    let result: Result<void>;
-    try {
-      result = await services.marketDemands.refuse(demand.id);
-    } catch {
-      result = { ok: false, error: UNEXPECTED_ERROR };
-    }
-    busy.current = false;
-    setRefusingId(null);
-    if (result.ok) {
-      haptics.success();
-      setHidden((prev) => new Set(prev).add(demand.id));
-      setNotice({ variant: "info", title: MARKET_TEXTS.refusedTitle, description: MARKET_TEXTS.refusedDescription });
-      return;
-    }
-    // Envoi refusé ou échoué, « non connecté » compris (ADR-075).
-    haptics.error();
-    setNotice(failureNotice(result.error, "Erreur"));
-  };
+  const refuse = useCallback(
+    async (demand: MarketDemand) => {
+      if (busy.current) return;
+      const confirmed = await confirmAction({
+        title: MARKET_TEXTS.refuseTitle,
+        message: [
+          MARKET_TEXTS.refuseDescription(
+            demand.productName,
+            formatQuantityWithUnit(demand.quantity, demand.unit),
+            demand.provinceName
+          ),
+          demand.myResponse?.status === "proposed" ? MARKET_TEXTS.refuseWithdraws : null,
+        ]
+          .filter(Boolean)
+          .join(" "),
+        confirmLabel: MARKET_TEXTS.refuseConfirm,
+        tone: "danger",
+      });
+      if (!confirmed || busy.current) return;
+      busy.current = true;
+      setRefusingId(demand.id);
+      let result: Result<void>;
+      try {
+        result = await services.marketDemands.refuse(demand.id);
+      } catch {
+        result = { ok: false, error: UNEXPECTED_ERROR };
+      }
+      busy.current = false;
+      setRefusingId(null);
+      if (result.ok) {
+        haptics.success();
+        setHidden((prev) => new Set(prev).add(demand.id));
+        announce({ variant: "info", title: MARKET_TEXTS.refusedTitle, description: MARKET_TEXTS.refusedDescription });
+        return;
+      }
+      // Envoi refusé ou échoué, « non connecté » compris (ADR-075).
+      haptics.error();
+      announce(failureNotice(result.error, MARKET_TEXTS.refuseFailed));
+    },
+    [services]
+  );
+  const examine = useCallback((demand: MarketDemand) => router.push(companyRoutes.demand(demand.id)), [router]);
+  const respond = useCallback((demand: MarketDemand) => router.push(companyRoutes.propose(demand.id)), [router]);
 
-  const confirmRefuse = (demand: MarketDemand) => {
-    Alert.alert(
-      MARKET_TEXTS.refuseTitle,
-      MARKET_TEXTS.refuseDescription(demand.productName, formatQuantityWithUnit(demand.quantity, demand.unit), demand.provinceName),
-      [
-        { text: "Annuler", style: "cancel" },
-        { text: MARKET_TEXTS.refuseConfirm, style: "destructive", onPress: () => void refuse(demand) },
-      ]
-    );
-  };
+  // Pastilles : les produits réellement présents dans la rubrique, les plus demandés d'abord. Le panneau
+  // des filtres garde tout le catalogue.
+  const productChips = useMemo(() => {
+    const source = tab === "general" ? demands : (aggregates ?? []);
+    const byProduct = new Map<string, { value: string; label: string; count: number }>();
+    for (const { productId, productName } of source) {
+      const chip = byProduct.get(productId);
+      if (chip) chip.count++;
+      else byProduct.set(productId, { value: productId, label: productName, count: 1 });
+    }
+    const products = Array.from(byProduct.values()).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "fr"));
+    return [{ value: ALL as string, label: "Tous", count: source.length }, ...products];
+  }, [tab, demands, aggregates]);
 
   const rows: Row[] =
     tab === "general"
@@ -175,18 +195,15 @@ export default function CompanyDemandsScreen() {
   const volumeText = stats
     ? stats.volumeByUnit.length === 0
       ? "0"
-      : stats.volumeByUnit.map((u) => `${formatQuantity(u.total)} ${u.unitLabel}`).join(" · ")
+      : stats.volumeByUnit.map((u) => formatQuantityWithUnit(u.total, u.unitLabel)).join(" · ")
     : null;
 
   const header = (
     <View style={styles.header}>
       <PreviewBanner />
       {overview ? (
-        <AppText variant="small" tone="muted">
-          {MARKET_TEXTS.description(overview.companyName || MARKET_TEXTS.companyFallback)}
-        </AppText>
+        <ExpandableText>{MARKET_TEXTS.description(overview.companyName || MARKET_TEXTS.companyFallback)}</ExpandableText>
       ) : null}
-      {notice ? <StatusNotice variant={notice.variant} title={notice.title} description={notice.description} appear /> : null}
       {overview && (overview.aggregates === null || overview.catalog === null) ? (
         <StatusNotice
           variant="unavailable"
@@ -244,31 +261,12 @@ export default function CompanyDemandsScreen() {
       ) : null}
 
       {overview && hasAnyData ? (
-        <>
-          <View style={styles.searchRow}>
-            <View style={styles.flex}>
-              <SearchField
-                value={search}
-                onChangeText={setSearch}
-                placeholder={MARKET_TEXTS.searchPlaceholder}
-                accessibilityLabel="Filtrer par produit, province, localité, notes"
-              />
-            </View>
-            <FilterTrigger activeCount={activeCount - (search.trim() ? 1 : 0)} onPress={() => setFiltersOpen(true)} />
-          </View>
-          <ActiveFilters filters={active} />
-        </>
-      ) : null}
-
-      {overview && tab === "general" && demands.length > 0 ? (
-        <View style={styles.countRow}>
-          <AppText variant="caption" tone="muted" style={styles.flex}>
-            {demandsCountLabel(filteredDemands.length, demands.length)}
-          </AppText>
-          {activeCount > 0 && filteredDemands.length < demands.length && filteredDemands.length > 0 ? (
-            <Button label={MARKET_TEXTS.showAll} variant="ghost" onPress={reset} />
-          ) : null}
-        </View>
+        <SearchField
+          value={search}
+          onChangeText={setSearch}
+          placeholder={MARKET_TEXTS.searchPlaceholder}
+          accessibilityLabel="Filtrer par produit, province, localité, notes"
+        />
       ) : null}
 
       {overview && tab === "territorial" && aggregates ? (
@@ -297,16 +295,36 @@ export default function CompanyDemandsScreen() {
     </View>
   );
 
+  const total = tab === "general" ? demands.length : (aggregates?.length ?? 0);
+  const bar =
+    overview && total > 0 ? (
+      <FilterBar<string>
+        label={MARKET_TEXTS.filterProduct}
+        chips={productChips}
+        selected={filters.productId}
+        onSelect={(value) => set("productId", value)}
+        onOpenFilters={() => setFiltersOpen(true)}
+        active={active}
+        onReset={reset}
+        searching={search.trim() !== ""}
+        result={
+          tab === "general"
+            ? demandsCountLabel(filteredDemands.length, demands.length)
+            : resultCount(filteredAggregates.length, total, LINE)
+        }
+      />
+    ) : undefined;
+
   const empty =
     tab === "general"
       ? demands.length === 0
         ? {
-            icon: <Inbox size={28} color={earth[600]} />,
+            icon: <Inbox size={iconSize.hero} color={earth[600]} />,
             title: MARKET_TEXTS.generalEmptyTitle,
             description: MARKET_TEXTS.generalEmptyDescription,
           }
         : {
-            icon: <Search size={28} color={gray[400]} />,
+            icon: <Search size={iconSize.hero} color={gray[400]} />,
             title: MARKET_TEXTS.noResultTitle,
             description: MARKET_TEXTS.noResultDescription,
             actionLabel: MARKET_TEXTS.resetFilters,
@@ -314,7 +332,7 @@ export default function CompanyDemandsScreen() {
           }
       : aggregates === null
         ? {
-            icon: <BarChart3 size={28} color={gray[400]} />,
+            icon: <BarChart3 size={iconSize.hero} color={gray[400]} />,
             title: MARKET_TEXTS.aggregatesUnavailableTitle,
             description: MARKET_TEXTS.aggregatesUnavailable,
             actionLabel: "Réessayer",
@@ -322,12 +340,12 @@ export default function CompanyDemandsScreen() {
           }
         : aggregates.length === 0
           ? {
-              icon: <Globe2 size={28} color={forest[700]} />,
+              icon: <Globe2 size={iconSize.hero} color={forest[700]} />,
               title: MARKET_TEXTS.territorialEmptyTitle,
               description: MARKET_TEXTS.territorialEmptyDescription,
             }
           : {
-              icon: <BarChart3 size={28} color={gray[400]} />,
+              icon: <BarChart3 size={iconSize.hero} color={gray[400]} />,
               title: MARKET_TEXTS.aggregateNoResultTitle,
               description: MARKET_TEXTS.aggregateNoResultDescription,
               actionLabel: MARKET_TEXTS.resetFilters,
@@ -399,15 +417,17 @@ export default function CompanyDemandsScreen() {
               demand={row.demand}
               compatibleCount={productions ? eligibleProductions(productions, row.demand.productId).length : null}
               refusing={refusingId === row.demand.id}
-              onExamine={() => router.push(companyRoutes.demand(row.demand.id))}
-              onRespond={() => router.push(companyRoutes.propose(row.demand.id))}
-              onRefuse={() => confirmRefuse(row.demand)}
+              onExamine={examine}
+              onRespond={respond}
+              onRefuse={refuse}
             />
           ) : (
             <AggregateRow item={row.item} />
           )
         }
         header={header}
+        bar={bar}
+        resetKey={`${tab}|${filters.productId}|${filters.provinceId}|${search}`}
         unavailableTitle="Demandes du marché indisponibles"
         empty={empty}
         ListFooterComponent={footer}
@@ -439,7 +459,7 @@ export default function CompanyDemandsScreen() {
 
 /** Ligne de l'analyse territoriale (une ligne du tableau du Web). */
 function AggregateRow({ item }: { item: MarketAggregate }) {
-  const quantity = `${formatQuantity(item.totalQuantity)} ${unitLabel(item.unit, item.totalQuantity) || item.unit}`;
+  const quantity = formatQuantityWithUnit(item.totalQuantity, item.unit);
   return (
     <View
       accessible
@@ -511,8 +531,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   statWide: { flexBasis: "100%" },
-  searchRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  countRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   territorialHead: { gap: spacing.md },
   tableHead: {
     flexDirection: "row",

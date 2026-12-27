@@ -3,6 +3,61 @@
 
 Toutes les modifications notables apportées à ce projet sont consignées dans ce document de manière chronologique.
 
+## [MIGRATION-054-ESSAI] - 2026-12-27
+### Migration 054 Appliquée sur Radiza Essai, et Seulement Là
+
+* Appliquée à radiza-essai par `execute_sql`, en un seul bloc avec sa ligne d'historique, sur accord du porteur du projet. Historique : 55 lignes. **Production inchangée.**
+* Contrôlé après : les deux fonctions identiques au fichier, politiques RLS et droits inchangés, les deux propositions existantes intactes. Un visiteur ne peut pas refuser ; un autre revendeur et une autre société ne lisent rien.
+* Effet immédiat sur l'essai : l'APK 0.2.0 (3) ne peut plus proposer ni décliner. Utiliser Expo Go jusqu'à l'APK 0.3.0 (4).
+* Reste : essai sur téléphone (pilotage § 30.14).
+
+## [PROPOSITIONS-SUCCESSIVES] - 2026-12-27
+### Une Société Peut Proposer de Nouveau après un Refus ; Migration 054 Corrigée (Local, Non Appliquée)
+
+* Corrigé, à la demande du porteur du projet : la règle « une seule proposition par société et par demande » est retirée. Chaque proposition est une ligne, avec son statut, ses conditions et ses dates ; un refus n'est jamais écrasé.
+* Modifié : migration 054, son retour arrière et ses essais. **Appliquée nulle part.** Aucune politique RLS modifiée, aucun statut nouveau.
+* Ajouté (mobile et Web) : après un refus, la société voit la date, le motif et les conditions refusées, puis peut envoyer une nouvelle proposition. Propositions numérotées, précédentes conservées à l'écran.
+* Ajouté (Web) : bouton « Refuser » pour le revendeur, avec confirmation et motif facultatif. Il n'apparaît que si la base a la 054.
+* Modifié : une proposition retirée par la société garde ses conditions dans l'historique (après la 054).
+* Corrigé (Web) : la fenêtre de proposition et celle des propositions reçues repartent de zéro à chaque ouverture ; un ancien prix ou un ancien message n'y reste plus.
+* À savoir : publier ce Web avant d'appliquer la 054 en production. Sur l'essai, l'APK 0.2.0 (3) ne pourra plus proposer après la 054, jusqu'à l'APK 0.3.0 (4).
+* Vérifié : 054 46/46 et cinq cas d'actions simultanées sur une base locale ; mobile 563/563, Web 289/289, TypeScript 0. Écrans vus dans un navigateur. Aucun essai sur téléphone. Voir ADR-112.
+
+## [MOBILE-AJUSTEMENTS] - 2026-12-27
+### Après l'Essai sur Expo Go : Accueil Revendeur, Pastille « Commandes », Essai du Son (Local, Aucun APK)
+
+* Essais de la modernisation sur Expo Go déclarés terminés par le porteur du projet ; le résultat général lui convient.
+* Retiré de l'accueil Revendeur : raccourcis, nombre posé sur la cloche, puis bloc « À suivre » et ses lectures. Le reste de l'accueil ne change pas.
+* Ajouté : pastille sur l'onglet « Commandes » du Revendeur (nombre de commandes qui ont changé), repère « Nouveau » dans la liste, « Tout marquer comme vu ». Faits lus sur le serveur ; rien n'y est écrit.
+* Préparé : essai du son dans Radiza Essai (trois sons, un canal Android chacun, carte dans Mon profil). **Aucun son choisi.** À valider sur téléphone, avec l'APK.
+* Vérifié : mobile 545/545, Web 278/278, TypeScript 0. Écrans vus dans un navigateur, avec les données de démonstration.
+* Aucune migration, aucun déploiement, aucun APK, aucune opération en production. Voir ADR-111 et guide mobile § 7.20.
+
+## [MOBILE-MODERNISATION] - 2026-12-27
+### Radiza Essai 0.3.0 Préparée : Interface, Saisie, Filtres, Refus d'une Proposition et Notifications (Local, Aucun APK)
+
+* Ajouté : thème unique (`mobile/src/theme`), contrôlé par un test, et règles d'interface dans `CLAUDE.md`. Couleurs, logo, police et style inchangés.
+* Modifié : tableaux de bord Société et Revendeur rapprochés du Web : salutation, photo, alertes, finances, tendance et provinces de la demande, activité récente, avantages, propositions à traiter.
+* Corrigé : photos de profil et logos absents. Leur adresse n'était pas demandée au serveur, et un échec de chargement restait affiché.
+* Modifié : formulaires : calendrier, date guidée JJ/MM/AAAA, quantités et prix, erreur sous le champ, saisie conservée après une erreur, champ actif visible au-dessus du clavier.
+* Modifié : listes (filtres visibles, nombre de résultats, « Réinitialiser », filtres et position conservés au retour) et fiches (action principale fixe en bas, actions sensibles à part).
+* Modifié : confirmations dans un panneau du bas, messages courts, chargements de la forme du contenu, état hors connexion.
+* Modifié : unités lisibles et accordées (« 12 tonnes », « 40 sacs de 50 kg »). La valeur enregistrée ne change pas.
+* Préparé, **non appliqué** : migration 054, refus d'une proposition par le revendeur. « Refuser » n'apparaît que si la base la connaît.
+* Préparé, **non appliqué ni déployé** : notifications sur le téléphone (migration 055, fonction `push-notifications`, notice `docs/mobile-notifications-android.md`). Trois sons proposés, aucun intégré.
+* Ajouté : `expo-notifications` et `expo-network`, modules natifs. Ils demandent un nouvel APK d'essai, 0.3.0 (4), non fabriqué.
+* Vérifié : mobile 521/521, Web 278/278, TypeScript 0. Migrations essayées sur une base locale. Écrans vus dans un navigateur, avec les données de démonstration, en 360 × 640 et 320 × 568.
+* **Jamais essayé sur un téléphone à ce jour.** Aucune opération en production, aucun changement Supabase ou Vercel. Voir ADR-110 et guide mobile § 7.20.
+
+## [MISE-EN-PRODUCTION-P6.6] - 2026-12-27
+### Procédure de Maintenance des Deux Applications Android (Documentation Seulement)
+
+* Ajouté : `docs/mobile-android-maintenance.md` : accès, séparation Essai et Production, fabrication, contrôles, clés de signature, sauvegardes, versions, erreurs fréquentes et reprise après une panne.
+* Le guide `docs/mobile-android-variantes.md` renvoie à cette procédure.
+* Jamais essayés, et indiqués comme tels : récupération du compte Expo, remise d'une clé chez Expo, fabrication et ouverture des sauvegardes depuis un autre ordinateur.
+* Corrigé après relecture du porteur du projet : vérification des clés avant toute fabrication, commande pour la clé d'essai, identification du fichier chiffré avant tout démontage, dates d'expiration réelles des APK.
+* Reste à faire : troisième copie des clés, hors de l'ordinateur. Aucun changement de code, de configuration, de sauvegarde ou de service. Voir pilotage § 30.11.
+
 ## [MISE-EN-PRODUCTION-P6.5] - 2026-12-27
 ### Radiza (Production) 0.2.0 (1) sur Téléphone, en Consultation Seulement
 

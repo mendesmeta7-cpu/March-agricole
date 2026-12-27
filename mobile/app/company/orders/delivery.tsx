@@ -6,7 +6,18 @@ import { Calendar, CheckCircle2, Layers, MapPin, PackageCheck, QrCode, Search, S
 import { StatusBadge } from "@/components/business";
 import { failureNotice, QrScannerModal, type ActionNotice } from "@/components/company";
 import { DetailSection } from "@/components/reseller";
-import { AppText, BottomSheet, Button, Card, InfoRow, Screen, StatusNotice, TextField } from "@/components/ui";
+import {
+  AppText,
+  BottomSheet,
+  Button,
+  Card,
+  FadeIn,
+  FormScreen,
+  InfoRow,
+  Screen,
+  StatusNotice,
+  TextField,
+} from "@/components/ui";
 import {
   DELIVERY_ALREADY_DONE,
   DELIVERY_EMPTY_IDENTIFIER,
@@ -21,6 +32,7 @@ import {
   type DeliveryOrder,
 } from "@/domain/companyOrders";
 import { haptics } from "@/haptics";
+import { useStepBack } from "@/hooks/useLeaveGuard";
 import { formatDate, formatDateTime, formatMoney, formatQuantityWithUnit } from "@/lib/format";
 import { UNEXPECTED_ERROR } from "@/lib/resource";
 import { companyRoutes } from "@/navigation/companyRoutes";
@@ -51,6 +63,9 @@ function lookupNotice(error: ServiceError): ActionNotice {
  *
  * Scan du QR par la caméra (expo-camera, autorisé le 2026-12-19, ADR-107) : le code lu part à la
  * même recherche que le numéro saisi, nettoyée comme sur le Web. La saisie du numéro reste possible.
+ *
+ * La commande trouvée prend tout l'écran, sa confirmation fixée en bas (ADR-110) ; le retour revient à
+ * la recherche, ou à la fiche de commande si l'on en vient.
  */
 export default function DeliveryScreen() {
   const { reference } = useLocalSearchParams<{ reference?: string }>();
@@ -61,6 +76,8 @@ export default function DeliveryScreen() {
   const [confirmed, setConfirmed] = useState<DeliveryConfirmation | null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
   const latest = useRef(0);
+  /** Numéro transmis par la fiche d'une commande : le retour y ramène directement. */
+  const fromOrder = typeof reference === "string" && reference !== "" && identifier === reference;
 
   const search = async (raw: string, byUser: boolean) => {
     const clean = normalizeDeliveryIdentifier(raw);
@@ -101,6 +118,21 @@ export default function DeliveryScreen() {
     setConfirmed(null);
     setLookup({ status: "idle" });
   };
+
+  useStepBack(lookup.status === "found" && !confirmed && !fromOrder, reset);
+
+  if (confirmed) {
+    return (
+      <Screen edges={["bottom"]} scroll>
+        <PreviewBanner />
+        <Success confirmation={confirmed} unit={lookup.status === "found" ? lookup.order.unit : ""} onReset={reset} />
+      </Screen>
+    );
+  }
+
+  if (lookup.status === "found") {
+    return <DeliveryCheck order={lookup.order} onConfirmed={setConfirmed} onOther={reset} />;
+  }
 
   return (
     <Screen edges={["bottom"]} scroll>
@@ -175,38 +207,52 @@ export default function DeliveryScreen() {
       {lookup.status === "error" ? (
         <StatusNotice variant={lookup.notice.variant} title={lookup.notice.title} description={lookup.notice.description} />
       ) : null}
-
-      {confirmed ? (
-        <Success confirmation={confirmed} unit={lookup.status === "found" ? lookup.order.unit : ""} onReset={reset} />
-      ) : lookup.status === "found" ? (
-        <DeliveryPanel order={lookup.order} onConfirmed={setConfirmed} />
-      ) : null}
     </Screen>
   );
 }
 
-function DeliveryPanel({
+/** Commande trouvée : tout ce qui se vérifie avant la remise, puis la confirmation, fixée en bas. */
+function DeliveryCheck({
   order,
   onConfirmed,
+  onOther,
 }: {
   order: DeliveryOrder;
   onConfirmed: (confirmation: DeliveryConfirmation) => void;
+  onOther: () => void;
 }) {
   const [notes, setNotes] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const block = deliveryBlockMessage(order.status);
   const origin = deliveryOrigin(order);
+  const deliverable = canConfirmDelivery(order.status);
 
   return (
-    <>
-      <View style={styles.head}>
+    <FormScreen
+      primary={
+        deliverable ? (
+          <Button
+            label="CONFIRMER LA LIVRAISON"
+            size="lg"
+            fullWidth
+            leftIcon={<PackageCheck size={18} color={colors.onPrimary} />}
+            onPress={() => setConfirmOpen(true)}
+          />
+        ) : undefined
+      }
+      secondary={<Button label="Rechercher une autre commande" variant={deliverable ? "ghost" : "outline"} fullWidth onPress={onOther} />}
+    >
+      <PreviewBanner />
+      <FadeIn style={styles.head}>
         <AppText variant="title" accessibilityRole="header" selectable style={styles.number}>
           {order.orderNumber}
         </AppText>
         <AppText variant="small" tone="muted">
           Vérification de la commande & confirmation de livraison
         </AppText>
-      </View>
+      </FadeIn>
+
+      {block ? <StatusNotice variant="info" title="Livraison impossible" description={block} /> : null}
 
       {order.status === "delivered" ? (
         <View style={styles.delivered}>
@@ -258,9 +304,7 @@ function DeliveryPanel({
         <InfoRow label="Montant total" value={formatMoney(order.totalAmount, order.currency)} emphasis />
       </DetailSection>
 
-      {block ? <StatusNotice variant="info" title="Livraison impossible" description={block} /> : null}
-
-      {canConfirmDelivery(order.status) ? (
+      {deliverable ? (
         <>
           <TextField
             label="Observations / Notes de remise"
@@ -269,13 +313,6 @@ function DeliveryPanel({
             value={notes}
             onChangeText={setNotes}
             placeholder="Ex: Marchandise contrôlée et remise au transporteur..."
-          />
-          <Button
-            label="CONFIRMER LA LIVRAISON"
-            size="lg"
-            fullWidth
-            leftIcon={<PackageCheck size={18} color={colors.onPrimary} />}
-            onPress={() => setConfirmOpen(true)}
           />
           <ConfirmDeliverySheet
             order={order}
@@ -289,7 +326,7 @@ function DeliveryPanel({
           />
         </>
       ) : null}
-    </>
+    </FormScreen>
   );
 }
 
@@ -345,9 +382,9 @@ function ConfirmDeliverySheet({
         if (!sending) onClose();
       }}
       title="Confirmer que cette commande a bien été remise et livrée ?"
+      notice={error ? <StatusNotice variant={error.variant} title={error.title} description={error.description} /> : null}
       footer={
         <View style={styles.sheetActions}>
-          <Button label="Annuler" variant="outline" fullWidth disabled={sending} onPress={onClose} />
           <Button
             label="Oui, confirmer la livraison"
             fullWidth
@@ -355,6 +392,7 @@ function ConfirmDeliverySheet({
             loadingLabel="Validation..."
             onPress={() => void confirm()}
           />
+          <Button label="Annuler" variant="outline" fullWidth disabled={sending} onPress={onClose} />
         </View>
       }
     >
@@ -362,7 +400,6 @@ function ConfirmDeliverySheet({
         Cette action basculera définitivement la commande au statut « Livrée » et confirmera la réservation de{" "}
         {formatQuantityWithUnit(order.totalOrderedQuantity, order.unit)}.
       </AppText>
-      {error ? <StatusNotice variant={error.variant} title={error.title} description={error.description} /> : null}
     </BottomSheet>
   );
 }

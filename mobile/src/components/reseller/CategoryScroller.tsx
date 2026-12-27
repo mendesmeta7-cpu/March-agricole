@@ -21,7 +21,7 @@ import { haptics } from "@/haptics";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { optimizedImageUrl } from "@/lib/imageUrl";
 import type { ResourceState } from "@/lib/resource";
-import { amber, colors, emerald, forest, gray, motion, orange, spacing, yellow } from "@/theme";
+import { amber, colors, emerald, forest, gray, motion, orange, radius, spacing, yellow } from "@/theme";
 
 /** Icônes et couleurs de repli du Web (getCategoryFallbackIcon de CategoryScroller.tsx). */
 const FALLBACK_ICONS: Record<CategoryIconKey, { Icon: LucideIcon; color: string }> = {
@@ -113,7 +113,7 @@ export function CategoryScroller({ options, selected, onSelect, onRetry }: Categ
           accessibilityLabel="Catégories de produits"
         >
           <Tile label="Toutes" accessibilityLabel="Toutes les catégories" selected={selected === ALL_CATEGORIES} onPress={() => choose(ALL_CATEGORIES)} all>
-            <LayoutGrid size={22} color={selected === ALL_CATEGORIES ? "#ffffff" : forest[700]} strokeWidth={selected === ALL_CATEGORIES ? 2.2 : 1.8} />
+            <LayoutGrid size={22} color={selected === ALL_CATEGORIES ? colors.onPrimary : forest[700]} strokeWidth={selected === ALL_CATEGORIES ? 2.2 : 1.8} />
           </Tile>
           {options.data.categories.map((category) => (
             <Tile
@@ -186,7 +186,7 @@ function Tile({
       <AppText
         variant="caption"
         weight={selected ? "bold" : "medium"}
-        numberOfLines={1}
+        numberOfLines={2}
         align="center"
         style={[styles.label, selected ? styles.labelSelected : null]}
       >
@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
   box: {
     width: TILE,
     height: TILE,
-    borderRadius: 16,
+    borderRadius: radius.lg,
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",

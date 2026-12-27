@@ -96,6 +96,23 @@ export function createSupabaseNotificationService(
       }
     },
 
+    /** Décompte seul (aucune ligne lue), comme unreadCount du Web (src/lib/queries/notifications.ts). */
+    async countUnread() {
+      const user = await currentUserId(NOTIFICATIONS_LOAD_FAILED_MESSAGE);
+      if (!user.ok) return user;
+      try {
+        const { error, count } = await db
+          .from("notifications")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", user.data)
+          .is("read_at", null);
+        if (error) return failFrom(error, NOTIFICATIONS_LOAD_FAILED_MESSAGE);
+        return typeof count === "number" ? ok(count) : fail("UNKNOWN", NOTIFICATIONS_LOAD_FAILED_MESSAGE);
+      } catch (thrown) {
+        return failFrom(fromThrown(thrown), NOTIFICATIONS_LOAD_FAILED_MESSAGE);
+      }
+    },
+
     async markRead(notificationId) {
       if (!notificationId) return fail("VALIDATION", NOTIFICATION_UPDATE_FAILED_MESSAGE);
       const user = await currentUserId(NOTIFICATION_UPDATE_FAILED_MESSAGE);

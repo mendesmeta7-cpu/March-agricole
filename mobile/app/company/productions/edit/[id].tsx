@@ -1,12 +1,10 @@
-import { ScrollView, StyleSheet } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams } from "expo-router";
 
 import { ProductionFormView } from "@/components/company/ProductionFormView";
 import { DetailState } from "@/components/reseller";
+import { Screen } from "@/components/ui";
 import { useCompanyProduction, useProductionProductOptions } from "@/hooks/company";
 import { PreviewBanner } from "@/preview/PreviewBanner";
-import { colors, spacing } from "@/theme";
 
 /**
  * Modification d'une production (ProductionForm du Web, mode édition), en plein écran. Le produit
@@ -20,33 +18,24 @@ export default function EditProductionScreen() {
 
   if (state.status === "success") {
     return (
-      <SafeAreaView edges={["bottom"]} style={styles.fill}>
-        <ProductionFormView
-          production={state.data.production}
-          products={products.state.status === "success" ? products.state.data : []}
-        />
-      </SafeAreaView>
+      <ProductionFormView
+        production={state.data.production}
+        products={products.state.status === "success" ? products.state.data : []}
+      />
     );
   }
   return (
-    <SafeAreaView edges={["bottom"]} style={styles.fill}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <PreviewBanner />
-        <DetailState
-          state={state}
-          onRetry={reload}
-          unavailableTitle="Production indisponible"
-          notFoundTitle="Production introuvable"
-          notFoundDescription="Cette production n'existe pas ou n'appartient pas à votre société."
-        >
-          {() => null}
-        </DetailState>
-      </ScrollView>
-    </SafeAreaView>
+    <Screen edges={["bottom"]} scroll>
+      <PreviewBanner />
+      <DetailState
+        state={state}
+        onRetry={reload}
+        unavailableTitle="Production indisponible"
+        notFoundTitle="Production introuvable"
+        notFoundDescription="Cette production n'existe pas ou n'appartient pas à votre société."
+      >
+        {() => null}
+      </DetailState>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg },
-});

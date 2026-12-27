@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
-  Alert,
   Animated,
   Linking,
   StyleSheet,
@@ -16,7 +15,7 @@ import { Image } from "expo-image";
 import { useFocusEffect, useRouter } from "expo-router";
 import { ArrowRight, Megaphone, Pause, Play, Sparkles } from "lucide-react-native";
 
-import { AppText, GradientFill, PressableScale, Skeleton } from "@/components/ui";
+import { AppText, GradientFill, PressableScale, Skeleton, showToast } from "@/components/ui";
 import {
   BANNER_ROTATION_MS,
   HIGHLIGHT_BADGE,
@@ -30,14 +29,14 @@ import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { optimizedImageUrl } from "@/lib/imageUrl";
 import type { ResourceState } from "@/lib/resource";
 import { resellerRoutes, resellerTargetHref } from "@/navigation/resellerRoutes";
-import { emerald, forest, motion, spacing } from "@/theme";
+import { colors, emerald, forest, motion, radius, spacing, touchTarget } from "@/theme";
 
 /**
  * Hauteur minimale des bannières sur téléphone (h-[190px] du Web). Les bannières d'un même carrousel
  * prennent la hauteur de la plus haute : un titre long ou une grande police ne sont jamais coupés.
  */
 export const BANNER_HEIGHT = 190;
-const BANNER_RADIUS = 24;
+const BANNER_RADIUS = radius.xl;
 /** Indicateur de position : point de 6 dp, 16 dp pour la bannière affichée (w-1.5 et w-4 du Web). */
 const DOT = 6;
 const DOT_ACTIVE = 16;
@@ -200,7 +199,7 @@ function Carousel({ banners }: { banners: FeedBanner[] }) {
           style={styles.pause}
         >
           <View style={styles.pauseDot}>
-            {userPaused ? <Play size={16} color="#ffffff" /> : <Pause size={16} color="#ffffff" />}
+            {userPaused ? <Play size={16} color={colors.onDark} /> : <Pause size={16} color={colors.onDark} />}
           </View>
         </PressableScale>
       ) : null}
@@ -252,12 +251,11 @@ function Slide({
 }) {
   const [failed, setFailed] = useState(false);
   const action = bannerAction(banner);
+  // Adresse lue sur le serveur, ou image locale de l'aperçu de démonstration.
   const source =
-    typeof banner.image === "number"
-      ? banner.image
-      : banner.image
-        ? { uri: optimizedImageUrl(banner.image, { width: 1400, crop: "limit" }) }
-        : null;
+    typeof banner.image === "string" && banner.image
+      ? { uri: optimizedImageUrl(banner.image, { width: 1400, crop: "limit" }) }
+      : banner.image || null;
 
   return (
     <View
@@ -284,7 +282,8 @@ function Slide({
           { offset: 1, color: forest[900], opacity: 0.15 },
         ]}
       />
-      <View style={styles.content}>
+      {/* Points de position sous le bouton, centrés : à sa droite, ils coupaient son libellé. */}
+      <View style={[styles.content, total > 1 ? styles.contentAboveDots : null]}>
         <View
           accessible
           accessibilityLabel={[banner.title, banner.subtitle].filter(Boolean).join(". ")}
@@ -301,11 +300,8 @@ function Slide({
             </AppText>
           ) : null}
         </View>
-        {/* Le bouton ne passe pas sous les points de position (en bas à droite). */}
         {action.kind !== "none" && banner.buttonLabel ? (
-          <View style={total > 1 ? { marginRight: Math.min(total * 24 + 12, width * 0.45) } : null}>
-            <BannerButton label={banner.buttonLabel.trim()} action={action} />
-          </View>
+          <BannerButton label={banner.buttonLabel.trim()} action={action} />
         ) : null}
       </View>
     </View>
@@ -365,7 +361,7 @@ function BannerButton({ label, action, onPress }: { label: string; action?: Bann
     try {
       await Linking.openURL(action.url);
     } catch {
-      Alert.alert("Lien indisponible", "Ce lien n'a pas pu être ouvert.");
+      showToast({ tone: "error", title: "Lien indisponible", description: "Ce lien n'a pas pu être ouvert." });
     }
   };
   return (
@@ -377,7 +373,7 @@ function BannerButton({ label, action, onPress }: { label: string; action?: Bann
       style={styles.cta}
     >
       <Megaphone size={16} color={forest[700]} />
-      <AppText variant="small" weight="bold" numberOfLines={1} style={styles.ctaText}>
+      <AppText variant="small" weight="bold" numberOfLines={2} style={styles.ctaText}>
         {label}
       </AppText>
       <ArrowRight size={16} color={forest[700]} />
@@ -389,9 +385,10 @@ const styles = StyleSheet.create({
   frame: { borderRadius: BANNER_RADIUS, overflow: "hidden", backgroundColor: forest[800] },
   slide: { minHeight: BANNER_HEIGHT, backgroundColor: forest[800] },
   content: { flex: 1, padding: spacing.lg, paddingBottom: spacing.lg + 4, justifyContent: "space-between", gap: spacing.md },
+  contentAboveDots: { paddingBottom: spacing.xxl + spacing.xs },
   texts: { gap: 6, maxWidth: 520 },
   textsUnderPause: { paddingRight: 36 },
-  title: { color: "#ffffff" },
+  title: { color: colors.onDark },
   subtitle: { color: forest[100] },
   badge: {
     flexDirection: "row",
@@ -400,8 +397,8 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 10,
     paddingVertical: 2,
-    borderRadius: 999,
-    backgroundColor: "rgba(255, 255, 255, 0.18)",
+    borderRadius: radius.full,
+    backgroundColor: colors.onImageBadge,
   },
   badgeText: { color: emerald[200] },
   cta: {
@@ -409,36 +406,37 @@ const styles = StyleSheet.create({
     alignItems: "center",
     alignSelf: "flex-start",
     gap: spacing.sm,
-    minHeight: 44,
+    minHeight: touchTarget,
     maxWidth: "100%",
-    paddingHorizontal: spacing.lg + 4,
-    borderRadius: 16,
-    backgroundColor: "#ffffff",
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
   },
   ctaText: { color: forest[900], flexShrink: 1 },
   fallback: { padding: spacing.lg + 4, gap: spacing.lg },
-  glow: { position: "absolute", borderRadius: 999 },
-  glowLarge: { width: 192, height: 192, right: -40, bottom: -40, backgroundColor: "rgba(59, 109, 75, 0.3)" },
-  glowSmall: { width: 128, height: 128, right: 48, top: 8, backgroundColor: "rgba(52, 211, 153, 0.12)" },
+  glow: { position: "absolute", borderRadius: radius.full },
+  glowLarge: { width: 192, height: 192, right: -40, bottom: -40, backgroundColor: colors.glowForest },
+  glowSmall: { width: 128, height: 128, right: 48, top: 8, backgroundColor: colors.glowEmerald },
   pause: { position: "absolute", top: 4, right: 4, width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   pauseDot: {
     width: 32,
     height: 32,
-    borderRadius: 16,
+    borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(0, 0, 0, 0.3)",
+    backgroundColor: colors.imageOverlay,
   },
   dots: {
     position: "absolute",
-    right: spacing.md,
-    bottom: spacing.md,
+    bottom: spacing.xs,
+    alignSelf: "center",
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 4,
-    borderRadius: 999,
-    backgroundColor: "rgba(0, 0, 0, 0.3)",
+    paddingHorizontal: spacing.xs,
+    borderRadius: radius.full,
+    backgroundColor: colors.imageOverlay,
   },
-  dotTarget: { width: 24, height: 32, alignItems: "center", justifyContent: "center" },
-  dot: { width: DOT, height: DOT, borderRadius: DOT / 2, backgroundColor: "#ffffff" },
+  dotTarget: { width: 24, height: 24, alignItems: "center", justifyContent: "center" },
+  dot: { width: DOT, height: DOT, borderRadius: DOT / 2, backgroundColor: colors.onDark },
 });

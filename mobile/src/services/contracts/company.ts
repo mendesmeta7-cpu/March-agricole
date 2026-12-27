@@ -1,4 +1,4 @@
-import type { CompanyDashboard } from "@/domain/companyDashboard";
+import type { CompanyDashboard, CompanyInsights } from "@/domain/companyDashboard";
 import type {
   CompanyForwardStatus,
   CompanyOrderDetail,
@@ -44,4 +44,6 @@ export interface CompanyOrderService {
 /** Tableau de bord de la société connectée : agrégats calculés comme le Web, bloc par bloc (chacun disponible ou non). */
 export interface CompanyDashboardService {
   getDashboard(): Promise<Result<CompanyDashboard>>;
+  /** Tendance des demandes, demandes par région et dernières commandes (ADR-110), lues après l'essentiel. */
+  getInsights(): Promise<Result<CompanyInsights>>;
 }

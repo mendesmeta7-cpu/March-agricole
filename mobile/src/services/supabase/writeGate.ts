@@ -43,6 +43,9 @@ import { READ_ONLY_CODE, READ_ONLY_MESSAGE } from "./errors";
 export const READ_ONLY_RPCS = [
   // 045 (MP-1, D-12) : LANGUAGE sql STABLE, un seul SELECT (date du jour de la société) ; lu le 2026-12-19.
   "company_local_today",
+  // 050 (lot UX 4B, ADR-106) : LANGUAGE plpgsql STABLE, agrégats seulement, membres de la société ; un seul
+  // RETURN QUERY SELECT, aucune instruction d'écriture ; lu le 2026-12-27 (tendance du tableau de bord, ADR-110).
+  "company_demand_trend",
   "get_campaigns_available_quantity",
   "get_productions_campaign_availability",
   "lookup_order_for_delivery",
@@ -143,8 +146,15 @@ export const RECETTE_ESSAI_WRITE_POLICY: WritePolicy = Object.freeze({
     "create_production_demand",
     "notify_reseller_of_demand_response",
     "notify_resellers_on_campaign_opened",
+    // 054 (refus d'une proposition, ADR-110) : ouverte sur l'essai seulement ; sans effet tant que la
+    // migration n'y est pas appliquée (fonction absente).
+    "refuse_demand_response",
+    // 055 (notifications du téléphone, ADR-110) : ouvertes sur l'essai seulement ; sans effet tant que la
+    // migration n'y est pas appliquée. Elles ne touchent que le téléphone du compte connecté.
+    "register_push_device",
     "reopen_campaign",
     "request_account_deletion",
+    "unregister_push_device",
     "update_campaign_with_destinations",
     "update_demand",
     "update_destination_arrival_date",
@@ -154,7 +164,8 @@ export const RECETTE_ESSAI_WRITE_POLICY: WritePolicy = Object.freeze({
     campaigns: Object.freeze(["update"] as const),
     companies: Object.freeze(["update"] as const),
     company_products: Object.freeze(["insert", "update", "delete"] as const),
-    demand_responses: Object.freeze(["upsert"] as const),
+    // Propositions de la société : jamais d'« upsert » ni de suppression (historique, 054, ADR-112).
+    demand_responses: Object.freeze(["insert", "update"] as const),
     notifications: Object.freeze(["update"] as const),
     productions: Object.freeze(["insert", "update", "delete"] as const),
     profiles: Object.freeze(["update"] as const),
@@ -167,6 +178,10 @@ export const RECETTE_ESSAI_WRITE_POLICY: WritePolicy = Object.freeze({
   updateColumns: Object.freeze({
     campaigns: Object.freeze(["status"]),
     companies: Object.freeze(["name", "description", "address", "phone", "email", "city", "logo_url", "updated_at"]),
+    // Ni la demande, ni la société, ni les dates, ni le refus du revendeur.
+    demand_responses: Object.freeze([
+      "production_id", "proposed_quantity", "unit", "unit_price", "currency", "message", "estimated_delivery_date", "status",
+    ]),
     notifications: Object.freeze(["read_at"]),
     profiles: Object.freeze(["full_name", "phone", "updated_at"]),
     resellers: Object.freeze(["business_name", "reseller_type", "province_id", "city", "delivery_address", "updated_at"]),

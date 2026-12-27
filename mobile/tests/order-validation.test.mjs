@@ -1,16 +1,17 @@
 // Contrôles de saisie du formulaire de commande (lot M3), messages du Web (OrderFormModal.tsx).
 // Exécution : npm test. Le serveur refait tous les contrôles ; ces tests ne le remplacent pas.
+import "./helpers/aliases.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import {
+const {
   ORDER_MESSAGES,
   exceedsStockMessage,
   minimumQuantityMessage,
   parseQuantity,
   previewTotal,
   validateOrderInput,
-} from "../src/domain/validation/order.ts";
+} = await import("../src/domain/validation/order.ts");
 
 const base = {
   quantityText: "5",
@@ -48,14 +49,14 @@ test("quantité absente, nulle ou illisible", () => {
 
 test("minimum et stock restant : messages du Web, nombres au format français", () => {
   const below = validateOrderInput({ ...base, quantityText: "1,5" });
-  assert.equal(below.errors.quantity, "La quantité minimale pour cette campagne est de 2 tonne.");
-  assert.equal(minimumQuantityMessage(2.5, "sac"), "La quantité minimale pour cette campagne est de 2,5 sac.");
+  assert.equal(below.errors.quantity, "La quantité minimale pour cette campagne est de 2 tonnes.");
+  assert.equal(minimumQuantityMessage(2.5, "sac"), "La quantité minimale pour cette campagne est de 2,5 sacs.");
 
   const above = validateOrderInput({ ...base, quantityText: "19" });
   assert.equal(above.errors.quantity, exceedsStockMessage(19, 18, "tonne"));
   assert.equal(
     exceedsStockMessage(19, 18.5, "tonne"),
-    "La quantité demandée (19 tonne) dépasse le stock restant disponible (18,5 tonne)."
+    "La quantité demandée (19 tonnes) dépasse le stock restant disponible (18,5 tonnes)."
   );
 });
 

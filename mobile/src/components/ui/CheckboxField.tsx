@@ -31,7 +31,7 @@ export function CheckboxField({ label, accessibilityLabel, checked, onChange, di
         style={styles.row}
       >
         <View style={[styles.box, checked ? styles.boxChecked : null, error ? styles.boxError : null]}>
-          {checked ? <Check size={14} color="#ffffff" strokeWidth={3} /> : null}
+          {checked ? <Check size={14} color={colors.onPrimary} strokeWidth={3} /> : null}
         </View>
         <AppText variant="small" style={styles.label}>
           {label}
@@ -52,7 +52,7 @@ const styles = StyleSheet.create({
   box: {
     width: 22,
     height: 22,
-    borderRadius: radius.sm - 2,
+    borderRadius: radius.xs,
     borderWidth: 2,
     borderColor: colors.borderStrong,
     backgroundColor: colors.surface,

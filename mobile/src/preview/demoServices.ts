@@ -25,6 +25,7 @@
 import type { MobileSpace } from "@/domain/auth";
 import { DELIVERY_NOT_FOUND } from "@/domain/companyOrders";
 import { FEED_PAGE_SIZE, type FeedQuery } from "@/domain/reseller";
+import type { SeenOrdersMemory } from "@/orders/orderChangesStore";
 import { fail, ok, type Result, type Services } from "@/services/contracts";
 import { createUnconnectedServices } from "@/services/unconnected";
 import {
@@ -32,8 +33,10 @@ import {
   DEMO_CAMPAIGN_FORM_CONTEXT,
   DEMO_CAMPAIGNS,
   DEMO_CATALOG_PRODUCTS,
+  DEMO_CLOSED_MARKET_DEMAND,
   DEMO_COMPANIES,
   DEMO_COMPANY_DASHBOARD,
+  DEMO_COMPANY_INSIGHTS,
   DEMO_COMPANY_NOTIFICATIONS,
   DEMO_COMPANY_CAMPAIGNS,
   DEMO_COMPANY_ORDERS,
@@ -47,6 +50,8 @@ import {
   DEMO_MARKET_DEMANDS,
   DEMO_MARKET_OVERVIEW,
   DEMO_NOTIFICATIONS,
+  DEMO_ORDER_NEWS,
+  DEMO_SEEN_ORDERS,
   DEMO_ORDERS,
   DEMO_PROVINCE_LIST,
   DEMO_PRODUCT_CATALOG,
@@ -54,6 +59,7 @@ import {
   DEMO_PRODUCTIONS,
   DEMO_RESELLER_PROFILE,
   DEMO_RESELLER_PROVINCE,
+  DEMO_RESELLER_SUMMARY,
   companyProductions,
   demoCampaignEditContext,
   demoMarketReseller,
@@ -141,6 +147,12 @@ export function createPreviewServices(space: MobileSpace): Services {
   return space === "company" ? companyPreview(unconnected) : resellerPreview(unconnected);
 }
 
+/** Commandes « déjà vues » de l'aperçu (ADR-111) : au départ, deux ont changé. Oubliées à la fermeture. */
+export function createPreviewSeenOrders(): SeenOrdersMemory {
+  let value = JSON.stringify(DEMO_SEEN_ORDERS);
+  return { load: async () => value, save: async (next) => void (value = next) };
+}
+
 function resellerPreview(unconnected: Services): Services {
   return {
     ...unconnected,
@@ -180,6 +192,7 @@ function resellerPreview(unconnected: Services): Services {
     },
     orders: {
       listMine: () => later(ok(DEMO_ORDERS.map(toOrderSummary))),
+      readNews: () => later(ok(DEMO_ORDER_NEWS)),
       getMine: (id) => found(DEMO_ORDERS.find((order) => order.id === id)),
       getPickupPass: (id) => {
         const order = DEMO_ORDERS.find((o) => o.id === id);
@@ -201,6 +214,9 @@ function resellerPreview(unconnected: Services): Services {
       cancel: refuseWrite,
       createFromProposal: refuseWrite,
     },
+    resellerDashboard: {
+      getSummary: () => later(ok(DEMO_RESELLER_SUMMARY)),
+    },
     profile: {
       ...unconnected.profile,
       getResellerProfile: () => later(ok(DEMO_RESELLER_PROFILE)),
@@ -210,6 +226,7 @@ function resellerPreview(unconnected: Services): Services {
     demands: {
       listMine: () => later(ok([...DEMO_DEMANDS])),
       getMine: (id) => found(DEMO_DEMANDS.find((demand) => demand.id === id)),
+      getMineByProposal: (id) => found(DEMO_DEMANDS.find((demand) => demand.proposals.some((p) => p.id === id))),
       getFormOptions: () =>
         later(
           ok({
@@ -225,9 +242,11 @@ function resellerPreview(unconnected: Services): Services {
       update: refuseDemandWrite,
       createOnProduction: refuseDemandWrite,
       cancel: refuseDemandWrite,
+      refuseProposal: refuseDemandWrite,
     },
     notifications: {
       listMine: () => later(ok([...DEMO_NOTIFICATIONS])),
+      countUnread: () => later(ok(DEMO_NOTIFICATIONS.filter((n) => !n.readAt).length)),
       markRead: refuseNotificationWrite,
       markAllRead: refuseNotificationWrite,
     },
@@ -239,6 +258,7 @@ function companyPreview(unconnected: Services): Services {
     ...unconnected,
     companyDashboard: {
       getDashboard: () => later(ok(DEMO_COMPANY_DASHBOARD)),
+      getInsights: () => later(ok(DEMO_COMPANY_INSIGHTS)),
     },
     companyOrders: {
       listReceived: () => later(ok(DEMO_COMPANY_ORDERS.map(toCompanyOrderSummary))),
@@ -256,6 +276,7 @@ function companyPreview(unconnected: Services): Services {
     marketDemands: {
       getOverview: () => later(ok(DEMO_MARKET_OVERVIEW)),
       getDemand: (id) => {
+        if (id === DEMO_CLOSED_MARKET_DEMAND.closedDemandId) return later(ok(DEMO_CLOSED_MARKET_DEMAND));
         const demand = DEMO_MARKET_DEMANDS.find((d) => d.id === id);
         return found(
           demand
@@ -279,6 +300,7 @@ function companyPreview(unconnected: Services): Services {
     },
     notifications: {
       listMine: () => later(ok([...DEMO_COMPANY_NOTIFICATIONS])),
+      countUnread: () => later(ok(DEMO_COMPANY_NOTIFICATIONS.filter((n) => !n.readAt).length)),
       markRead: refuseNotificationWrite,
       markAllRead: refuseNotificationWrite,
     },

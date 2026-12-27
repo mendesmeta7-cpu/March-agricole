@@ -1,18 +1,17 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { Package, Plus, Search, Sprout } from "lucide-react-native";
 
-import { ChipTabs, CompanyProductionCard } from "@/components/company";
+import { CompanyProductionCard } from "@/components/company";
 import {
-  ActiveFilters,
   AppText,
   Button,
   DataList,
+  FilterBar,
   FilterGroup,
   FilterSheet,
-  FilterTrigger,
   SearchField,
   StatusNotice,
   type ActiveFilter,
@@ -28,10 +27,14 @@ import {
   type ProductionQuickFilter,
 } from "@/domain/companyProductions";
 import { useCompanyProductions } from "@/hooks/company";
+import { useReloadOnFocus } from "@/hooks/useReloadOnFocus";
 import type { ResourceState } from "@/lib/resource";
+import { resultCount } from "@/lib/resultCount";
 import { companyRoutes } from "@/navigation/companyRoutes";
 import { PreviewBanner } from "@/preview/PreviewBanner";
-import { colors, forest, gray, radius, spacing } from "@/theme";
+import { colors, forest, gray, iconSize, radius, spacing } from "@/theme";
+
+const NOUN = { one: "production", many: "productions", none: "Aucune" } as const;
 
 /**
  * Productions et récoltes (CompanyProductionsView du Web, S-03 du guide) : accès rapide (toutes,
@@ -45,16 +48,7 @@ export default function CompanyProductionsScreen() {
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   // Relecture au retour sur l'onglet (après une création, une modification, un changement de statut).
-  const firstFocus = useRef(true);
-  useFocusEffect(
-    useCallback(() => {
-      if (firstFocus.current) {
-        firstFocus.current = false;
-        return;
-      }
-      reload();
-    }, [reload])
-  );
+  useReloadOnFocus(reload);
 
   const list = state.status === "success" ? state.data : null;
   const productions = list?.productions ?? null;
@@ -120,7 +114,7 @@ export default function CompanyProductionsScreen() {
       {list ? (
         <View style={styles.actions}>
           {hasProducts ? (
-            <View style={styles.flex}>
+            <View style={styles.main}>
               <Button
                 label={PRODUCTION_TEXTS.createAction}
                 fullWidth
@@ -130,11 +124,13 @@ export default function CompanyProductionsScreen() {
             </View>
           ) : null}
           <View style={styles.flex}>
+            {/* Libellé court à côté de « Nouvelle production » ; entier s'il est seul, et pour le lecteur d'écran. */}
             <Button
-              label={PRODUCTION_TEXTS.catalogAction}
+              label={hasProducts ? "Catalogue" : PRODUCTION_TEXTS.catalogAction}
+              accessibilityLabel={PRODUCTION_TEXTS.catalogAction}
               variant="secondary"
               fullWidth
-              leftIcon={<Package size={18} color={forest[700]} />}
+              leftIcon={hasProducts ? undefined : <Package size={18} color={forest[700]} />}
               onPress={() => router.push(companyRoutes.products)}
             />
           </View>
@@ -149,48 +145,60 @@ export default function CompanyProductionsScreen() {
         />
       ) : null}
 
-      {stats && productions && productions.length > 0 ? (
-        <>
-          <ChipTabs<ProductionQuickFilter>
-            label="Accès rapide aux productions"
-            tabs={[
-              { value: "all", label: PRODUCTION_TEXTS.quickAll, count: stats.total },
-              { value: "growing", label: PRODUCTION_TEXTS.quickGrowing, count: stats.growing },
-              { value: "harvested", label: PRODUCTION_TEXTS.quickHarvested, count: stats.harvested },
-              { value: "with_campaign", label: PRODUCTION_TEXTS.quickWithCampaign, count: stats.withCampaign },
-            ]}
-            selected={filters.quick}
-            onSelect={(value) => set("quick", value)}
-          />
-          <View style={styles.searchRow}>
-            <View style={styles.flex}>
-              <SearchField
-                value={filters.search}
-                onChangeText={(value) => set("search", value)}
-                placeholder={PRODUCTION_TEXTS.searchPlaceholder}
-                accessibilityLabel="Rechercher par titre, produit, variété, localisation"
-              />
-            </View>
-            <FilterTrigger activeCount={active.length} onPress={() => setFiltersOpen(true)} />
-          </View>
-          <ActiveFilters filters={active} />
-        </>
+      {productions && productions.length > 0 ? (
+        <SearchField
+          value={filters.search}
+          onChangeText={(value) => set("search", value)}
+          placeholder={PRODUCTION_TEXTS.searchPlaceholder}
+          accessibilityLabel="Rechercher par titre, produit, variété, localisation"
+        />
       ) : null}
     </View>
   );
+
+  const quickLabels = {
+    all: PRODUCTION_TEXTS.quickAll,
+    growing: PRODUCTION_TEXTS.quickGrowing,
+    harvested: PRODUCTION_TEXTS.quickHarvested,
+    with_campaign: PRODUCTION_TEXTS.quickWithCampaign,
+  } as const;
+  const bar =
+    stats && productions && productions.length > 0 ? (
+      <FilterBar<ProductionQuickFilter>
+        label="Accès rapide aux productions"
+        chips={[
+          { value: "all", label: quickLabels.all, count: stats.total },
+          { value: "growing", label: quickLabels.growing, count: stats.growing },
+          { value: "harvested", label: quickLabels.harvested, count: stats.harvested },
+          { value: "with_campaign", label: quickLabels.with_campaign, count: stats.withCampaign },
+        ]}
+        selected={filters.quick}
+        onSelect={(value) => set("quick", value)}
+        onOpenFilters={() => setFiltersOpen(true)}
+        active={[
+          ...(filters.quick !== "all"
+            ? [{ key: "quick", label: "Accès rapide", value: quickLabels[filters.quick], onRemove: () => set("quick", "all") }]
+            : []),
+          ...active,
+        ]}
+        onReset={reset}
+        searching={filters.search.trim() !== ""}
+        result={resultCount(filtered.length, productions.length, NOUN)}
+      />
+    ) : undefined;
 
   const empty =
     productions && productions.length === 0
       ? products !== null && products.length === 0
         ? {
-            icon: <Package size={28} color={forest[700]} />,
+            icon: <Package size={iconSize.hero} color={forest[700]} />,
             title: PRODUCTION_TEXTS.noCatalogTitle,
             description: PRODUCTION_TEXTS.noCatalogDescription,
             actionLabel: PRODUCTION_TEXTS.noCatalogAction,
             onAction: () => router.push(companyRoutes.products),
           }
         : {
-            icon: <Sprout size={28} color={forest[700]} />,
+            icon: <Sprout size={iconSize.hero} color={forest[700]} />,
             title: PRODUCTION_TEXTS.emptyTitle,
             description: PRODUCTION_TEXTS.emptyDescription,
             ...(hasProducts
@@ -198,7 +206,7 @@ export default function CompanyProductionsScreen() {
               : {}),
           }
       : {
-          icon: <Search size={28} color={gray[400]} />,
+          icon: <Search size={iconSize.hero} color={gray[400]} />,
           title: PRODUCTION_TEXTS.noResultTitle,
           actionLabel: PRODUCTION_TEXTS.resetFilters,
           onAction: reset,
@@ -210,8 +218,10 @@ export default function CompanyProductionsScreen() {
         state={listState}
         onReload={reload}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <CompanyProductionCard production={item} />}
+        renderItem={renderProduction}
         header={header}
+        bar={bar}
+        resetKey={`${filters.quick}|${filters.status}|${filters.productId}|${filters.search}`}
         unavailableTitle="Productions indisponibles"
         empty={empty}
       />
@@ -240,6 +250,8 @@ export default function CompanyProductionsScreen() {
   );
 }
 
+const renderProduction = ({ item }: { item: CompanyProductionItem }) => <CompanyProductionCard production={item} />;
+
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
@@ -254,5 +266,5 @@ const styles = StyleSheet.create({
     backgroundColor: forest[50],
   },
   actions: { flexDirection: "row", gap: spacing.sm },
-  searchRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  main: { flex: 1.8 },
 });

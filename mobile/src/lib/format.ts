@@ -75,15 +75,22 @@ const PLURIELS: Record<string, string> = {
   gramme: "grammes",
 };
 
+/** Sacs du référentiel national (`sac_50kg`) : seule clé qui ne se lit pas telle quelle. */
+const CLE_SAC = /^sac_(\d+)kg$/;
+
 /**
  * Libellé d'unité accordé à la quantité (règle française : pluriel à partir de 2).
- * Une unité inconnue ou abrégée est rendue telle quelle.
+ * Une unité inconnue ou abrégée est rendue telle quelle. Affichage seulement : la valeur
+ * enregistrée et envoyée au serveur reste la clé d'origine.
  */
 export function unitLabel(unit: string | null | undefined, quantity?: NumberInput): string {
   const label = (unit ?? "").trim();
   if (!label) return "";
   const n = toNumber(quantity);
-  if (n === null || Math.abs(n) < 2) return label;
+  const many = n !== null && Math.abs(n) >= 2;
+  const bag = CLE_SAC.exec(label);
+  if (bag) return `${many ? "sacs" : "sac"} de ${bag[1]} kg`;
+  if (!many) return label;
   const plural = PLURIELS[label.toLowerCase()];
   if (!plural) return label;
   const first = label.charAt(0);
@@ -125,6 +132,22 @@ const DATE_TIME_OPTIONS: Record<DateTimeStyle, Intl.DateTimeFormatOptions> = {
   short: { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" },
 };
 
+/**
+ * Un formateur par style et par décalage horaire, gardé en mémoire : en créer un par date affichée
+ * ralentissait les longues listes. Le décalage fait partie de la clé : après un changement de fuseau
+ * (Kinshasa, Lubumbashi), les heures suivent celui du téléphone.
+ */
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+function dateFormatter(name: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${name}|${options.timeZone ?? new Date().getTimezoneOffset()}`;
+  let formatter = dateFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("fr-FR", options);
+    dateFormatters.set(key, formatter);
+  }
+  return formatter;
+}
+
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** `true` pour une date seule (AAAA-MM-JJ), sans heure. */
@@ -148,7 +171,7 @@ export function formatDate(value: DateInput, style: DateStyle = "short"): string
   const parsed = toDate(value);
   if (!parsed) return VALEUR_ABSENTE;
   const options = parsed.dateOnly ? { ...DATE_OPTIONS[style], timeZone: "UTC" } : DATE_OPTIONS[style];
-  return new Intl.DateTimeFormat("fr-FR", options).format(parsed.date);
+  return dateFormatter(`date-${style}`, options).format(parsed.date);
 }
 
 /**
@@ -159,5 +182,5 @@ export function formatDateTime(value: DateInput, style: DateTimeStyle = "long"):
   const parsed = toDate(value);
   if (!parsed) return VALEUR_ABSENTE;
   if (parsed.dateOnly) return formatDate(value, style === "long" ? "long" : "short");
-  return new Intl.DateTimeFormat("fr-FR", DATE_TIME_OPTIONS[style]).format(parsed.date);
+  return dateFormatter(`heure-${style}`, DATE_TIME_OPTIONS[style]).format(parsed.date);
 }

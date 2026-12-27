@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Building2, Calendar, FileText, Globe, MapPin, MessageSquare, Package, Scale, Sprout } from "lucide-react-native";
@@ -7,9 +7,9 @@ import { StatusBadge } from "@/components/business";
 import { AppText, Card, PressableScale } from "@/components/ui";
 import { demandTypeChip, periodSentence, proposalsCountLabel, type ResellerDemand } from "@/domain/demands";
 import { statusLabel } from "@/domain/status";
-import { formatDate, formatQuantity } from "@/lib/format";
+import { formatDate, formatQuantity, unitLabel } from "@/lib/format";
 import { resellerRoutes } from "@/navigation/resellerRoutes";
-import { earth, emerald, forest, gray, radius, spacing } from "@/theme";
+import { colors, earth, emerald, forest, gray, radius, spacing } from "@/theme";
 import { Chip } from "./Chip";
 import { MediaImage } from "./MediaImage";
 
@@ -17,7 +17,7 @@ import { MediaImage } from "./MediaImage";
  * Carte d'une demande du revendeur (ResellerDemandCard du Web) : l'appui ouvre la fiche, où se
  * trouvent « Modifier » et « Annuler » ; le bouton des propositions ouvre la liste des propositions.
  */
-export function DemandCard({ demand }: { demand: ResellerDemand }) {
+export const DemandCard = memo(function DemandCard({ demand }: { demand: ResellerDemand }) {
   const router = useRouter();
   const count = demand.proposals.length;
   const period = periodSentence(
@@ -67,7 +67,7 @@ export function DemandCard({ demand }: { demand: ResellerDemand }) {
               <AppText variant="lead" weight="bold" style={{ color: earth[900] }}>
                 {formatQuantity(demand.quantity)}{" "}
                 <AppText variant="caption" weight="semibold" style={{ color: earth[800] }}>
-                  {demand.unit}
+                  {unitLabel(demand.unit, demand.quantity) || demand.unit}
                 </AppText>
               </AppText>
             </View>
@@ -75,12 +75,12 @@ export function DemandCard({ demand }: { demand: ResellerDemand }) {
           {count > 0 ? (
             <PressableScale
               accessibilityRole="button"
-              accessibilityLabel={`Voir les ${proposalsCountLabel(count)}`}
+              accessibilityLabel={count === 1 ? "Voir la proposition" : `Voir les ${proposalsCountLabel(count)}`}
               onPress={() => router.push(resellerRoutes.demandProposals(demand.id))}
               hitSlop={6}
               style={styles.proposals}
             >
-              <MessageSquare size={14} color="#ffffff" />
+              <MessageSquare size={14} color={colors.onPrimary} />
               <AppText variant="caption" weight="bold" style={styles.proposalsText}>
                 {proposalsCountLabel(count)}
               </AppText>
@@ -125,13 +125,13 @@ export function DemandCard({ demand }: { demand: ResellerDemand }) {
       </View>
     </Card>
   );
-}
+});
 
 function Line({ icon, color, children }: { icon: ReactNode; color?: string; children: ReactNode }) {
   return (
     <View style={styles.line}>
       <View importantForAccessibility="no-hide-descendants">{icon}</View>
-      <AppText variant="small" numberOfLines={1} style={[styles.flex, { color: color ?? gray[800] }]}>
+      <AppText variant="small" numberOfLines={2} style={[styles.flex, { color: color ?? gray[800] }]}>
         {children}
       </AppText>
     </View>
@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: emerald[700],
   },
-  proposalsText: { color: "#ffffff" },
+  proposalsText: { color: colors.onPrimary },
   waiting: {
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,

@@ -4,8 +4,9 @@ import { Image } from "expo-image";
 import { ImageOff } from "lucide-react-native";
 
 import { AppText } from "@/components/ui";
+import { useOnReconnect } from "@/hooks/useConnectivity";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import { gray, motion } from "@/theme";
+import { gray, iconSize, motion } from "@/theme";
 
 export interface MediaImageProps {
   uri: string | null;
@@ -16,20 +17,36 @@ export interface MediaImageProps {
   style?: StyleProp<ViewStyle>;
   /** Emplacement vide réduit à l'icône (vignettes). */
   compact?: boolean;
+  /** Grande photo d'une fiche : sans photo enregistrée, l'emplacement laisse la place aux informations. */
+  shortWhenEmpty?: boolean;
 }
 
 /**
  * Photo d'une production, d'un produit ou logo : expo-image (cache, fondu d'apparition). Sans
  * adresse ou si l'image ne se charge pas, un emplacement neutre la remplace : jamais d'image inventée.
  */
-export function MediaImage({ uri, label, placeholder = "Visuel en cours", style, compact = false }: MediaImageProps) {
+export function MediaImage({
+  uri,
+  label,
+  placeholder = "Visuel en cours",
+  style,
+  compact = false,
+  shortWhenEmpty = false,
+}: MediaImageProps) {
   const reduced = useReducedMotion();
-  const [failed, setFailed] = useState(false);
+  // Échec retenu pour cette adresse seulement : une image changée ou le retour du réseau relance l'essai.
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  useOnReconnect(() => setFailedUri(null));
 
-  if (!uri || failed) {
+  if (!uri || failedUri === uri) {
     return (
-      <View style={[styles.placeholder, style]} accessible accessibilityLabel={`${label} : ${placeholder}`}>
-        <ImageOff size={compact ? 18 : 26} color={gray[300]} />
+      <View
+        // Une photo qui ne se charge pas garde sa place : la fiche ne bouge pas.
+        style={[styles.placeholder, style, shortWhenEmpty && !uri ? styles.short : null]}
+        accessible
+        accessibilityLabel={`${label} : ${placeholder}`}
+      >
+        <ImageOff size={compact ? iconSize.md : iconSize.hero} color={gray[300]} />
         {compact ? null : (
           <AppText variant="caption" tone="muted" align="center">
             {placeholder}
@@ -46,7 +63,8 @@ export function MediaImage({ uri, label, placeholder = "Visuel en cours", style,
         accessibilityLabel={label}
         contentFit="cover"
         transition={reduced ? 0 : motion.enter}
-        onError={() => setFailed(true)}
+        recyclingKey={uri}
+        onError={() => setFailedUri(uri)}
         style={StyleSheet.absoluteFill}
       />
     </View>
@@ -62,4 +80,5 @@ const styles = StyleSheet.create({
     backgroundColor: gray[50],
     overflow: "hidden",
   },
+  short: { aspectRatio: undefined, height: 112, backgroundColor: gray[100] },
 });

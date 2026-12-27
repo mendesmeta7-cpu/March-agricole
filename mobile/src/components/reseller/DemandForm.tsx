@@ -1,9 +1,20 @@
 import { useMemo, useState } from "react";
-import { Alert, ScrollView, StyleSheet, View } from "react-native";
-import { usePreventRemove, useRouter } from "expo-router";
-import { Info, MapPin } from "lucide-react-native";
+import { StyleSheet, View } from "react-native";
+import { useRouter } from "expo-router";
+import { CalendarDays, FileText, Info, MapPin, Package } from "lucide-react-native";
 
-import { AppText, Button, SelectField, StatusNotice, TextField } from "@/components/ui";
+import {
+  AppText,
+  Button,
+  DateField,
+  FormScreen,
+  FormSection,
+  FormTitle,
+  NumberField,
+  SelectField,
+  StatusNotice,
+  TextField,
+} from "@/components/ui";
 import { haptics } from "@/haptics";
 import { DEMAND_TEXTS, type DemandFormOptions, type ResellerDemand } from "@/domain/demands";
 import {
@@ -15,17 +26,19 @@ import {
 import {
   DEFAULT_DEMAND_UNIT,
   demandUnitOptions,
+  parseDateInput,
   toDateInput,
   validateGeneralDemand,
   type DemandFieldErrors,
 } from "@/domain/validation/demand";
-import { formatQuantity } from "@/lib/format";
+import { useDirtyForm } from "@/hooks/useLeaveGuard";
+import { formatQuantity, unitLabel } from "@/lib/format";
 import { UNEXPECTED_ERROR } from "@/lib/resource";
 import { resellerRoutes } from "@/navigation/resellerRoutes";
 import { PreviewBanner } from "@/preview/PreviewBanner";
 import type { ServiceError } from "@/services";
 import { useServices } from "@/services/useServices";
-import { amber, colors, earth, gray, radius, spacing } from "@/theme";
+import { amber, earth, iconSize, radius, spacing } from "@/theme";
 
 export interface DemandFormProps {
   mode: "create" | "edit";
@@ -37,7 +50,8 @@ export interface DemandFormProps {
 
 /**
  * Exprimer ou modifier une demande générale (DemandFormModal du Web), en plein écran : produit,
- * quantité et unité, territoire souhaité, période, société ciblée, spécifications. Les contrôles de
+ * quantité et unité, territoire souhaité, période, société ciblée, spécifications, par parties titrées
+ * (ADR-110). Les dates se choisissent dans le calendrier. Les contrôles de
  * saisie reprennent les messages du serveur ; le serveur refait tous les contrôles et répond par un
  * message affiché tel quel.
  */
@@ -77,25 +91,11 @@ export function DemandForm({ mode, options, demand, onRetryOptions }: DemandForm
   const [errors, setErrors] = useState<DemandFieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<ServiceError | null>(null);
-  const [dirty, setDirty] = useState(false);
-
-  const touch = () => {
-    if (!dirty) setDirty(true);
-  };
-
-  // Protection de la saisie : retour (en-tête, geste, bouton Retour d'Android, « Annuler ») avec confirmation.
-  const disablePrevention = usePreventRemove(dirty, ({ repeat }) => {
-    Alert.alert("Abandonner la saisie ?", "Votre demande n'est pas enregistrée et sera perdue.", [
-      { text: "Continuer la saisie", style: "cancel" },
-      {
-        text: "Abandonner",
-        style: "destructive",
-        onPress: () => {
-          setDirty(false);
-          repeat();
-        },
-      },
-    ]);
+  const [attempt, setAttempt] = useState(0);
+  const { touch, release } = useDirtyForm({
+    title: "Abandonner la saisie ?",
+    message: "Votre demande n'est pas enregistrée et sera perdue.",
+    confirmLabel: "Abandonner la saisie",
   });
 
   const productOptions = useMemo(() => {
@@ -139,6 +139,7 @@ export function DemandForm({ mode, options, demand, onRetryOptions }: DemandForm
     });
     if (!check.ok) {
       setErrors(check.errors);
+      setAttempt((n) => n + 1);
       haptics.warning();
       return;
     }
@@ -167,8 +168,7 @@ export function DemandForm({ mode, options, demand, onRetryOptions }: DemandForm
     setSubmitting(false);
     if (result.ok) {
       haptics.success();
-      setDirty(false);
-      disablePrevention();
+      release();
       router.replace(resellerRoutes.demand(result.data.demandId, result.data.message));
       return;
     }
@@ -177,46 +177,69 @@ export function DemandForm({ mode, options, demand, onRetryOptions }: DemandForm
     setSubmitError(result.error);
   };
 
+  const start = parseDateInput(startText);
+
   return (
-    <>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <PreviewBanner />
-        <View style={styles.titleBlock}>
-          <AppText variant="title" accessibilityRole="header">
-            {editing ? "Modifier ma demande" : "Exprimer une demande d'approvisionnement"}
-          </AppText>
-          <AppText variant="small" tone="muted">
-            {DEMAND_TEXTS.formDescription}
-          </AppText>
-        </View>
-
-        <View style={styles.info}>
-          <Info size={16} color={amber[700]} />
-          <AppText variant="caption" style={[styles.flex, { color: amber[900] }]}>
-            <AppText variant="caption" weight="bold" style={{ color: amber[900] }}>
-              Information :
-            </AppText>{" "}
-            {DEMAND_TEXTS.formInfo}
-          </AppText>
-        </View>
-
-        {!editing && products === null ? (
+    <FormScreen
+      errorKey={attempt}
+      notice={
+        submitError ? (
           <StatusNotice
-            variant="unavailable"
-            title={DEMAND_TEXTS.catalogUnavailableTitle}
-            description={DEMAND_TEXTS.catalogUnavailable}
-            onRetry={onRetryOptions}
+            variant={submitError.code === "NOT_CONNECTED" ? "notConnected" : "error"}
+            title={submitError.code === "NOT_CONNECTED" ? "Demande non envoyée" : "La demande n'a pas été enregistrée"}
+            description={submitError.message}
           />
-        ) : null}
-        {listsFailed ? (
-          <StatusNotice
-            variant="unavailable"
-            title={DEMAND_TEXTS.formListsUnavailableTitle}
-            description={DEMAND_TEXTS.formListsUnavailable}
-            onRetry={onRetryOptions}
-          />
-        ) : null}
+        ) : null
+      }
+      primary={
+        <Button
+          label={editing ? "Enregistrer les modifications" : "Publier ma demande"}
+          size="lg"
+          fullWidth
+          disabled={blocked}
+          loading={submitting}
+          loadingLabel="Enregistrement..."
+          onPress={() => void submit()}
+        />
+      }
+      secondary={
+        <Button label="Annuler" variant="ghost" fullWidth disabled={submitting} onPress={() => router.back()} />
+      }
+    >
+      <PreviewBanner />
+      <FormTitle
+        title={editing ? "Modifier ma demande" : "Exprimer une demande d'approvisionnement"}
+        description={DEMAND_TEXTS.formDescription}
+      />
 
+      <View style={styles.info}>
+        <Info size={16} color={amber[700]} />
+        <AppText variant="caption" style={[styles.flex, { color: amber[900] }]}>
+          <AppText variant="caption" weight="bold" style={{ color: amber[900] }}>
+            Information :
+          </AppText>{" "}
+          {DEMAND_TEXTS.formInfo}
+        </AppText>
+      </View>
+
+      {!editing && products === null ? (
+        <StatusNotice
+          variant="unavailable"
+          title={DEMAND_TEXTS.catalogUnavailableTitle}
+          description={DEMAND_TEXTS.catalogUnavailable}
+          onRetry={onRetryOptions}
+        />
+      ) : null}
+      {listsFailed ? (
+        <StatusNotice
+          variant="unavailable"
+          title={DEMAND_TEXTS.formListsUnavailableTitle}
+          description={DEMAND_TEXTS.formListsUnavailable}
+          onRetry={onRetryOptions}
+        />
+      ) : null}
+
+      <FormSection title="Produit et quantité" icon={<Package size={iconSize.md} color={earth[700]} />}>
         {catalogEmpty ? (
           <StatusNotice appear={false} variant="info" title={DEMAND_TEXTS.noCatalogProduct} />
         ) : (
@@ -240,8 +263,7 @@ export function DemandForm({ mode, options, demand, onRetryOptions }: DemandForm
             helper={editing ? "Le produit d'une demande ne se modifie pas." : undefined}
           />
         )}
-
-        <TextField
+        <NumberField
           label="Quantité estimée"
           required
           value={quantityText}
@@ -250,7 +272,7 @@ export function DemandForm({ mode, options, demand, onRetryOptions }: DemandForm
             setQuantityText(value);
             clear("quantity");
           }}
-          keyboardType="decimal-pad"
+          suffix={unitLabel(unit)}
           placeholder="Ex. 100"
           editable={!submitting}
           error={errors.quantity}
@@ -266,67 +288,62 @@ export function DemandForm({ mode, options, demand, onRetryOptions }: DemandForm
           options={demandUnitOptions(unit)}
           disabled={submitting}
         />
+      </FormSection>
 
-        <View style={styles.zone}>
-          <View style={styles.zoneHead}>
-            <MapPin size={16} color={earth[700]} />
-            <AppText variant="label" accessibilityRole="header">
-              Territoire de livraison souhaité
-            </AppText>
-          </View>
-          <SelectField
-            label="Pays"
-            required
-            value={countryId}
-            onChange={(value) => {
-              touch();
-              setCountryId(value);
-              setTerritoryFromProfile(false);
-              if (!provinces.some((p) => p.id === provinceId && p.countryId === value)) {
-                setProvinceId("");
-              }
-              clear("zone");
-            }}
-            options={countryOptions}
-            placeholder={COUNTRY_PLACEHOLDER}
-            disabled={submitting || options.countries === null}
-          />
-          <SelectField
-            label="Province / Région"
-            required
-            value={provinceId}
-            onChange={(value) => {
-              touch();
-              setProvinceId(value);
-              setTerritoryFromProfile(false);
-              clear("zone");
-            }}
-            options={provinceOptions}
-            searchable={provinceOptions.length > 5}
-            searchPlaceholder="Rechercher..."
-            placeholder={PROVINCE_PLACEHOLDER}
-            disabled={submitting || options.provinces === null || !countryId}
-            error={errors.zone}
-          />
-          <TextField
-            label="Ville / Territoire"
-            value={city}
-            onChangeText={(value) => {
-              touch();
-              setCity(value);
-            }}
-            placeholder="Ex. Lubumbashi"
-            autoComplete="postal-address-locality"
-            editable={!submitting}
-          />
-          {territoryFromProfile ? (
-            <AppText variant="small" tone="muted">
-              {PROFILE_TERRITORY_HINT}
-            </AppText>
-          ) : null}
-        </View>
-
+      <FormSection
+        title="Territoire de livraison souhaité"
+        icon={<MapPin size={iconSize.md} color={earth[700]} />}
+        description={territoryFromProfile ? PROFILE_TERRITORY_HINT : undefined}
+      >
+        <SelectField
+          label="Pays"
+          required
+          value={countryId}
+          onChange={(value) => {
+            touch();
+            setCountryId(value);
+            setTerritoryFromProfile(false);
+            if (!provinces.some((p) => p.id === provinceId && p.countryId === value)) {
+              setProvinceId("");
+            }
+            clear("zone");
+          }}
+          options={countryOptions}
+          placeholder={COUNTRY_PLACEHOLDER}
+          disabled={submitting || options.countries === null}
+        />
+        <SelectField
+          label="Province / Région"
+          required
+          value={provinceId}
+          onChange={(value) => {
+            touch();
+            setProvinceId(value);
+            setTerritoryFromProfile(false);
+            clear("zone");
+          }}
+          options={provinceOptions}
+          searchable={provinceOptions.length > 5}
+          searchPlaceholder="Rechercher..."
+          placeholder={PROVINCE_PLACEHOLDER}
+          disabled={submitting || options.provinces === null || !countryId}
+          error={errors.zone}
+        />
         <TextField
+          label="Ville / Territoire"
+          value={city}
+          onChangeText={(value) => {
+            touch();
+            setCity(value);
+          }}
+          placeholder="Ex. Lubumbashi"
+          autoComplete="postal-address-locality"
+          editable={!submitting}
+        />
+      </FormSection>
+
+      <FormSection title="Période souhaitée" icon={<CalendarDays size={iconSize.md} color={earth[700]} />}>
+        <DateField
           label="Période souhaitée à partir du"
           optional
           value={startText}
@@ -335,14 +352,10 @@ export function DemandForm({ mode, options, demand, onRetryOptions }: DemandForm
             setStartText(value);
             clear("periodStart");
           }}
-          keyboardType="numbers-and-punctuation"
-          placeholder="JJ/MM/AAAA"
-          helper="Format JJ/MM/AAAA"
-          maxLength={10}
-          editable={!submitting}
+          disabled={submitting}
           error={errors.periodStart}
         />
-        <TextField
+        <DateField
           label="Date limite souhaitée"
           optional
           value={endText}
@@ -351,14 +364,13 @@ export function DemandForm({ mode, options, demand, onRetryOptions }: DemandForm
             setEndText(value);
             clear("periodEnd");
           }}
-          keyboardType="numbers-and-punctuation"
-          placeholder="JJ/MM/AAAA"
-          helper="Format JJ/MM/AAAA"
-          maxLength={10}
-          editable={!submitting}
+          min={start.ok ? start.value : null}
+          disabled={submitting}
           error={errors.periodEnd}
         />
+      </FormSection>
 
+      <FormSection title="Précisions" icon={<FileText size={iconSize.md} color={earth[700]} />}>
         {companies && companies.length > 0 ? (
           <SelectField
             label="Société ciblée"
@@ -375,7 +387,6 @@ export function DemandForm({ mode, options, demand, onRetryOptions }: DemandForm
             helper={DEMAND_TEXTS.targetCompanyHint}
           />
         ) : null}
-
         <TextField
           label="Spécifications techniques & Tolérances"
           optional
@@ -388,36 +399,13 @@ export function DemandForm({ mode, options, demand, onRetryOptions }: DemandForm
           placeholder={DEMAND_TEXTS.notesPlaceholder}
           editable={!submitting}
         />
-
-        {submitError ? (
-          <StatusNotice
-            variant={submitError.code === "NOT_CONNECTED" ? "notConnected" : "error"}
-            title={submitError.code === "NOT_CONNECTED" ? "Demande non envoyée" : "La demande n'a pas été enregistrée"}
-            description={submitError.message}
-          />
-        ) : null}
-      </ScrollView>
-
-      <View style={styles.footer}>
-        <Button
-          label={editing ? "Enregistrer les modifications" : "Publier ma demande"}
-          size="lg"
-          fullWidth
-          disabled={blocked}
-          loading={submitting}
-          loadingLabel="Enregistrement..."
-          onPress={() => void submit()}
-        />
-        <Button label="Annuler" variant="ghost" fullWidth disabled={submitting} onPress={() => router.back()} />
-      </View>
-    </>
+      </FormSection>
+    </FormScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: spacing.lg, gap: spacing.lg },
   flex: { flex: 1 },
-  titleBlock: { gap: spacing.xs },
   info: {
     flexDirection: "row",
     gap: spacing.sm,
@@ -426,23 +414,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: amber[200],
     backgroundColor: amber[50],
-  },
-  zone: {
-    gap: spacing.md,
-    padding: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: gray[200],
-    backgroundColor: gray[50],
-  },
-  zoneHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  footer: {
-    gap: spacing.xs,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.surface,
   },
 });

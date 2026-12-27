@@ -1,11 +1,21 @@
 import { useState } from "react";
-import { Alert, ScrollView, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
+import { StyleSheet, View } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Building2, Info, Sprout, TrendingUp } from "lucide-react-native";
 
 import { Chip, DetailState, MediaImage } from "@/components/reseller";
-import { AppText, Button, SelectField, StatusNotice, TextField } from "@/components/ui";
+import {
+  AppText,
+  Button,
+  DateField,
+  FormScreen,
+  FormTitle,
+  NumberField,
+  Screen,
+  SelectField,
+  StatusNotice,
+  TextField,
+} from "@/components/ui";
 import { haptics } from "@/haptics";
 import { DEMAND_TEXTS, PRODUCTION_DEMAND_STATUS_LABELS, type DemandFormOptions } from "@/domain/demands";
 import type { ProductionDetail } from "@/domain/reseller";
@@ -14,7 +24,8 @@ import { PROFILE_TERRITORY_HINT, PROVINCE_PLACEHOLDER, savedSelection } from "@/
 import { validateProductionDemand } from "@/domain/validation/demand";
 import { useDemandFormOptions } from "@/hooks/demands";
 import { useProduction } from "@/hooks/reseller";
-import { formatQuantityWithUnit } from "@/lib/format";
+import { useDirtyForm } from "@/hooks/useLeaveGuard";
+import { formatQuantityWithUnit, unitLabel } from "@/lib/format";
 import { UNEXPECTED_ERROR } from "@/lib/resource";
 import { resellerRoutes } from "@/navigation/resellerRoutes";
 import { PreviewBanner } from "@/preview/PreviewBanner";
@@ -39,48 +50,44 @@ export default function ProductionDemandScreen() {
     options.state.status === "success"
   ) {
     return (
-      <SafeAreaView edges={["bottom"]} style={styles.fill}>
-        <ProductionDemandForm
-          production={production.state.data}
-          options={options.state.data}
-          onRetryOptions={options.reload}
-        />
-      </SafeAreaView>
+      <ProductionDemandForm
+        production={production.state.data}
+        options={options.state.data}
+        onRetryOptions={options.reload}
+      />
     );
   }
 
   return (
-    <SafeAreaView edges={["bottom"]} style={styles.fill}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <PreviewBanner />
-        <DetailState
-          state={production.state}
-          onRetry={production.reload}
-          unavailableTitle="Production indisponible"
-          notFoundTitle="Production introuvable"
-        >
-          {(current) =>
-            current.demandAllowed ? (
-              <DetailState
-                state={options.state}
-                onRetry={options.reload}
-                unavailableTitle="Formulaire de demande indisponible"
-                notFoundTitle="Formulaire de demande indisponible"
-              >
-                {() => null}
-              </DetailState>
-            ) : (
-              <StatusNotice
-                appear={false}
-                variant="info"
-                title="Demande impossible"
-                description="Cette production n'accepte pas de demandes actuellement."
-              />
-            )
-          }
-        </DetailState>
-      </ScrollView>
-    </SafeAreaView>
+    <Screen edges={["bottom"]} scroll>
+      <PreviewBanner />
+      <DetailState
+        state={production.state}
+        onRetry={production.reload}
+        unavailableTitle="Production indisponible"
+        notFoundTitle="Production introuvable"
+      >
+        {(current) =>
+          current.demandAllowed ? (
+            <DetailState
+              state={options.state}
+              onRetry={options.reload}
+              unavailableTitle="Formulaire de demande indisponible"
+              notFoundTitle="Formulaire de demande indisponible"
+            >
+              {() => null}
+            </DetailState>
+          ) : (
+            <StatusNotice
+              appear={false}
+              variant="info"
+              title="Demande impossible"
+              description="Cette production n'accepte pas de demandes actuellement."
+            />
+          )
+        }
+      </DetailState>
+    </Screen>
   );
 }
 
@@ -113,25 +120,11 @@ function ProductionDemandForm({ production, options, onRetryOptions }: FormProps
   const [errors, setErrors] = useState<{ quantity?: string; province?: string; periodStart?: string }>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<ServiceError | null>(null);
-  const [dirty, setDirty] = useState(false);
-
-  const touch = () => {
-    if (!dirty) setDirty(true);
-  };
-
-  // Protection de la saisie : retour (en-tête, geste, bouton Retour d'Android, « Annuler ») avec confirmation.
-  const disablePrevention = usePreventRemove(dirty, ({ repeat }) => {
-    Alert.alert("Abandonner la saisie ?", "Votre demande n'est pas envoyée et sera perdue.", [
-      { text: "Continuer la saisie", style: "cancel" },
-      {
-        text: "Abandonner",
-        style: "destructive",
-        onPress: () => {
-          setDirty(false);
-          repeat();
-        },
-      },
-    ]);
+  const [attempt, setAttempt] = useState(0);
+  const { touch, release } = useDirtyForm({
+    title: "Abandonner la saisie ?",
+    message: "Votre demande n'est pas envoyée et sera perdue.",
+    confirmLabel: "Abandonner la saisie",
   });
 
   const blocked = provinces === null;
@@ -142,6 +135,7 @@ function ProductionDemandForm({ production, options, onRetryOptions }: FormProps
     const check = validateProductionDemand({ quantityText, provinceId, periodStartText: startText });
     if (!check.ok) {
       setErrors(check.errors);
+      setAttempt((n) => n + 1);
       haptics.warning();
       return;
     }
@@ -163,8 +157,7 @@ function ProductionDemandForm({ production, options, onRetryOptions }: FormProps
     setSubmitting(false);
     if (result.ok) {
       haptics.success();
-      setDirty(false);
-      disablePrevention();
+      release();
       router.replace(resellerRoutes.demand(result.data.demandId, result.data.message));
       return;
     }
@@ -174,144 +167,18 @@ function ProductionDemandForm({ production, options, onRetryOptions }: FormProps
   };
 
   return (
-    <>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <PreviewBanner />
-        <View style={styles.titleBlock}>
-          <AppText variant="title" accessibilityRole="header">
-            Faire une demande sur cette production
-          </AppText>
-          <AppText variant="small" tone="muted">
-            {DEMAND_TEXTS.productionFormDescription}
-          </AppText>
-        </View>
-
-        <View style={styles.production}>
-          {production.imageUrl ? (
-            <MediaImage uri={production.imageUrl} label={production.title} style={styles.thumb} compact />
-          ) : (
-            <View style={[styles.thumb, styles.thumbFallback]}>
-              <Sprout size={22} color={emerald[700]} />
-            </View>
-          )}
-          <View style={styles.flex}>
-            <AppText variant="label" numberOfLines={2}>
-              {production.title}
-            </AppText>
-            <View style={styles.productionMeta}>
-              <Chip label={productionStatusLabel(production)} tone="forest" />
-            </View>
-            <View style={styles.line}>
-              <Building2 size={12} color={gray[400]} />
-              <AppText variant="caption" tone="muted" style={styles.flex} numberOfLines={1}>
-                {production.company.name}
-              </AppText>
-            </View>
-            <AppText variant="caption" tone="muted">
-              Volume total : {formatQuantityWithUnit(production.expectedQuantity, production.unit)}
-            </AppText>
-          </View>
-        </View>
-
-        <View style={styles.info}>
-          <Info size={16} color={amber[700]} />
-          <AppText variant="caption" style={[styles.flex, { color: amber[900] }]}>
-            {DEMAND_TEXTS.productionFormInfo}
-          </AppText>
-        </View>
-
-        {provinces === null ? (
-          <StatusNotice
-            variant="unavailable"
-            title={DEMAND_TEXTS.formListsUnavailableTitle}
-            description={DEMAND_TEXTS.formListsUnavailable}
-            onRetry={onRetryOptions}
-          />
-        ) : null}
-
-        <TextField
-          label={`Volume / Quantité souhaitée (${production.unit})`}
-          required
-          value={quantityText}
-          onChangeText={(value) => {
-            touch();
-            setQuantityText(value);
-            if (errors.quantity) setErrors((e) => ({ ...e, quantity: undefined }));
-          }}
-          keyboardType="decimal-pad"
-          placeholder="Ex: 5"
-          editable={!submitting}
-          error={errors.quantity}
-        />
-        <SelectField
-          label="Province de destination"
-          required
-          value={provinceId}
-          onChange={(value) => {
-            touch();
-            setProvinceId(value);
-            setProvinceFromProfile(false);
-            if (errors.province) setErrors((e) => ({ ...e, province: undefined }));
-          }}
-          options={provinceOptions}
-          searchable={provinceOptions.length > 5}
-          searchPlaceholder="Rechercher une province..."
-          placeholder={PROVINCE_PLACEHOLDER}
-          helper={provinceFromProfile ? PROFILE_TERRITORY_HINT : undefined}
-          disabled={submitting || blocked}
-          error={errors.province}
-        />
-        <TextField
-          label="Ville / Localité exacte"
-          optional
-          value={city}
-          onChangeText={(value) => {
-            touch();
-            setCity(value);
-          }}
-          placeholder="Ex: Lubumbashi Centre"
-          autoComplete="postal-address-locality"
-          editable={!submitting}
-        />
-        <TextField
-          label="Période de livraison souhaitée"
-          optional
-          value={startText}
-          onChangeText={(value) => {
-            touch();
-            setStartText(value);
-            if (errors.periodStart) setErrors((e) => ({ ...e, periodStart: undefined }));
-          }}
-          keyboardType="numbers-and-punctuation"
-          placeholder="JJ/MM/AAAA"
-          helper="Format JJ/MM/AAAA"
-          maxLength={10}
-          editable={!submitting}
-          error={errors.periodStart}
-        />
-        <TextField
-          label="Notes ou spécifications pour la société"
-          optional
-          multiline
-          value={notes}
-          onChangeText={(value) => {
-            touch();
-            setNotes(value);
-          }}
-          placeholder={DEMAND_TEXTS.productionNotesPlaceholder}
-          editable={!submitting}
-        />
-
-        {submitError ? (
+    <FormScreen
+      errorKey={attempt}
+      notice={
+        submitError ? (
           <StatusNotice
             variant={submitError.code === "NOT_CONNECTED" ? "notConnected" : "error"}
             title={submitError.code === "NOT_CONNECTED" ? "Demande non envoyée" : "La demande n'a pas été transmise"}
             description={submitError.message}
           />
-        ) : null}
-      </ScrollView>
-
-      <View style={styles.footer}>
+        ) : null
+      }
+      primary={
         <Button
           label="Envoyer ma demande"
           size="lg"
@@ -322,17 +189,131 @@ function ProductionDemandForm({ production, options, onRetryOptions }: FormProps
           leftIcon={<TrendingUp size={18} color={colors.onPrimary} />}
           onPress={() => void submit()}
         />
+      }
+      secondary={
         <Button label="Annuler" variant="ghost" fullWidth disabled={submitting} onPress={() => router.back()} />
+      }
+    >
+      <PreviewBanner />
+      <FormTitle title="Faire une demande sur cette production" description={DEMAND_TEXTS.productionFormDescription} />
+
+      <View style={styles.production}>
+        {production.imageUrl ? (
+          <MediaImage uri={production.imageUrl} label={production.title} style={styles.thumb} compact />
+        ) : (
+          <View style={[styles.thumb, styles.thumbFallback]}>
+            <Sprout size={22} color={emerald[700]} />
+          </View>
+        )}
+        <View style={styles.flex}>
+          <AppText variant="label" numberOfLines={2}>
+            {production.title}
+          </AppText>
+          <View style={styles.productionMeta}>
+            <Chip label={productionStatusLabel(production)} tone="forest" />
+          </View>
+          <View style={styles.line}>
+            <Building2 size={12} color={gray[400]} />
+            <AppText variant="caption" tone="muted" style={styles.flex} numberOfLines={2}>
+              {production.company.name}
+            </AppText>
+          </View>
+          <AppText variant="caption" tone="muted">
+            Volume total : {formatQuantityWithUnit(production.expectedQuantity, production.unit)}
+          </AppText>
+        </View>
       </View>
-    </>
+
+      <View style={styles.info}>
+        <Info size={16} color={amber[700]} />
+        <AppText variant="caption" style={[styles.flex, { color: amber[900] }]}>
+          {DEMAND_TEXTS.productionFormInfo}
+        </AppText>
+      </View>
+
+      {provinces === null ? (
+        <StatusNotice
+          variant="unavailable"
+          title={DEMAND_TEXTS.formListsUnavailableTitle}
+          description={DEMAND_TEXTS.formListsUnavailable}
+          onRetry={onRetryOptions}
+        />
+      ) : null}
+
+      <NumberField
+        label={`Volume / Quantité souhaitée (${unitLabel(production.unit)})`}
+        required
+        value={quantityText}
+        onChangeText={(value) => {
+          touch();
+          setQuantityText(value);
+          if (errors.quantity) setErrors((e) => ({ ...e, quantity: undefined }));
+        }}
+        unit={unitLabel(production.unit)}
+        placeholder="Ex: 5"
+        editable={!submitting}
+        error={errors.quantity}
+      />
+      <SelectField
+        label="Province de destination"
+        required
+        value={provinceId}
+        onChange={(value) => {
+          touch();
+          setProvinceId(value);
+          setProvinceFromProfile(false);
+          if (errors.province) setErrors((e) => ({ ...e, province: undefined }));
+        }}
+        options={provinceOptions}
+        searchable={provinceOptions.length > 5}
+        searchPlaceholder="Rechercher une province..."
+        placeholder={PROVINCE_PLACEHOLDER}
+        helper={provinceFromProfile ? PROFILE_TERRITORY_HINT : undefined}
+        disabled={submitting || blocked}
+        error={errors.province}
+      />
+      <TextField
+        label="Ville / Localité exacte"
+        optional
+        value={city}
+        onChangeText={(value) => {
+          touch();
+          setCity(value);
+        }}
+        placeholder="Ex: Lubumbashi Centre"
+        autoComplete="postal-address-locality"
+        editable={!submitting}
+      />
+      <DateField
+        label="Période de livraison souhaitée"
+        optional
+        value={startText}
+        onChangeText={(value) => {
+          touch();
+          setStartText(value);
+          if (errors.periodStart) setErrors((e) => ({ ...e, periodStart: undefined }));
+        }}
+        disabled={submitting}
+        error={errors.periodStart}
+      />
+      <TextField
+        label="Notes ou spécifications pour la société"
+        optional
+        multiline
+        value={notes}
+        onChangeText={(value) => {
+          touch();
+          setNotes(value);
+        }}
+        placeholder={DEMAND_TEXTS.productionNotesPlaceholder}
+        editable={!submitting}
+      />
+    </FormScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg },
   flex: { flex: 1 },
-  titleBlock: { gap: spacing.xs },
   production: {
     flexDirection: "row",
     alignItems: "center",
@@ -355,14 +336,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: amber[200],
     backgroundColor: amber[50],
-  },
-  footer: {
-    gap: spacing.xs,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.surface,
   },
 });

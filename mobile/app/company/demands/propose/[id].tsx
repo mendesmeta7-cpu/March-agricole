@@ -1,20 +1,38 @@
 import { useState } from "react";
-import { Alert, ScrollView, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
-import { Info, MapPin, Package, Send, Sprout } from "lucide-react-native";
+import { StyleSheet, View } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { Info, MapPin, Package, Send, Sprout, Truck } from "lucide-react-native";
 
 import { Chip, DetailState } from "@/components/reseller";
-import { AppText, Button, SelectField, StatusNotice, TextField } from "@/components/ui";
+import {
+  AppText,
+  Button,
+  DateField,
+  FormScreen,
+  FormSection,
+  FormTitle,
+  NumberField,
+  Screen,
+  SegmentedField,
+  SelectField,
+  StatusNotice,
+  TextField,
+} from "@/components/ui";
 import { haptics } from "@/haptics";
 import {
   DEFAULT_PROPOSAL_CURRENCY,
   DEMAND_DETAIL_TEXTS,
   PROPOSAL_CURRENCIES,
   PROPOSAL_TEXTS,
+  SUCCESSIVE_TEXTS,
+  canAnswerDemand,
+  editedProposalId,
   eligibleProductions,
+  isClosedMarketDemand,
   productionStageLabel,
-  responseDisplay,
+  responseHasTerms,
+  type ClosedMarketDemand,
+  type CompanyDemandResponse,
   type MarketDemandDetail,
   type ProposalProduction,
 } from "@/domain/marketDemands";
@@ -26,19 +44,23 @@ import {
 } from "@/domain/validation/proposal";
 import { formatEstimatedDeliveryDate } from "@/domain/estimatedDeliveryDate";
 import { useMarketDemand } from "@/hooks/company";
-import { formatMoney, formatQuantityWithUnit } from "@/lib/format";
+import { useDirtyForm } from "@/hooks/useLeaveGuard";
+import { formatDate, formatMoney, formatQuantityWithUnit, unitLabel } from "@/lib/format";
 import { UNEXPECTED_ERROR } from "@/lib/resource";
 import { companyRoutes } from "@/navigation/companyRoutes";
 import { PreviewBanner } from "@/preview/PreviewBanner";
 import type { ServiceError } from "@/services";
 import { useServices } from "@/services/useServices";
-import { amber, colors, earth, emerald, gray, radius, spacing } from "@/theme";
+import { amber, colors, earth, emerald, gray, iconSize, radius, spacing } from "@/theme";
 
 /**
  * Formuler une proposition commerciale (CompanyDemandProposalModal du Web), en plein écran :
  * production réelle du produit demandé, quantité, prix unitaire, devise, message. Le serveur
  * vérifie la production, la demande et l'absence de proposition convertie, enregistre la réponse,
  * prévient le revendeur et répond par un message affiché en tête de la fiche de la demande.
+ *
+ * Propositions successives (054, ADR-112) : l'envoi modifie la proposition en attente ; après un refus du
+ * revendeur, il en crée une nouvelle. Le formulaire dit lequel des deux, avec les conditions précédentes.
  *
  * Date de livraison estimée (MP-1, D-12, 2026-12-19) : facultative, à partir de la date du jour de la
  * société dans le fuseau de sa province (company_local_today) ; fuseau inconnu → champ indisponible,
@@ -50,43 +72,56 @@ export default function ProposeScreen() {
 
   if (state.status === "success" && canPropose(state.data)) {
     return (
-      <SafeAreaView edges={["bottom"]} style={styles.fill}>
-        <ProposalForm detail={state.data} productions={eligibleProductions(state.data.productions ?? [], state.data.demand.productId)} />
-      </SafeAreaView>
+      <ProposalForm
+        detail={state.data}
+        productions={eligibleProductions(state.data.productions ?? [], state.data.demand.productId)}
+        onOutdated={reload}
+      />
     );
   }
 
   return (
-    <SafeAreaView edges={["bottom"]} style={styles.fill}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <PreviewBanner />
-        <DetailState
-          state={state}
-          onRetry={reload}
-          unavailableTitle="Demande indisponible"
-          notFoundTitle="Demande introuvable"
-          notFoundDescription="Cette demande n'existe pas ou n'est pas visible pour votre société."
-        >
-          {(detail) => <Blocked detail={detail} onRetry={reload} />}
-        </DetailState>
-      </ScrollView>
-    </SafeAreaView>
+    <Screen edges={["bottom"]} scroll>
+      <PreviewBanner />
+      <DetailState
+        state={state}
+        onRetry={reload}
+        unavailableTitle="Demande indisponible"
+        notFoundTitle="Demande introuvable"
+        notFoundDescription="Cette demande n'existe pas ou n'est pas visible pour votre société."
+      >
+        {(read) => <Blocked read={read} onRetry={reload} />}
+      </DetailState>
+    </Screen>
   );
 }
 
 /** Formulaire ouvert : réponse existante vérifiée, productions lues, au moins une compatible. */
-function canPropose(detail: MarketDemandDetail): boolean {
+function canPropose(read: MarketDemandDetail | ClosedMarketDemand): read is MarketDemandDetail {
   return (
-    !detail.proposalUnavailable &&
-    detail.productions !== null &&
-    eligibleProductions(detail.productions, detail.demand.productId).length > 0
+    !isClosedMarketDemand(read) &&
+    !read.proposalUnavailable &&
+    canAnswerDemand(read.demand) &&
+    read.productions !== null &&
+    eligibleProductions(read.productions, read.demand.productId).length > 0
   );
 }
 
 /** Raison du blocage, avec les messages du Web. */
-function Blocked({ detail, onRetry }: { detail: MarketDemandDetail; onRetry: () => void }) {
+function Blocked({ read, onRetry }: { read: MarketDemandDetail | ClosedMarketDemand; onRetry: () => void }) {
   const router = useRouter();
-  if (detail.proposalUnavailable) {
+  if (isClosedMarketDemand(read) || !canAnswerDemand(read.demand)) {
+    const ordered = !isClosedMarketDemand(read) && read.demand.myResponse?.status === "ordered";
+    return (
+      <StatusNotice
+        appear={false}
+        variant="info"
+        title={SUCCESSIVE_TEXTS.notOpenTitle}
+        description={ordered ? SUCCESSIVE_TEXTS.notOpenOrdered : SUCCESSIVE_TEXTS.notOpen}
+      />
+    );
+  }
+  if (read.proposalUnavailable) {
     return (
       <StatusNotice
         appear={false}
@@ -97,7 +132,7 @@ function Blocked({ detail, onRetry }: { detail: MarketDemandDetail; onRetry: () 
       />
     );
   }
-  if (detail.productions === null) {
+  if (read.productions === null) {
     return (
       <StatusNotice
         appear={false}
@@ -117,7 +152,7 @@ function Blocked({ detail, onRetry }: { detail: MarketDemandDetail; onRetry: () 
         </AppText>
       </View>
       <AppText variant="caption" style={{ color: amber[800] }}>
-        {PROPOSAL_TEXTS.noEligible(detail.demand.productName)}
+        {PROPOSAL_TEXTS.noEligible(read.demand.productName)}
       </AppText>
       <Button
         label={DEMAND_DETAIL_TEXTS.manageProductions}
@@ -129,9 +164,32 @@ function Blocked({ detail, onRetry }: { detail: MarketDemandDetail; onRetry: () 
   );
 }
 
+/** Ce que l'envoi change quand la société a déjà répondu : proposition modifiée, ou nouvelle proposition. */
+function PreviousAnswer({ answer, demandUnit }: { answer: CompanyDemandResponse; demandUnit: string }) {
+  const unit = answer.unit || demandUnit;
+  const terms = `${formatQuantityWithUnit(answer.proposedQuantity, unit)} à ${formatMoney(answer.unitPrice, answer.currency)}/${unitLabel(unit)}`;
+  let text: [string, string];
+  if (answer.status === "proposed") text = [PROPOSAL_TEXTS.pendingTitle, PROPOSAL_TEXTS.pending(terms)];
+  else if (answer.refusedAt) {
+    text = [PROPOSAL_TEXTS.refusedTitle, PROPOSAL_TEXTS.refused(terms, formatDate(answer.refusedAt, "long"), answer.refusalReason ?? null)];
+  } else if (answer.status === "refused") {
+    text = responseHasTerms(answer)
+      ? [PROPOSAL_TEXTS.withdrawnTitle, PROPOSAL_TEXTS.withdrawn]
+      : [PROPOSAL_TEXTS.declinedTitle, PROPOSAL_TEXTS.declined];
+  } else return null;
+  return <StatusNotice appear={false} variant="info" title={text[0]} description={text[1]} />;
+}
+
 const CURRENCY_OPTIONS = PROPOSAL_CURRENCIES.map((c) => ({ value: c, label: c }));
 
-function ProposalForm({ detail, productions }: { detail: MarketDemandDetail; productions: ProposalProduction[] }) {
+interface ProposalFormProps {
+  detail: MarketDemandDetail;
+  productions: ProposalProduction[];
+  /** Relit la demande quand le serveur refuse l'envoi : l'état affiché n'était plus le bon. */
+  onOutdated: () => void;
+}
+
+function ProposalForm({ detail, productions, onOutdated }: ProposalFormProps) {
   const router = useRouter();
   const services = useServices();
   const { demand } = detail;
@@ -145,25 +203,11 @@ function ProposalForm({ detail, productions }: { detail: MarketDemandDetail; pro
   const [errors, setErrors] = useState<ProposalErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<ServiceError | null>(null);
-  const [dirty, setDirty] = useState(false);
-
-  const touch = () => {
-    if (!dirty) setDirty(true);
-  };
-
-  // Protection de la saisie : retour (en-tête, geste, bouton Retour d'Android, « Annuler ») avec confirmation.
-  const disablePrevention = usePreventRemove(dirty, ({ repeat }) => {
-    Alert.alert("Abandonner la saisie ?", "Votre proposition n'est pas envoyée et sera perdue.", [
-      { text: "Continuer la saisie", style: "cancel" },
-      {
-        text: "Abandonner",
-        style: "destructive",
-        onPress: () => {
-          setDirty(false);
-          repeat();
-        },
-      },
-    ]);
+  const [attempt, setAttempt] = useState(0);
+  const { touch, release } = useDirtyForm({
+    title: "Abandonner la saisie ?",
+    message: "Votre proposition n'est pas envoyée et sera perdue.",
+    confirmLabel: "Abandonner la saisie",
   });
 
   const companyToday = detail.companyToday ?? null;
@@ -194,6 +238,7 @@ function ProposalForm({ detail, productions }: { detail: MarketDemandDetail; pro
     });
     if (!check.ok) {
       setErrors(check.errors);
+      setAttempt((n) => n + 1);
       haptics.warning();
       return;
     }
@@ -201,68 +246,80 @@ function ProposalForm({ detail, productions }: { detail: MarketDemandDetail; pro
     setSubmitting(true);
     let result;
     try {
-      result = await services.marketDemands.propose(check.value);
+      result = await services.marketDemands.propose({ ...check.value, editedProposalId: editedProposalId(demand) });
     } catch {
       result = { ok: false as const, error: UNEXPECTED_ERROR };
     }
     setSubmitting(false);
     if (result.ok) {
       haptics.success();
-      setDirty(false);
-      disablePrevention();
+      release();
       router.replace(companyRoutes.demand(demand.id, result.data.message || PROPOSAL_TEXTS.success));
       return;
     }
-    // Envoi refusé ou échoué, « non connecté » compris : retour d'erreur (ADR-075).
+    // Envoi refusé ou échoué, « non connecté » compris : retour d'erreur (ADR-075). La saisie est gardée.
     haptics.error();
     setSubmitError(result.error);
+    if (result.error.code === "VALIDATION") onOutdated();
   };
 
   return (
-    <>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <PreviewBanner />
-        <View style={styles.titleBlock}>
-          <AppText variant="title" accessibilityRole="header">
-            {PROPOSAL_TEXTS.title}
-          </AppText>
-          <AppText variant="small" tone="muted">
-            {PROPOSAL_TEXTS.description}
-          </AppText>
-        </View>
-
-        <View style={styles.recap}>
-          <View style={styles.row}>
-            <Package size={18} color={earth[700]} />
-            <AppText variant="label" style={styles.flex} numberOfLines={2}>
-              {demand.productName || PROPOSAL_TEXTS.productFallback}
-            </AppText>
-          </View>
-          <View style={styles.row}>
-            <Chip label={PROPOSAL_TEXTS.demandLabel(formatQuantityWithUnit(demand.quantity, demand.unit))} tone="earth" />
-          </View>
-          <View style={styles.row}>
-            <MapPin size={14} color={gray[500]} />
-            <AppText variant="caption" tone="muted" style={styles.flex}>
-              {PROPOSAL_TEXTS.destination(demand.provinceName, demand.city)}
-            </AppText>
-          </View>
-          {demand.notes ? (
-            <AppText variant="caption" tone="secondary" style={styles.notes}>
-              « {demand.notes} »
-            </AppText>
-          ) : null}
-        </View>
-
-        {demand.myResponse ? (
+    <FormScreen
+      errorKey={attempt}
+      notice={
+        submitError ? (
           <StatusNotice
-            appear={false}
-            variant="info"
-            title="Réponse déjà enregistrée"
-            description={PROPOSAL_TEXTS.existing(responseDisplay(demand.myResponse.status).badge)}
+            variant={submitError.code === "NOT_CONNECTED" ? "notConnected" : "error"}
+            title={submitError.code === "NOT_CONNECTED" ? "Proposition non envoyée" : "La proposition n'a pas été transmise"}
+            description={submitError.message}
           />
-        ) : null}
+        ) : null
+      }
+      primary={
+        <Button
+          label={PROPOSAL_TEXTS.submit}
+          size="lg"
+          fullWidth
+          disabled={!productionId || !quantityText.trim() || !unitPriceText.trim()}
+          loading={submitting}
+          loadingLabel={PROPOSAL_TEXTS.submitting}
+          leftIcon={<Send size={18} color={colors.onPrimary} />}
+          onPress={() => void submit()}
+        />
+      }
+      secondary={
+        <Button label="Annuler" variant="ghost" fullWidth disabled={submitting} onPress={() => router.back()} />
+      }
+    >
+      <PreviewBanner />
+      <FormTitle title={PROPOSAL_TEXTS.title} description={PROPOSAL_TEXTS.description} />
 
+      <View style={styles.recap}>
+        <View style={styles.row}>
+          <Package size={18} color={earth[700]} />
+          <AppText variant="label" style={styles.flex} numberOfLines={2}>
+            {demand.productName || PROPOSAL_TEXTS.productFallback}
+          </AppText>
+        </View>
+        <View style={styles.row}>
+          <Chip label={PROPOSAL_TEXTS.demandLabel(formatQuantityWithUnit(demand.quantity, demand.unit))} tone="earth" />
+        </View>
+        <View style={styles.row}>
+          <MapPin size={14} color={gray[500]} />
+          <AppText variant="caption" tone="muted" style={styles.flex}>
+            {PROPOSAL_TEXTS.destination(demand.provinceName, demand.city)}
+          </AppText>
+        </View>
+        {demand.notes ? (
+          <AppText variant="caption" tone="secondary" style={styles.notes}>
+            « {demand.notes} »
+          </AppText>
+        ) : null}
+      </View>
+
+      {demand.myResponse ? <PreviousAnswer answer={demand.myResponse} demandUnit={demand.unit} /> : null}
+
+      <FormSection title="Votre offre" icon={<Sprout size={iconSize.md} color={earth[700]} />}>
         <SelectField
           label={PROPOSAL_TEXTS.production}
           required
@@ -276,8 +333,8 @@ function ProposalForm({ detail, productions }: { detail: MarketDemandDetail; pro
           disabled={submitting}
           error={errors.production}
         />
-        <TextField
-          label={PROPOSAL_TEXTS.quantity(unit)}
+        <NumberField
+          label={PROPOSAL_TEXTS.quantity(unitLabel(unit))}
           required
           value={quantityText}
           onChangeText={(value) => {
@@ -285,13 +342,13 @@ function ProposalForm({ detail, productions }: { detail: MarketDemandDetail; pro
             setQuantityText(value);
             if (errors.quantity) setErrors((e) => ({ ...e, quantity: undefined }));
           }}
-          keyboardType="decimal-pad"
+          unit={unitLabel(unit)}
           placeholder={PROPOSAL_TEXTS.quantityPlaceholder}
           editable={!submitting}
           error={errors.quantity}
         />
-        <TextField
-          label={PROPOSAL_TEXTS.unitPrice(currency, unit)}
+        <NumberField
+          label={PROPOSAL_TEXTS.unitPrice(currency, unitLabel(unit))}
           required
           value={unitPriceText}
           onChangeText={(value) => {
@@ -299,12 +356,12 @@ function ProposalForm({ detail, productions }: { detail: MarketDemandDetail; pro
             setUnitPriceText(value);
             if (errors.unitPrice) setErrors((e) => ({ ...e, unitPrice: undefined }));
           }}
-          keyboardType="decimal-pad"
+          unit={currency}
           placeholder={PROPOSAL_TEXTS.unitPricePlaceholder}
           editable={!submitting}
           error={errors.unitPrice}
         />
-        <SelectField
+        <SegmentedField
           label={PROPOSAL_TEXTS.currency}
           required
           value={currency}
@@ -331,7 +388,7 @@ function ProposalForm({ detail, productions }: { detail: MarketDemandDetail; pro
                 {PROPOSAL_TEXTS.totalDetail(
                   formatQuantityWithUnit(parseProposalNumber(quantityText), unit),
                   formatMoney(parseProposalNumber(unitPriceText), currency),
-                  unit
+                  unitLabel(unit)
                 )}
               </AppText>
             </>
@@ -341,24 +398,27 @@ function ProposalForm({ detail, productions }: { detail: MarketDemandDetail; pro
             </AppText>
           )}
         </View>
+      </FormSection>
 
-        <TextField
+      <FormSection title="Livraison et message" icon={<Truck size={iconSize.md} color={earth[700]} />}>
+        <DateField
           label="Date de livraison estimée"
           optional
           value={companyToday ? deliveryText : ""}
           onChangeText={(value) => {
             touch();
             setDeliveryText(value);
+            if (errors.delivery) setErrors((e) => ({ ...e, delivery: undefined }));
           }}
-          placeholder="JJ/MM/AAAA"
-          keyboardType="numbers-and-punctuation"
+          min={companyToday}
+          today={companyToday ?? undefined}
           error={errors.delivery}
           helper={
             companyToday
               ? `À partir d'aujourd'hui (${formatEstimatedDeliveryDate(companyToday)}), selon la date locale de votre société.`
               : "Indisponible : le fuseau horaire de la province de votre société n'est pas renseigné ou n'a pas pu être lu. Vous pouvez envoyer la proposition sans date."
           }
-          editable={!submitting && Boolean(companyToday)}
+          disabled={submitting || !companyToday}
         />
 
         <TextField
@@ -373,39 +433,14 @@ function ProposalForm({ detail, productions }: { detail: MarketDemandDetail; pro
           placeholder={PROPOSAL_TEXTS.messagePlaceholder}
           editable={!submitting}
         />
-
-        {submitError ? (
-          <StatusNotice
-            variant={submitError.code === "NOT_CONNECTED" ? "notConnected" : "error"}
-            title={submitError.code === "NOT_CONNECTED" ? "Proposition non envoyée" : "La proposition n'a pas été transmise"}
-            description={submitError.message}
-          />
-        ) : null}
-      </ScrollView>
-
-      <View style={styles.footer}>
-        <Button
-          label={PROPOSAL_TEXTS.submit}
-          size="lg"
-          fullWidth
-          disabled={!productionId || !quantityText.trim() || !unitPriceText.trim()}
-          loading={submitting}
-          loadingLabel={PROPOSAL_TEXTS.submitting}
-          leftIcon={<Send size={18} color={colors.onPrimary} />}
-          onPress={() => void submit()}
-        />
-        <Button label="Annuler" variant="ghost" fullWidth disabled={submitting} onPress={() => router.back()} />
-      </View>
-    </>
+      </FormSection>
+    </FormScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg },
   flex: { flex: 1 },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  titleBlock: { gap: spacing.xs },
   recap: {
     gap: spacing.sm,
     padding: spacing.md,
@@ -439,13 +474,4 @@ const styles = StyleSheet.create({
     backgroundColor: emerald[50],
   },
   totalEmpty: { borderColor: gray[200], backgroundColor: gray[50] },
-  footer: {
-    gap: spacing.xs,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.surface,
-  },
 });

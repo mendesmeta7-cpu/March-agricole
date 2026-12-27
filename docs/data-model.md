@@ -223,7 +223,7 @@ erDiagram
 * `message` : `TEXT`
 * `status` : `VARCHAR(30) NOT NULL DEFAULT 'proposed' CHECK (status IN ('proposed', 'accepted', 'ordered', 'refused', 'cancelled'))`
 * `created_at`, `updated_at` : `TIMESTAMPTZ NOT NULL DEFAULT NOW()`
-* *Contrainte* : `UNIQUE (demand_id, company_id)`
+* *Contrainte* : `UNIQUE (demand_id, company_id)`. La 054, appliquée sur l'essai seulement, la remplace : une seule réponse **en cours** par société et par demande, les propositions terminées restant une ligne chacune (§ 7, ADR-112).
 * *Colonne proposée, non appliquée (ADR-083, 2026-11-29)* : `estimated_delivery_date DATE NULL` (date de livraison estimée d'une proposition). Absente du schéma : le champ a été retiré du formulaire du Web en attendant la migration. Fonctionnalité conservée : réintroduction prévue au plan d'intégration Supabase (guide mobile §4.1), sur le Web et le mobile (enregistrement, lecture, affichage).
 * *Index* : `idx_demand_responses_demand_id`, `idx_demand_responses_company_id`, `idx_demand_responses_status`
 * *Trigger* : `trg_demand_responses_updated_at`
@@ -446,3 +446,24 @@ Procédure transactionnelle `SECURITY DEFINER` créant une commande ferme depuis
 | 051 | `request_account_deletion`, `cancel_account_deletion_request`, `process_account_deletion` | Cycle de la demande ; anonymisation à l'exécution (BR-ACC-01). |
 | 053 (préparée, **non appliquée**) | `process_account_deletion` | Remplacée à l'identique, avec deux effacements de plus : téléphone, e-mail et adresse de la société dont l'utilisateur était le dernier membre ; adresse de livraison et note du revendeur dans ses commandes passées (BR-ACC-01, minimisation du 2026-12-19). |
 | 052 | Politique `public_assets_insert_auth` | Deuxième segment du chemin = société de l'appelant. |
+
+---
+
+## 7. OBJETS DES MIGRATIONS 054 ET 055 (2026-12-27, ADR-110 ET ADR-112 — 054 SUR L'ESSAI SEULEMENT, 055 NON APPLIQUÉE)
+
+*Fichiers dans `supabase/pending/`. 054 : appliquée sur radiza-essai le 2026-12-27, **pas en production**. 055 : **appliquée nulle part**. Les deux ont été essayées sur une base locale.*
+
+| Migration | Objet | Description |
+| :--- | :--- | :--- |
+| 054 | `demand_responses.reseller_refused_at` TIMESTAMPTZ NULL | Date du refus par le revendeur. Présente seulement avec le statut `cancelled` (`chk_demand_responses_reseller_refusal`). |
+| 054 | `demand_responses.reseller_refusal_reason` TEXT NULL | Motif facultatif, 500 caractères au plus, lisible par la société. |
+| 054 | `uq_demand_responses_current` (index unique partiel) | Remplace `uq_demand_company_response` : au plus une réponse en cours par société et par demande (en attente, commandée, ou demande déclinée sans offre). Les propositions terminées restent, une ligne chacune (BR-DEM-09). |
+| 054 | `refuse_demand_response(proposition, motif, version vue)` | Refus par l'auteur de la demande (BR-DEM-08) ; prévient la société. Rien n'est écrit si la proposition a changé depuis son affichage. |
+| 054 | `guard_demand_response_write` | Identique à la 045, plus : une proposition refusée, annulée ou retirée ne peut plus être modifiée ; les deux colonnes du refus ne s'écrivent pas directement ; retirer une proposition garde ses conditions ; les dates sont celles du serveur. |
+| 055 | Extension `pg_net` | Appels HTTPS asynchrones depuis la base. |
+| 055 | `push_devices` | Un téléphone par ligne : compte → profiles (CASCADE), session, jeton d'envoi (unique), canal Android. |
+| 055 | `push_deliveries` | Un envoi par notification et par téléphone, avec son état. |
+| 055 | `register_push_device`, `unregister_push_device` | Enregistrement et retrait de son propre téléphone. |
+| 055 | `claim_push_deliveries`, `record_push_results`, `pending_push_receipts` | Réservées à la fonction du serveur. |
+| 055 | `push_on_notifications_created` + déclencheur | Transmet les identifiants des notifications nouvelles ; `notifications` ne change pas. |
+| 055 | Tâche `radiza_push_receipts` | Toutes les 30 minutes : accusés d'Expo, téléphones périmés, envois de plus de 30 jours. |

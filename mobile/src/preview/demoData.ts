@@ -32,7 +32,7 @@ import bannerRetailers from "../../assets/preview/banniere-detaillants.jpg";
 import bannerResellers from "../../assets/preview/banniere-revendeurs.jpg";
 import type { CampaignEditContext, CampaignFormContext, CompanyCampaignItem, EligibleProduction } from "@/domain/companyCampaigns";
 import type { CatalogReference, CompanyProductItem } from "@/domain/companyCatalog";
-import type { CompanyDashboard } from "@/domain/companyDashboard";
+import type { CompanyDashboard, CompanyInsights } from "@/domain/companyDashboard";
 import type { CompanyOrderDetail, CompanyOrderSummary, DeliveryOrder, ReservationStatus } from "@/domain/companyOrders";
 import type {
   CompanyProductionDetail,
@@ -45,6 +45,8 @@ import type { FeedBanner } from "@/domain/dashboard";
 import type { CatalogProduct, ResellerDemand } from "@/domain/demands";
 import type { Province } from "@/domain/geography";
 import type {
+  ClosedMarketDemand,
+  CompanyDemandResponse,
   DemandReseller,
   MarketAggregate,
   MarketDemand,
@@ -52,7 +54,10 @@ import type {
   ProposalProduction,
 } from "@/domain/marketDemands";
 import type { ResellerNotification } from "@/domain/notifications";
+import type { OrderNews, SeenOrders } from "@/domain/orderChanges";
 import type { ResellerProfile } from "@/domain/profile";
+import type { ResellerSummary } from "@/domain/resellerDashboard";
+import { buildProvinceBreakdownByUnit, lastMonthKeysUntil } from "@/domain/unitSeries";
 import type {
   CampaignOffer,
   CompanyProduction,
@@ -713,8 +718,9 @@ const demandBase = {
 } as const;
 
 /**
- * Une demande par statut : active avec propositions (une en attente en USD, une en CDF, une
- * refusée), active ciblée sans proposition, sur production convertie en commande, annulée, expirée.
+ * Une demande par statut : active avec propositions (deux sociétés en sont à leur deuxième, l'une en USD,
+ * l'autre en CDF ; la première a été refusée par le revendeur ou retirée par la société), active ciblée
+ * sans proposition, sur production convertie en commande, annulée, expirée après une réponse sans offre.
  */
 export const DEMO_DEMANDS: readonly ResellerDemand[] = [
   {
@@ -733,20 +739,9 @@ export const DEMO_DEMANDS: readonly ResellerDemand[] = [
     createdAt: "2026-11-20T09:10:00Z",
     proposals: [
       {
-        id: "demo-proposition-1",
-        status: "proposed",
-        companyName: companyA.name,
-        productionTitle: "Maïs blanc — production de démonstration",
-        proposedQuantity: 15,
-        unit: "tonne",
-        unitPrice: 430,
-        currency: "USD",
-        message: "Message de démonstration : aucune société réelle n'a envoyé cette proposition.",
-        createdAt: "2026-11-22T14:30:00Z",
-      },
-      {
         id: "demo-proposition-2",
         status: "proposed",
+        proposalNumber: 2,
         companyName: companyB.name,
         productionTitle: null,
         proposedQuantity: 5,
@@ -755,10 +750,44 @@ export const DEMO_DEMANDS: readonly ResellerDemand[] = [
         currency: "CDF",
         message: null,
         createdAt: "2026-11-23T08:05:00Z",
+        updatedAt: "2026-11-23T08:05:00Z",
+        refusedAt: null,
+      },
+      {
+        id: "demo-proposition-1",
+        status: "proposed",
+        proposalNumber: 2,
+        companyName: companyA.name,
+        productionTitle: "Maïs blanc — production de démonstration",
+        proposedQuantity: 15,
+        unit: "tonne",
+        unitPrice: 430,
+        currency: "USD",
+        message: "Message de démonstration : aucune société réelle n'a envoyé cette proposition.",
+        createdAt: "2026-11-22T14:30:00Z",
+        updatedAt: "2026-11-22T14:30:00Z",
+        refusedAt: null,
+      },
+      {
+        id: "demo-proposition-5",
+        status: "cancelled",
+        proposalNumber: 1,
+        companyName: companyA.name,
+        productionTitle: null,
+        proposedQuantity: 8,
+        unit: "tonne",
+        unitPrice: 520,
+        currency: "USD",
+        message: null,
+        createdAt: "2026-11-21T15:00:00Z",
+        updatedAt: "2026-11-22T09:20:00Z",
+        refusedAt: "2026-11-22T09:20:00Z",
+        refusalReason: "Motif de démonstration : prix trop élevé.",
       },
       {
         id: "demo-proposition-3",
         status: "refused",
+        proposalNumber: 1,
         companyName: companyB.name,
         productionTitle: null,
         proposedQuantity: 20,
@@ -767,6 +796,8 @@ export const DEMO_DEMANDS: readonly ResellerDemand[] = [
         currency: "USD",
         message: null,
         createdAt: "2026-11-21T10:00:00Z",
+        updatedAt: "2026-11-22T16:00:00Z",
+        refusedAt: null,
       },
     ],
   },
@@ -856,7 +887,21 @@ export const DEMO_DEMANDS: readonly ResellerDemand[] = [
     periodEnd: "2026-10-31",
     notes: null,
     createdAt: "2026-08-25T13:00:00Z",
-    proposals: [],
+    proposals: [
+      {
+        id: "demo-proposition-6",
+        status: "refused",
+        companyName: companyB.name,
+        productionTitle: null,
+        proposedQuantity: 0,
+        unit: null,
+        unitPrice: 0,
+        currency: "CDF",
+        message: null,
+        createdAt: "2026-08-27T09:00:00Z",
+        refusedAt: null,
+      },
+    ],
   },
 ];
 
@@ -870,8 +915,8 @@ export const DEMO_NOTIFICATIONS: readonly ResellerNotification[] = [
     type: "DEMANDE_REPONSE",
     title: "Nouvelle proposition — démonstration",
     message: "Société de démonstration B propose 5 tonnes sur votre demande de Maïs blanc (notification de démonstration).",
-    relatedEntityType: "demand",
-    relatedEntityId: "demo-demande-1",
+    relatedEntityType: "demand_response",
+    relatedEntityId: "demo-proposition-2",
     actionUrl: "/dashboard/reseller/demands",
     readAt: null,
     createdAt: hoursAgo(1),
@@ -933,6 +978,21 @@ export const DEMO_NOTIFICATIONS: readonly ResellerNotification[] = [
     createdAt: hoursAgo(320),
   },
 ];
+
+/** Pastille de l'onglet « Commandes » (ADR-111) : les mêmes commandes et notifications, en lecture légère. */
+export const DEMO_ORDER_NEWS: OrderNews = {
+  orders: DEMO_ORDERS.map(({ id, status, createdAt }) => ({ id, status, createdAt })),
+  notices: DEMO_NOTIFICATIONS.flatMap(({ id, type, relatedEntityType, relatedEntityId, readAt }) =>
+    relatedEntityType === "order" && relatedEntityId ? [{ id, type, orderId: relatedEntityId, read: readAt !== null }] : []
+  ),
+};
+
+/** Déjà vues dans l'aperçu ; depuis, la société de démonstration a confirmé la 2 et préparé la 3. */
+export const DEMO_SEEN_ORDERS: SeenOrders = {
+  until: "2026-11-23T10:15:00Z",
+  status: { "demo-commande-1": "pending", "demo-commande-2": "pending", "demo-commande-3": "preparing" },
+  notices: [],
+};
 
 // ─── Lot M6.1 : espace Société de démonstration (« Société de démonstration A ») ─
 
@@ -1074,11 +1134,13 @@ const marketBase = {
   notes: null,
   targetCompanyName: null,
   myResponse: null,
+  earlierResponses: [] as CompanyDemandResponse[],
 } as const;
 
 /**
- * Demandes du marché vues par la société : sans réponse (dont une ciblant la société), avec une
- * proposition en attente, refusée. Le serveur ne renvoie que des demandes actives.
+ * Demandes du marché vues par la société : sans réponse (dont une ciblant la société), avec une deuxième
+ * proposition en attente après un refus, déclinée par la société, ou dont la seule proposition vient d'être
+ * refusée par le revendeur (054). Le serveur ne renvoie que des demandes actives.
  */
 export const DEMO_MARKET_DEMANDS: readonly MarketDemand[] = [
   {
@@ -1134,8 +1196,28 @@ export const DEMO_MARKET_DEMANDS: readonly MarketDemand[] = [
       currency: "USD",
       message: "Message de démonstration : disponible au dépôt sous 7 jours.",
       productionTitle: "Maïs blanc de démonstration — récolte 2026",
-      createdAt: hoursAgo(70),
+      createdAt: hoursAgo(50),
+      updatedAt: hoursAgo(50),
+      proposalNumber: 2,
+      refusedAt: null,
     },
+    earlierResponses: [
+      {
+        id: "demo-reponse-4",
+        status: "cancelled",
+        proposedQuantity: 5,
+        unit: "tonne",
+        unitPrice: 480,
+        currency: "USD",
+        message: null,
+        productionTitle: "Maïs blanc de démonstration — parcelle B",
+        createdAt: hoursAgo(72),
+        updatedAt: hoursAgo(60),
+        proposalNumber: 1,
+        refusedAt: hoursAgo(60),
+        refusalReason: "Motif de démonstration : prix trop élevé.",
+      },
+    ],
   },
   {
     ...marketBase,
@@ -1161,7 +1243,70 @@ export const DEMO_MARKET_DEMANDS: readonly MarketDemand[] = [
       createdAt: hoursAgo(200),
     },
   },
+  {
+    ...marketBase,
+    id: "demo-marche-5",
+    productId: "demo-produit-mais",
+    productName: "Maïs blanc",
+    productCategory: "Céréales",
+    quantity: 12,
+    unit: "tonne",
+    provinceId: "demo-province-kinshasa",
+    provinceName: "Kinshasa",
+    city: "Matete",
+    createdAt: hoursAgo(120),
+    myResponse: {
+      id: "demo-reponse-3",
+      status: "cancelled",
+      proposedQuantity: 12,
+      unit: "tonne",
+      unitPrice: 455,
+      currency: "USD",
+      message: null,
+      productionTitle: "Maïs blanc de démonstration — récolte 2026",
+      createdAt: hoursAgo(96),
+      updatedAt: hoursAgo(30),
+      refusedAt: hoursAgo(30),
+      refusalReason: "Motif de démonstration : livraison trop tardive.",
+    },
+  },
 ];
+
+/** Demande générale terminée : la société n'en lit plus que ses propres propositions (054, ADR-112). */
+export const DEMO_CLOSED_MARKET_DEMAND: ClosedMarketDemand = {
+  closedDemandId: "demo-marche-terminee",
+  responses: [
+    {
+      id: "demo-reponse-6",
+      status: "refused",
+      proposedQuantity: 9,
+      unit: "tonne",
+      unitPrice: 1050,
+      currency: "USD",
+      message: null,
+      productionTitle: "Haricot rouge de démonstration",
+      createdAt: hoursAgo(410),
+      updatedAt: hoursAgo(405),
+      proposalNumber: 2,
+      refusedAt: null,
+    },
+    {
+      id: "demo-reponse-5",
+      status: "cancelled",
+      proposedQuantity: 9,
+      unit: "tonne",
+      unitPrice: 1200,
+      currency: "USD",
+      message: null,
+      productionTitle: "Haricot rouge de démonstration",
+      createdAt: hoursAgo(450),
+      updatedAt: hoursAgo(420),
+      proposalNumber: 1,
+      refusedAt: hoursAgo(420),
+      refusalReason: null,
+    },
+  ],
+};
 
 /** Revendeurs auteurs des demandes ; le second n'a ni dénomination, ni typologie, ni ville (libellés de repli). */
 const DEMO_MARKET_RESELLERS: Record<string, DemandReseller | null> = {
@@ -1238,7 +1383,13 @@ export const DEMO_MARKET_OVERVIEW: MarketDemandsOverview = {
 
 /** Tableau de bord de démonstration : chaque bloc lu, chiffres écrits tels quels, cohérents avec les enregistrements ci-dessus. */
 export const DEMO_COMPANY_DASHBOARD: CompanyDashboard = {
-  company: { name: companyA.name, verificationStatus: "verified", location: "Kikwit, Kwilu" },
+  company: {
+    name: companyA.name,
+    logoUrl: null,
+    userName: "Responsable de démonstration",
+    verificationStatus: "verified",
+    location: "Kikwit, Kwilu",
+  },
   productsCount: { ok: true, data: 3 },
   productions: { ok: true, data: { total: 3, growing: 2, harvested: 1 } },
   campaigns: {
@@ -1286,6 +1437,17 @@ export const DEMO_COMPANY_DASHBOARD: CompanyDashboard = {
       },
     ],
   },
+  recentDemands: {
+    ok: true,
+    data: DEMO_MARKET_DEMANDS.slice(0, 4).map((d) => ({
+      id: d.id,
+      productName: d.productName,
+      quantity: d.quantity,
+      unit: d.unit,
+      provinceName: d.provinceName,
+      createdAt: d.createdAt,
+    })),
+  },
   ordersToProcess: {
     ok: true,
     data: DEMO_COMPANY_ORDERS.filter((o) => o.id === "demo-commande-1" || o.id === "demo-commande-2").map((o) => ({
@@ -1308,6 +1470,59 @@ export const DEMO_COMPANY_DASHBOARD: CompanyDashboard = {
       deliveredAt,
     })),
   },
+};
+
+/** Tendance, régions et dernières commandes de l'aperçu, tirées des demandes et commandes de démonstration. */
+const DEMO_MONTHS = lastMonthKeysUntil(daysFromNow(0), 6);
+const demoTrend = DEMO_MARKET_DEMANDS.map((d, i) => ({
+  monthKey: DEMO_MONTHS[DEMO_MONTHS.length - 1 - (i % 3)] ?? "",
+  quantity: d.quantity,
+  count: 1,
+  unit: d.unit,
+  productId: d.productId,
+  productName: d.productName,
+}));
+const demoBreakdown = buildProvinceBreakdownByUnit(DEMO_MARKET_DEMANDS);
+
+export const DEMO_COMPANY_INSIGHTS: CompanyInsights = {
+  trend: { ok: true, data: { monthKeys: DEMO_MONTHS, actives: demoTrend, historique: demoTrend } },
+  regions: {
+    ok: true,
+    data: {
+      unitTotals: demoBreakdown.unitTotals,
+      provinces: demoBreakdown.provinces.map((p) => ({
+        ...p,
+        demands: DEMO_MARKET_DEMANDS.filter((d) => d.provinceId === p.provinceId).map((d) => ({
+          id: d.id,
+          productName: d.productName,
+          productCategory: d.productCategory,
+          quantity: d.quantity,
+          unit: d.unit,
+          createdAt: d.createdAt,
+        })),
+      })),
+    },
+  },
+  recentOrders: {
+    ok: true,
+    data: DEMO_COMPANY_ORDERS.slice(0, 4).map((o) => ({
+      id: o.id,
+      orderNumber: o.orderNumber,
+      resellerName: o.resellerName,
+      totalAmount: o.totalAmount,
+      currency: o.currency,
+      status: o.status,
+      createdAt: o.createdAt,
+    })),
+  },
+};
+
+/** En-tête de l'accueil du revendeur de démonstration, tiré de son profil. */
+export const DEMO_RESELLER_SUMMARY: ResellerSummary = {
+  fullName: DEMO_RESELLER_PROFILE.fullName,
+  businessName: DEMO_RESELLER_PROFILE.businessName,
+  avatarUrl: null,
+  location: [DEMO_RESELLER_PROVINCE, DEMO_COUNTRY.name].join(", "),
 };
 
 /** Une notification par type reçu par une société ; adresses du Web telles que le serveur les écrit. */
@@ -1346,6 +1561,18 @@ export const DEMO_COMPANY_NOTIFICATIONS: readonly ResellerNotification[] = [
     createdAt: hoursAgo(26),
   },
   {
+    id: "demo-notification-societe-7",
+    type: "DEMANDE_REFUSEE",
+    title: "Proposition refusée par le revendeur — démonstration",
+    message:
+      "Le revendeur a refusé votre proposition pour « Maïs blanc ». Vous pouvez lui envoyer une nouvelle proposition. Motif : Motif de démonstration : livraison trop tardive.",
+    relatedEntityType: "demand",
+    relatedEntityId: "demo-marche-5",
+    actionUrl: "/dashboard/company/demands/demo-marche-5",
+    readAt: hoursAgo(28),
+    createdAt: hoursAgo(30),
+  },
+  {
     id: "demo-notification-societe-4",
     type: "DEMANDE_ACCEPTEE",
     title: "Proposition consultée — démonstration",
@@ -1372,13 +1599,13 @@ export const DEMO_COMPANY_NOTIFICATIONS: readonly ResellerNotification[] = [
   {
     id: "demo-notification-societe-6",
     type: "DEMANDE_REFUSEE",
-    title: "Proposition rejetée — démonstration",
-    message: "Le revendeur n'a pas retenu votre proposition de démonstration.",
+    title: "Proposition refusée par le revendeur — démonstration",
+    message: "Le revendeur a refusé votre proposition pour « Haricot rouge » (notification de démonstration).",
     relatedEntityType: "demand",
-    relatedEntityId: "demo-marche-4",
-    actionUrl: "/dashboard/company/demands",
-    readAt: hoursAgo(390),
-    createdAt: hoursAgo(400),
+    relatedEntityId: "demo-marche-terminee",
+    actionUrl: "/dashboard/company/demands/demo-marche-terminee",
+    readAt: hoursAgo(415),
+    createdAt: hoursAgo(420),
   },
 ];
 

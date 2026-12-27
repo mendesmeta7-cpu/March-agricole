@@ -1,6 +1,6 @@
-import { useCallback, useRef, useState } from "react";
+import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   Building2,
   Calendar,
@@ -17,13 +17,23 @@ import {
 } from "lucide-react-native";
 
 import { StatusBadge } from "@/components/business";
-import { Chip, DetailSection, DetailState, MediaImage, ProposalCard } from "@/components/reseller";
-import { AppText, BottomSheet, Button, Screen, StatusNotice } from "@/components/ui";
+import { Chip, DetailPage, DetailSection, MediaImage, ProposalCard } from "@/components/reseller";
+import {
+  AppText,
+  BottomSheet,
+  Button,
+  DangerZone,
+  DetailScreen,
+  StatusNotice,
+  showToast,
+  type DetailRefresh,
+} from "@/components/ui";
 import { haptics } from "@/haptics";
 import {
   DEMAND_TEXTS,
   canCancelDemand,
   canEditDemand,
+  canOrderProposal,
   demandReference,
   demandTypeDetail,
   periodSentence,
@@ -31,7 +41,8 @@ import {
   type ResellerDemand,
 } from "@/domain/demands";
 import { useMyDemand } from "@/hooks/demands";
-import { formatDate, formatQuantity, formatQuantityWithUnit } from "@/lib/format";
+import { useReloadOnFocus } from "@/hooks/useReloadOnFocus";
+import { formatDate, formatQuantity, formatQuantityWithUnit, unitLabel } from "@/lib/format";
 import { UNEXPECTED_ERROR } from "@/lib/resource";
 import { resellerRoutes } from "@/navigation/resellerRoutes";
 import { PreviewBanner } from "@/preview/PreviewBanner";
@@ -39,47 +50,47 @@ import type { ServiceError } from "@/services";
 import { useServices } from "@/services/useServices";
 import { colors, earth, emerald, forest, gray, radius, rose, spacing } from "@/theme";
 
-/** Détail d'une demande (ResellerDemandDetailDrawer du Web), en écran empilé. */
+/**
+ * Détail d'une demande (ResellerDemandDetailDrawer du Web), en écran empilé. Les propositions reçues
+ * sont l'action principale, fixée en bas ; retirer la demande est à part, à la fin.
+ */
 export default function ResellerDemandScreen() {
   const { id, avis } = useLocalSearchParams<{ id: string; avis?: string }>();
   const { state, reload } = useMyDemand(String(id ?? ""));
 
   // Relecture au retour sur l'écran (après une modification ou une commande depuis une proposition).
-  const firstFocus = useRef(true);
-  useFocusEffect(
-    useCallback(() => {
-      if (firstFocus.current) {
-        firstFocus.current = false;
-        return;
-      }
-      reload();
-    }, [reload])
-  );
+  useReloadOnFocus(reload);
 
   return (
-    <Screen edges={["bottom"]} scroll>
-      <PreviewBanner />
-      {typeof avis === "string" && avis ? (
-        <StatusNotice variant="info" title="Demande enregistrée" description={avis} />
-      ) : null}
-      <DetailState
-        state={state}
-        onRetry={reload}
-        unavailableTitle="Demande indisponible"
-        notFoundTitle="Demande introuvable"
-        notFoundDescription="Cette demande n'existe pas ou n'appartient pas à votre compte."
-      >
-        {(demand) => <DemandContent demand={demand} onChanged={reload} />}
-      </DetailState>
-    </Screen>
+    <DetailPage
+      state={state}
+      onRetry={reload}
+      unavailableTitle="Demande indisponible"
+      notFoundTitle="Demande introuvable"
+      notFoundDescription="Cette demande n'existe pas ou n'appartient pas à votre compte."
+    >
+      {(demand, refresh) => (
+        <DemandContent demand={demand} notice={typeof avis === "string" && avis ? avis : null} refresh={refresh} />
+      )}
+    </DetailPage>
   );
 }
 
-function DemandContent({ demand, onChanged }: { demand: ResellerDemand; onChanged: () => void }) {
+function DemandContent({
+  demand,
+  notice,
+  refresh,
+}: {
+  demand: ResellerDemand;
+  /** Message d'arrivée après l'enregistrement de la demande. */
+  notice: string | null;
+  refresh: DetailRefresh;
+}) {
   const router = useRouter();
   const [cancelOpen, setCancelOpen] = useState(false);
-  const [cancelledMessage, setCancelledMessage] = useState<string | null>(null);
   const count = demand.proposals.length;
+  const waiting = demand.proposals.filter(canOrderProposal).length;
+  const editable = canEditDemand(demand);
   const production = demand.production;
   const period = periodSentence(
     demand.periodStart ? formatDate(demand.periodStart, "long") : null,
@@ -87,8 +98,35 @@ function DemandContent({ demand, onChanged }: { demand: ResellerDemand; onChange
   );
 
   return (
-    <>
-      {cancelledMessage ? <StatusNotice variant="info" title="Demande annulée" description={cancelledMessage} /> : null}
+    <DetailScreen
+      refresh={refresh}
+      primary={
+        count > 0 ? (
+          <Button
+            // À côté de « Modifier », le libellé entier passait sur deux lignes : l'action reste annoncée en entier.
+            label={editable ? `Propositions (${count})` : `Consulter les propositions (${count})`}
+            accessibilityLabel={`Consulter les propositions (${count})`}
+            size={editable ? "md" : "lg"}
+            fullWidth
+            leftIcon={<MessageSquare size={18} color={colors.onPrimary} />}
+            onPress={() => router.push(resellerRoutes.demandProposals(demand.id))}
+          />
+        ) : undefined
+      }
+      secondary={
+        editable ? (
+          <Button
+            label="Modifier"
+            variant="outline"
+            fullWidth
+            leftIcon={<Edit3 size={16} color={colors.textSecondary} />}
+            onPress={() => router.push(resellerRoutes.demandEdit(demand.id))}
+          />
+        ) : undefined
+      }
+    >
+      <PreviewBanner />
+      {notice ? <StatusNotice variant="success" title="Demande enregistrée" description={notice} /> : null}
 
       <View style={styles.head}>
         <View style={styles.thumb}>
@@ -117,36 +155,6 @@ function DemandContent({ demand, onChanged }: { demand: ResellerDemand; onChange
         Exprimée le {formatDate(demand.createdAt, "long")} • Réf. {demandReference(demand.id)}
       </AppText>
 
-      <View style={styles.actions}>
-        {count > 0 ? (
-          <Button
-            label={`Consulter les propositions (${count})`}
-            size="lg"
-            fullWidth
-            leftIcon={<MessageSquare size={18} color={colors.onPrimary} />}
-            onPress={() => router.push(resellerRoutes.demandProposals(demand.id))}
-          />
-        ) : null}
-        {canEditDemand(demand) ? (
-          <Button
-            label="Modifier"
-            variant="outline"
-            fullWidth
-            leftIcon={<Edit3 size={16} color={colors.textSecondary} />}
-            onPress={() => router.push(resellerRoutes.demandEdit(demand.id))}
-          />
-        ) : null}
-        {canCancelDemand(demand) && !cancelledMessage ? (
-          <Button
-            label="Annuler"
-            variant="outline"
-            fullWidth
-            leftIcon={<XCircle size={16} color={rose[700]} />}
-            onPress={() => setCancelOpen(true)}
-          />
-        ) : null}
-      </View>
-
       <View style={styles.figures}>
         <View style={styles.figure} accessible accessibilityLabel={`Volume recherché : ${formatQuantityWithUnit(demand.quantity, demand.unit)}`}>
           <View style={styles.figureHead}>
@@ -158,11 +166,11 @@ function DemandContent({ demand, onChanged }: { demand: ResellerDemand; onChange
           <AppText variant="lead" weight="bold">
             {formatQuantity(demand.quantity)}{" "}
             <AppText variant="small" tone="secondary">
-              {demand.unit}
+              {unitLabel(demand.unit, demand.quantity) || demand.unit}
             </AppText>
           </AppText>
           <AppText variant="caption" tone="muted">
-            Unité de référence : {demand.unit}
+            Unité de référence : {unitLabel(demand.unit)}
           </AppText>
         </View>
         <View style={styles.figure} accessible accessibilityLabel={`Propositions reçues : ${proposalsCountLabel(count)}`}>
@@ -179,7 +187,9 @@ function DemandContent({ demand, onChanged }: { demand: ResellerDemand; onChange
             </AppText>
           </AppText>
           <AppText variant="caption" tone="muted">
-            {count > 0 ? "Propositions disponibles" : "En attente des exploitants de la zone"}
+            {count === 0
+              ? "En attente des exploitants de la zone"
+              : `${waiting === 0 ? "Aucune" : waiting} en attente de votre décision`}
           </AppText>
         </View>
       </View>
@@ -271,18 +281,23 @@ function DemandContent({ demand, onChanged }: { demand: ResellerDemand; onChange
             </AppText>
           </View>
         ) : (
-          <>
-            {demand.proposals.map((proposal) => (
-              <ProposalCard key={proposal.id} proposal={proposal} demandUnit={demand.unit} variant="summary" />
-            ))}
-            <Button
-              label="Gérer les propositions"
-              variant="ghost"
-              onPress={() => router.push(resellerRoutes.demandProposals(demand.id))}
-            />
-          </>
+          demand.proposals.map((proposal) => (
+            <ProposalCard key={proposal.id} proposal={proposal} demandUnit={demand.unit} variant="summary" />
+          ))
         )}
       </DetailSection>
+
+      {canCancelDemand(demand) ? (
+        <DangerZone description="Les sociétés ne pourront plus répondre à cette demande.">
+          <Button
+            label="Annuler la demande"
+            variant="dangerOutline"
+            fullWidth
+            leftIcon={<XCircle size={16} color={rose[700]} />}
+            onPress={() => setCancelOpen(true)}
+          />
+        </DangerZone>
+      ) : null}
 
       <CancelDemandSheet
         demand={demand}
@@ -290,11 +305,11 @@ function DemandContent({ demand, onChanged }: { demand: ResellerDemand; onChange
         onClose={() => setCancelOpen(false)}
         onCancelled={(message) => {
           setCancelOpen(false);
-          setCancelledMessage(message);
-          onChanged();
+          showToast({ title: "Demande annulée", description: message });
+          refresh.reload();
         }}
       />
-    </>
+    </DetailScreen>
   );
 }
 
@@ -341,9 +356,17 @@ function CancelDemandSheet({
         if (!cancelling) onClose();
       }}
       title={DEMAND_TEXTS.cancelTitle}
+      notice={
+        error ? (
+          <StatusNotice
+            variant={error.code === "NOT_CONNECTED" ? "notConnected" : "error"}
+            title={error.code === "NOT_CONNECTED" ? "Annulation non envoyée" : "Impossible d'annuler"}
+            description={error.message}
+          />
+        ) : null
+      }
       footer={
         <View style={styles.sheetActions}>
-          <Button label={DEMAND_TEXTS.cancelKeep} variant="outline" fullWidth disabled={cancelling} onPress={onClose} />
           <Button
             label={DEMAND_TEXTS.cancelConfirm}
             variant="danger"
@@ -352,19 +375,13 @@ function CancelDemandSheet({
             loadingLabel="Annulation en cours..."
             onPress={() => void confirm()}
           />
+          <Button label={DEMAND_TEXTS.cancelKeep} variant="outline" fullWidth disabled={cancelling} onPress={onClose} />
         </View>
       }
     >
       <AppText variant="body" tone="secondary">
         {DEMAND_TEXTS.cancelDescription}
       </AppText>
-      {error ? (
-        <StatusNotice
-          variant={error.code === "NOT_CONNECTED" ? "notConnected" : "error"}
-          title={error.code === "NOT_CONNECTED" ? "Annulation non envoyée" : "Impossible d'annuler"}
-          description={error.message}
-        />
-      ) : null}
     </BottomSheet>
   );
 }
@@ -395,7 +412,6 @@ const styles = StyleSheet.create({
   thumbImage: { width: 64, height: 64 },
   headText: { flex: 1, gap: spacing.xs + 2, alignItems: "flex-start" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
-  actions: { gap: spacing.sm },
   figures: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
   figure: {
     flexGrow: 1,

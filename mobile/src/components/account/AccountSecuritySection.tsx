@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { MonitorSmartphone, UserX } from "lucide-react-native";
 
-import { AppText, Button, Card, StatusNotice, TextField } from "@/components/ui";
+import { AppText, Button, Card, StatusNotice, TextField, confirmAction } from "@/components/ui";
 import { formatDate } from "@/lib/format";
+import { push } from "@/notifications/push";
 import { exitPreview } from "@/preview/store";
 import { services, type ServiceError } from "@/services";
 import type { AccountDeletionStatus } from "@/services/contracts/account";
@@ -44,6 +45,8 @@ function SignOutEverywhereCard() {
   const closeAll = async () => {
     setClosing(true);
     setError(null);
+    // Plus aucun téléphone de ce compte ne doit être prévenu (ADR-110).
+    await push.beforeSignOut(true);
     const result = await services.auth.signOutEverywhere();
     setClosing(false);
     if (result.ok) {
@@ -52,15 +55,16 @@ function SignOutEverywhereCard() {
     } else setError(result.error.message);
   };
 
-  const confirm = () => {
-    Alert.alert(
-      "Fermer toutes les sessions",
-      "Toutes les sessions de ce compte seront fermées, sur cet appareil comme sur les autres (navigateurs et application mobile). Il faudra vous reconnecter partout.",
-      [
-        { text: "Annuler", style: "cancel" },
-        { text: "Oui, tout fermer", style: "destructive", onPress: () => void closeAll() },
-      ]
-    );
+  const confirm = async () => {
+    const confirmed = await confirmAction({
+      title: "Fermer toutes les sessions",
+      message:
+        "Toutes les sessions de ce compte seront fermées, sur cet appareil comme sur les autres (navigateurs et application mobile).",
+      consequence: "Il faudra vous reconnecter partout.",
+      confirmLabel: "Tout fermer",
+      tone: "danger",
+    });
+    if (confirmed) await closeAll();
   };
 
   return (
@@ -81,7 +85,7 @@ function SignOutEverywhereCard() {
           variant="outline"
           loading={closing}
           loadingLabel="Fermeture en cours..."
-          onPress={confirm}
+          onPress={() => void confirm()}
         />
       </View>
     </Card>

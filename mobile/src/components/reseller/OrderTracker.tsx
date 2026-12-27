@@ -4,7 +4,7 @@ import { CheckCheck, CheckCircle2, Clock, Package, Truck, type LucideIcon } from
 import { AppText } from "@/components/ui";
 import { ORDER_STEPS } from "@/domain/reseller";
 import type { OrderStatus } from "@/domain/status";
-import { forest, gray, spacing } from "@/theme";
+import { colors, forest, gray, spacing } from "@/theme";
 
 const ICONS: Record<string, LucideIcon> = {
   pending: Clock,
@@ -53,7 +53,7 @@ export function OrderTracker({
                   isCurrent ? styles.dotCurrent : passed ? styles.dotPassed : styles.dotFuture,
                 ]}
               >
-                <Icon size={16} color={passed ? "#ffffff" : gray[400]} />
+                <Icon size={16} color={passed ? colors.onPrimary : gray[400]} />
               </View>
               {index < total - 1 ? (
                 <View style={[styles.line, { backgroundColor: current > index ? forest[600] : gray[200] }]} />
@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
   dot: { width: DOT, height: DOT, borderRadius: DOT / 2, alignItems: "center", justifyContent: "center" },
   dotCurrent: { backgroundColor: forest[700], borderWidth: 4, borderColor: forest[100], width: DOT + 8, height: DOT + 8, borderRadius: (DOT + 8) / 2 },
   dotPassed: { backgroundColor: forest[600] },
-  dotFuture: { backgroundColor: "#ffffff", borderWidth: 2, borderColor: gray[300] },
+  dotFuture: { backgroundColor: colors.surface, borderWidth: 2, borderColor: gray[300] },
   line: { width: 2, flex: 1, minHeight: 14 },
   label: { flex: 1, paddingTop: 9, paddingBottom: spacing.md },
 });

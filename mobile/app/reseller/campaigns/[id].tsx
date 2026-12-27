@@ -1,5 +1,4 @@
-import { ScrollView, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   AlertCircle,
@@ -17,8 +16,8 @@ import {
 } from "lucide-react-native";
 
 import { StatusBadge } from "@/components/business";
-import { Chip, CompanyLine, DetailSection, DetailState, MediaImage } from "@/components/reseller";
-import { AppText, Button } from "@/components/ui";
+import { Chip, CompanyLine, DetailPage, DetailSection, MediaImage } from "@/components/reseller";
+import { AppText, Button, DetailScreen, type DetailRefresh } from "@/components/ui";
 import {
   AVAILABILITY_UNKNOWN_LABEL,
   canPlaceOrder,
@@ -27,7 +26,8 @@ import {
   type ResellerCampaign,
 } from "@/domain/reseller";
 import { useResellerCampaign } from "@/hooks/reseller";
-import { formatAmount, formatDate, formatQuantity, formatQuantityWithUnit } from "@/lib/format";
+import { useReloadOnFocus } from "@/hooks/useReloadOnFocus";
+import { formatAmount, formatDate, formatQuantity, formatQuantityWithUnit, unitLabel } from "@/lib/format";
 import { resellerRoutes } from "@/navigation/resellerRoutes";
 import { PreviewBanner } from "@/preview/PreviewBanner";
 import { amber, colors, emerald, forest, gray, radius, spacing } from "@/theme";
@@ -36,32 +36,32 @@ import { amber, colors, emerald, forest, gray, radius, spacing } from "@/theme";
 export default function ResellerCampaignScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { state, reload } = useResellerCampaign(String(id ?? ""));
-  const campaign = state.status === "success" ? state.data : null;
+  // Le stock restant a pu changer pendant la commande.
+  useReloadOnFocus(reload);
 
   return (
-    <SafeAreaView edges={["bottom"]} style={styles.fill}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <PreviewBanner />
-        <DetailState
-          state={state}
-          onRetry={reload}
-          unavailableTitle="Campagne indisponible"
-          notFoundTitle="Campagne introuvable"
-          notFoundDescription="Cette campagne n'existe pas, n'est plus ouverte ou n'est pas accessible depuis votre compte."
-        >
-          {(c) => <CampaignContent campaign={c} />}
-        </DetailState>
-      </ScrollView>
-      {campaign ? <CampaignFooter campaign={campaign} /> : null}
-    </SafeAreaView>
+    <DetailPage
+      state={state}
+      onRetry={reload}
+      unavailableTitle="Campagne indisponible"
+      notFoundTitle="Campagne introuvable"
+      notFoundDescription="Cette campagne n'existe pas, n'est plus ouverte ou n'est pas accessible depuis votre compte."
+    >
+      {(campaign, refresh) => <CampaignContent campaign={campaign} refresh={refresh} />}
+    </DetailPage>
   );
 }
 
-function CampaignContent({ campaign }: { campaign: ResellerCampaign }) {
+function CampaignContent({ campaign, refresh }: { campaign: ResellerCampaign; refresh: DetailRefresh }) {
   const { availability } = campaign;
   return (
-    <>
-      <MediaImage uri={campaign.imageUrl} label={campaign.title} placeholder="Aucun visuel disponible" style={styles.photo} />
+    <DetailScreen
+      refresh={refresh}
+      note={<Eligibility campaign={campaign} />}
+      primary={<CampaignAction campaign={campaign} />}
+    >
+      <PreviewBanner />
+      <MediaImage uri={campaign.imageUrl} label={campaign.title} placeholder="Aucun visuel disponible" style={styles.photo} shortWhenEmpty />
       <View style={styles.titleBlock}>
         <View style={styles.badges}>
           {campaign.access.isEligible ? (
@@ -85,7 +85,7 @@ function CampaignContent({ campaign }: { campaign: ResellerCampaign }) {
       </DetailSection>
 
       <View style={styles.figures}>
-        <View style={styles.figure} accessible accessibilityLabel={`Prix unitaire ferme : ${formatAmount(campaign.unitPrice)} ${campaign.currency} par ${campaign.unit}`}>
+        <View style={styles.figure} accessible accessibilityLabel={`Prix unitaire ferme : ${formatAmount(campaign.unitPrice)} ${campaign.currency} par ${unitLabel(campaign.unit)}`}>
           <AppText variant="caption" tone="muted">
             Prix unitaire ferme
           </AppText>
@@ -96,7 +96,7 @@ function CampaignContent({ campaign }: { campaign: ResellerCampaign }) {
             </AppText>
           </View>
           <AppText variant="caption" tone="secondary">
-            {campaign.currency} / {campaign.unit}
+            {campaign.currency} / {unitLabel(campaign.unit)}
           </AppText>
         </View>
         <View style={styles.figure}>
@@ -115,7 +115,7 @@ function CampaignContent({ campaign }: { campaign: ResellerCampaign }) {
           )}
           {availability.known ? (
             <AppText variant="caption" tone="secondary">
-              {campaign.unit}
+              {unitLabel(campaign.unit, availability.quantity)}
             </AppText>
           ) : null}
         </View>
@@ -163,7 +163,7 @@ function CampaignContent({ campaign }: { campaign: ResellerCampaign }) {
           </View>
         </DetailSection>
       ) : null}
-    </>
+    </DetailScreen>
   );
 }
 
@@ -204,62 +204,70 @@ function DestinationBlock({ destination }: { destination: CampaignDestination })
   );
 }
 
-function CampaignFooter({ campaign }: { campaign: ResellerCampaign }) {
-  const router = useRouter();
+/** Au-dessus du bouton : la région est desservie, la commande est bloquée (et pourquoi), ou hors zone. */
+function Eligibility({ campaign }: { campaign: ResellerCampaign }) {
   const orderable = canPlaceOrder(campaign.access, campaign.availability);
   const blocked = !orderable ? campaign.access.message : null;
 
+  if (campaign.access.isEligible && blocked) {
+    return (
+      <View style={styles.line}>
+        <AlertCircle size={14} color={amber[700]} />
+        <AppText variant="caption" style={[styles.lineText, { color: amber[800] }]}>
+          {blocked}
+        </AppText>
+      </View>
+    );
+  }
+  if (campaign.access.isEligible) {
+    return (
+      <View style={styles.line}>
+        <CheckCircle2 size={14} color={emerald[700]} />
+        <AppText variant="caption" weight="semibold" style={[styles.lineText, { color: emerald[800] }]}>
+          Votre région est éligible à la commande
+        </AppText>
+      </View>
+    );
+  }
   return (
-    <View style={styles.footer}>
-      {campaign.access.isEligible && blocked ? (
-        <View style={styles.line}>
-          <AlertCircle size={14} color={amber[700]} />
-          <AppText variant="caption" style={[styles.lineText, { color: amber[800] }]}>
-            {blocked}
-          </AppText>
-        </View>
-      ) : campaign.access.isEligible ? (
-        <View style={styles.line}>
-          <CheckCircle2 size={14} color={emerald[700]} />
-          <AppText variant="caption" weight="semibold" style={[styles.lineText, { color: emerald[800] }]}>
-            Votre région est éligible à la commande
-          </AppText>
-        </View>
-      ) : (
-        <View style={styles.line}>
-          <AlertCircle size={14} color={gray[500]} />
-          <AppText variant="caption" tone="secondary" style={styles.lineText}>
-            Campagne hors de votre zone de livraison
-          </AppText>
-        </View>
-      )}
-      {campaign.access.isEligible ? (
-        <Button
-          label={orderable ? "Commander maintenant" : orderActionLabel(campaign.access, campaign.availability)}
-          size="lg"
-          fullWidth
-          disabled={!orderable}
-          leftIcon={<ShoppingBag size={18} color={orderable ? colors.onPrimary : gray[500]} />}
-          onPress={() => router.push(resellerRoutes.orderForm(campaign.id))}
-        />
-      ) : (
-        // Hors zone : le Web invite à exprimer une demande (BR-ORD-02), lien vers « Mes demandes ».
-        <Button
-          label="Exprimer une demande"
-          variant="accent"
-          size="lg"
-          fullWidth
-          leftIcon={<TrendingUp size={18} color={colors.onPrimary} />}
-          onPress={() => router.navigate(resellerRoutes.demands)}
-        />
-      )}
+    <View style={styles.line}>
+      <AlertCircle size={14} color={gray[500]} />
+      <AppText variant="caption" tone="secondary" style={styles.lineText}>
+        Campagne hors de votre zone de livraison
+      </AppText>
     </View>
   );
 }
 
+function CampaignAction({ campaign }: { campaign: ResellerCampaign }) {
+  const router = useRouter();
+  if (campaign.access.isEligible) {
+    const orderable = canPlaceOrder(campaign.access, campaign.availability);
+    return (
+      <Button
+        label={orderable ? "Commander maintenant" : orderActionLabel(campaign.access, campaign.availability)}
+        size="lg"
+        fullWidth
+        disabled={!orderable}
+        leftIcon={<ShoppingBag size={18} color={colors.onPrimary} />}
+        onPress={() => router.push(resellerRoutes.orderForm(campaign.id))}
+      />
+    );
+  }
+  // Hors zone : le Web invite à exprimer une demande (BR-ORD-02), lien vers « Mes demandes ».
+  return (
+    <Button
+      label="Exprimer une demande"
+      variant="accent"
+      size="lg"
+      fullWidth
+      leftIcon={<TrendingUp size={18} color={colors.onPrimary} />}
+      onPress={() => router.navigate(resellerRoutes.demands)}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg },
   photo: { width: "100%", aspectRatio: 16 / 9, borderRadius: radius.lg },
   titleBlock: { gap: spacing.sm },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs + 2, alignItems: "center" },
@@ -288,13 +296,4 @@ const styles = StyleSheet.create({
   },
   depots: { gap: spacing.xs + 2, marginTop: spacing.xs },
   depot: { paddingLeft: spacing.sm, borderLeftWidth: 2, borderLeftColor: forest[200] },
-  footer: {
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.surface,
-  },
 });

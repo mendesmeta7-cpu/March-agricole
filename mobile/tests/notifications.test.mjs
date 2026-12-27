@@ -64,9 +64,23 @@ test("étiquette et libellé d'action de chaque type : ceux du Web ; type inconn
     assert.ok(web.includes(`return "${notificationActionLabel(type)}"`), `${type} : ${notificationActionLabel(type)}`);
     assert.notEqual(notificationTone(type), "default", type);
   }
-  assert.equal(notificationTag("COMMANDE_LIVREE"), "Notification");
-  assert.equal(notificationActionLabel("COMMANDE_LIVREE"), "Consulter");
-  assert.equal(notificationTone("COMMANDE_LIVREE"), "default");
+  assert.equal(notificationTag("TYPE_INCONNU"), "Notification");
+  assert.equal(notificationActionLabel("TYPE_INCONNU"), "Consulter");
+  assert.equal(notificationTone("TYPE_INCONNU"), "default");
+});
+
+// Écart voulu avec le Web (ADR-110) : le serveur envoie aussi au revendeur la livraison confirmée et la
+// fermeture d'une offre, que le Web range sous « Notification ». Sur mobile, elles sont nommées, comptées
+// avec les commandes et ouvrent la commande concernée.
+test("livraison et offre fermée : nommées sur mobile, encore sans étiquette sur le Web", () => {
+  assert.deepEqual(
+    ["COMMANDE_LIVREE", "DESTINATION_FERMEE"].map((type) => [notificationTag(type), notificationActionLabel(type), notificationTone(type)]),
+    [
+      ["Commande livrée", "Détails de la commande", "delivered"],
+      ["Offre fermée", "Détails de la commande", "closed"],
+    ]
+  );
+  assert.ok(!web.includes('"COMMANDE_LIVREE"') && !web.includes('"DESTINATION_FERMEE"'), "le Web ne les connaît pas encore : retirer cet écart ce jour-là");
 });
 
 test("onglets et compteurs : catégories du Web, non lues d'après read_at", () => {
@@ -78,14 +92,14 @@ test("onglets et compteurs : catégories du Web, non lues d'après read_at", () 
     notif({ id: "5", type: "DATE_ARRIVEE_MODIFIEE" }),
     notif({ id: "6", type: "COMMANDE_LIVREE" }),
   ];
-  assert.deepEqual(countNotifications(items), { total: 6, unread: 4, demands: 2, campaigns: 1, orders: 2 });
+  assert.deepEqual(countNotifications(items), { total: 6, unread: 4, demands: 2, campaigns: 1, orders: 3 });
   assert.deepEqual(countNotifications([]), { total: 0, unread: 0, demands: 0, campaigns: 0, orders: 0 });
   const ids = (filter) => items.filter((n) => notificationMatchesFilter(n, filter)).map((n) => n.id);
   assert.deepEqual(ids("ALL"), ["1", "2", "3", "4", "5", "6"]);
   assert.deepEqual(ids("UNREAD"), ["1", "3", "5", "6"]);
   assert.deepEqual(ids("DEMANDS"), ["1", "2"]);
   assert.deepEqual(ids("CAMPAIGNS"), ["3"]);
-  assert.deepEqual(ids("ORDERS"), ["4", "5"]);
+  assert.deepEqual(ids("ORDERS"), ["4", "5", "6"], "livraison confirmée rangée avec les commandes (ADR-110)");
   assert.equal(isUnread(notif()), true);
   assert.equal(isUnread(notif({ readAt: "2026-11-26T10:00:00Z" })), false);
 });
@@ -125,7 +139,11 @@ test("pages de repli selon le type (fin de getTargetUrl du Web)", () => {
     "/dashboard/reseller/orders/o9"
   );
   assert.equal(notificationDefaultPath(notif({ type: "COMMANDE_CREEE", relatedEntityId: null })), "/dashboard/reseller/orders");
-  assert.equal(notificationDefaultPath(notif({ type: "COMMANDE_LIVREE" })), "/dashboard/reseller");
+  assert.equal(notificationDefaultPath(notif({ type: "TYPE_INCONNU" })), "/dashboard/reseller");
+  // ADR-110 : la commande concernée, et non l'accueil.
+  for (const type of ["COMMANDE_LIVREE", "DESTINATION_FERMEE"]) {
+    assert.equal(notificationDefaultPath(notif({ type, relatedEntityId: "o7" })), "/dashboard/reseller/orders/o7", type);
+  }
 });
 
 test("groupes par date : aujourd'hui, hier, 7 derniers jours, plus ancien ; groupes vides absents", () => {

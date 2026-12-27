@@ -11,6 +11,8 @@
 // les 045 à 051, la 053 puis la 036, appliquées par execute_sql et inscrites dans l'historique (53 lignes),
 // y sont rangées de même, puis la 052 pendant P4 (même jour). Le dossier compte 54 fichiers : les 34 rapprochés,
 // les 3 de la séance 2, les 7 de la phase 3, les 9 de P2 et la 052 de P4, vérifiés par leur empreinte.
+// ADR-110 (2026-12-27) : la 054 (refus d'une proposition) et la 055 (notifications du téléphone) sont préparées
+// dans supabase/pending, appliquées nulle part. Une fois appliquées en production, elles rejoindront le dossier.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -65,6 +67,8 @@ const P2: Record<string, string> = {
 const P4: Record<string, string> = {
   "20261218000052_mp7b_photos_dossier_societe.sql": "e15243e5fb3996855d5f908f99b4a423f9be294de0f5f9c8c41de047326cb0c8",
 };
+// Migrations préparées, non appliquées en production (ADR-110).
+const PREPAREES = ["20261227000054_refus_proposition_revendeur.sql", "20261227000055_notifications_push.sql"];
 const RANGEES = { ...SEANCE_2, ...PHASE_3, ...P2, ...P4 };
 const fichiersC1 = fichiers.filter((f) => !(f in RANGEES));
 
@@ -77,9 +81,14 @@ test("dépôt : 54 migrations appliquées, les 34 du rapprochement C1, les 3 de 
   }
   assert.equal(fichiersC1.length, 34);
   assert.ok(!fichiersC1.some((f) => /^2026112|^202612/.test(f)));
-  // Plus aucune migration préparée dans supabase/pending (seuls restent les retours arrière et les opérations de contacts).
-  const preparees = readdirSync(new URL("supabase/pending/", RACINE)).filter((f) => /^\d{14}_.+\.sql$/.test(f) && !f.endsWith(".rollback.sql"));
-  assert.deepEqual(preparees, [], "aucune migration encore préparée");
+  // Migrations préparées : exactement la 054 et la 055, chacune avec son retour arrière et son avertissement.
+  const preparees = readdirSync(new URL("supabase/pending/", RACINE)).filter((f) => /^\d{14}_.+\.sql$/.test(f) && !f.endsWith(".rollback.sql")).sort();
+  assert.deepEqual(preparees, PREPAREES);
+  for (const f of PREPAREES) {
+    assert.ok(!fichiers.includes(f), `${f} : pas encore parmi les migrations appliquées`);
+    assert.ok(existsSync(new URL(`supabase/pending/${f.replace(/\.sql$/, ".rollback.sql")}`, RACINE)), `${f} : retour arrière prêt`);
+    assert.match(lire(`supabase/pending/${f}`).slice(0, 2500), /NON APPLIQUÉE/, `${f} : avertissement en tête`);
+  }
   // La 036 n'a pas de fichier de retour arrière (procédure écrite dans son en-tête).
   for (const f of [...Object.keys(PHASE_3), ...Object.keys(P2).filter((f) => !/^20261124000036_/.test(f)), ...Object.keys(P4)]) {
     assert.ok(existsSync(new URL(`supabase/pending/${f.replace(/\.sql$/, ".rollback.sql")}`, RACINE)), `${f} : retour arrière conservé dans supabase/pending`);

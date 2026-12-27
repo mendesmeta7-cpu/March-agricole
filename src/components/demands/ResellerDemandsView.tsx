@@ -598,14 +598,17 @@ export default function ResellerDemandsView({
 
       {/* Modale des propositions reçues */}
       <DemandResponsesModal
+        // Fenêtre neuve à chaque ouverture ; état relu par le serveur après un refus ou une commande.
+        key={selectedDemandForResponses?.id ?? "aucune"}
         isOpen={isResponsesModalOpen}
         onClose={() => {
           setIsResponsesModalOpen(false);
           setSelectedDemandForResponses(null);
         }}
-        demand={selectedDemandForResponses}
+        demand={initialDemands.find((d) => d.id === selectedDemandForResponses?.id) ?? selectedDemandForResponses}
         provinces={provinces}
         onOrderSuccess={handleOrderSuccess}
+        onRefused={(message) => toast.success(message)}
       />
 
       {/* Modale de Confirmation d'Annulation Sécurisée (ConfirmDialog R1) */}

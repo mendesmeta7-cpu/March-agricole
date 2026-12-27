@@ -193,7 +193,7 @@ export const EDIT_PRODUCT_TEXTS = {
   reference: "Référence officielle administrée",
   catalogUnit: (unit: string) => `Unité catalogue : ${unit}`,
   linked: (count: number) =>
-    `${count} cycle${count > 1 ? "s" : ""} cultural${count > 1 ? "aux" : ""} rattaché${count > 1 ? "s" : ""}`,
+    `${count} cycle${count > 1 ? "s" : ""} cultur${count > 1 ? "aux" : "al"} rattaché${count > 1 ? "s" : ""}`,
   linkedVolume: (volume: string) => `Volume total déclaré cumulé : ${volume}.`,
   noProduction: "Aucune production rattachée pour l'instant. Vous pourrez déclarer des récoltes ultérieurement.",
   customNameHelper:

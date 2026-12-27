@@ -4,12 +4,10 @@
  * create_order_with_reservation refait tous les contrôles dans une transaction (stock, territoire,
  * échéance, minimum).
  *
- * Module sans dépendance d'exécution (imports de types seulement) : testé par
- * tests/order-validation.test.mjs.
+ * Module pur : testé par tests/order-validation.test.mjs.
  */
+import { formatQuantityWithUnit } from "@/lib/format";
 import type { Availability } from "../reseller";
-
-const quantityFormatter = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
 
 export const ORDER_MESSAGES = {
   invalidQuantity: "Veuillez saisir une quantité valide strictement supérieure à zéro.",
@@ -19,11 +17,11 @@ export const ORDER_MESSAGES = {
 } as const;
 
 export function minimumQuantityMessage(minimum: number, unit: string): string {
-  return `La quantité minimale pour cette campagne est de ${quantityFormatter.format(minimum)} ${unit}.`;
+  return `La quantité minimale pour cette campagne est de ${formatQuantityWithUnit(minimum, unit)}.`;
 }
 
 export function exceedsStockMessage(quantity: number, available: number, unit: string): string {
-  return `La quantité demandée (${quantityFormatter.format(quantity)} ${unit}) dépasse le stock restant disponible (${quantityFormatter.format(available)} ${unit}).`;
+  return `La quantité demandée (${formatQuantityWithUnit(quantity, unit)}) dépasse le stock restant disponible (${formatQuantityWithUnit(available, unit)}).`;
 }
 
 /**

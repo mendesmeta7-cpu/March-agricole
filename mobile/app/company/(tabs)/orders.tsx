@@ -4,18 +4,17 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Megaphone, PackageOpen, ScanLine, Truck } from "lucide-react-native";
 
-import { ChipTabs, CompanyOrderCard, useStatusUpdate } from "@/components/company";
+import { CompanyOrderCard, useStatusUpdate, type CompanyOrderCardProps } from "@/components/company";
 import {
-  ActiveFilters,
   AppText,
   Button,
   Card,
   DataList,
+  ExpandableText,
+  FilterBar,
   FilterGroup,
   FilterSheet,
-  FilterTrigger,
   SearchField,
-  StatusNotice,
   type ActiveFilter,
 } from "@/components/ui";
 import {
@@ -30,24 +29,32 @@ import {
   type CompanyOrderTab,
 } from "@/domain/companyOrders";
 import { useReceivedOrders } from "@/hooks/company";
+import { useReloadOnFocus } from "@/hooks/useReloadOnFocus";
 import type { ResourceState } from "@/lib/resource";
+import { resultCount } from "@/lib/resultCount";
 import { companyRoutes } from "@/navigation/companyRoutes";
 import { PreviewBanner } from "@/preview/PreviewBanner";
-import { colors, forest, indigo, radius, spacing } from "@/theme";
+import { colors, forest, iconSize, indigo, radius, spacing } from "@/theme";
+
+const NOUN = { one: "commande", many: "commandes", none: "Aucune" } as const;
 
 /**
  * Commandes reçues (CompanyOrdersView du Web) : indicateur « En Cours », accès à la recherche de
- * livraison, onglets de statut avec compteurs, recherche, filtre de campagne, cartes avec action
+ * livraison, recherche, statuts en pastilles avec leur compteur, filtre de campagne, cartes avec action
  * rapide. Les compteurs n'apparaissent qu'après une lecture réussie (jamais un faux zéro).
  */
 export default function CompanyOrdersScreen() {
   const router = useRouter();
   const { state, reload } = useReceivedOrders();
-  const { advance, pendingId, notice, setNotice } = useStatusUpdate(reload);
+  const { advance, pendingId } = useStatusUpdate(reload);
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<CompanyOrderTab>("all");
   const [campaign, setCampaign] = useState<string>(ALL_CAMPAIGNS);
   const [filtersOpen, setFiltersOpen] = useState(false);
+
+  // Relecture au retour sur l'onglet : commande reçue, préparée ou livrée entre-temps.
+  useReloadOnFocus(reload);
+
   // Lot M6.3 : « Voir les commandes de cette campagne » (fiche d'une campagne) présélectionne le filtre.
   const { campagne, titre } = useLocalSearchParams<{ campagne?: string; titre?: string }>();
   const requested = typeof campagne === "string" ? campagne : "";
@@ -74,19 +81,26 @@ export default function CompanyOrdersScreen() {
   );
 
   const campaignLabel = campaigns.find((c) => c.value === campaign)?.label;
-  const active: ActiveFilter[] =
-    campaign !== ALL_CAMPAIGNS && campaignLabel
+  const tabLabel = COMPANY_ORDER_TABS.find((t) => t.value === tab)?.label;
+  const active: ActiveFilter[] = [
+    ...(tab !== "all" && tabLabel ? [{ key: "status", label: "Statut", value: tabLabel, onRemove: () => setTab("all") }] : []),
+    ...(campaign !== ALL_CAMPAIGNS && campaignLabel
       ? [{ key: "campaign", label: "Campagne", value: campaignLabel, onRemove: () => setCampaign(ALL_CAMPAIGNS) }]
-      : [];
+      : []),
+  ];
 
   const listState: ResourceState<CompanyOrderSummary[]> =
     state.status === "success" ? { ...state, data: filtered } : state;
 
-  const resetFilters = useCallback(() => {
+  const resetFilters = () => {
     setSearch("");
     setTab("all");
     setCampaign(ALL_CAMPAIGNS);
-  }, []);
+  };
+  const quickAction = useCallback<CompanyOrderCardProps["onQuickAction"]>(
+    (order, action) => void advance(order, action.next),
+    [advance]
+  );
 
   const header = (
     <View style={styles.header}>
@@ -94,10 +108,9 @@ export default function CompanyOrdersScreen() {
       <AppText variant="title" accessibilityRole="header">
         Commandes reçues
       </AppText>
-      <AppText variant="small" tone="muted">
-        Suivez les engagements fermes de vos revendeurs, gérez la préparation de vos lots récoltés et validez les remises
-        de stock physiques au dépôt.
-      </AppText>
+      <ExpandableText>
+        Suivez les engagements fermes de vos revendeurs, gérez la préparation de vos lots récoltés et validez les remises de stock physiques au dépôt.
+      </ExpandableText>
 
       {orders ? (
         <View
@@ -145,55 +158,54 @@ export default function CompanyOrdersScreen() {
         </View>
       </Card>
 
-      {notice ? (
-        <StatusNotice variant={notice.variant} title={notice.title} description={notice.description} />
+      {orders && orders.length > 0 ? (
+        <SearchField
+          value={search}
+          onChangeText={setSearch}
+          placeholder="N° commande, revendeur, produit, ville..."
+          accessibilityLabel="Rechercher une commande reçue"
+        />
       ) : null}
-
-      <ChipTabs<CompanyOrderTab>
-        label="Statut des commandes"
-        tabs={COMPANY_ORDER_TABS.map((t) => ({ ...t, count: orders ? counts[t.value] : undefined }))}
-        selected={tab}
-        onSelect={setTab}
-      />
-
-      <View style={styles.searchRow}>
-        <View style={styles.flex}>
-          <SearchField
-            value={search}
-            onChangeText={setSearch}
-            placeholder="N° commande, revendeur, produit, ville..."
-            accessibilityLabel="Rechercher une commande reçue"
-          />
-        </View>
-        <FilterTrigger activeCount={active.length} label="Campagne" onPress={() => setFiltersOpen(true)} />
-      </View>
-      <ActiveFilters filters={active} />
     </View>
   );
+
+  const bar =
+    orders && orders.length > 0 ? (
+      <FilterBar<CompanyOrderTab>
+        label="Statut des commandes"
+        chips={COMPANY_ORDER_TABS.map((t) => ({ ...t, count: counts[t.value] }))}
+        selected={tab}
+        onSelect={setTab}
+        onOpenFilters={() => setFiltersOpen(true)}
+        active={active}
+        onReset={resetFilters}
+        searching={search.trim() !== ""}
+        result={resultCount(filtered.length, orders.length, NOUN)}
+      />
+    ) : undefined;
 
   return (
     <SafeAreaView edges={["top"]} style={styles.fill}>
       <DataList<CompanyOrderSummary>
         state={listState}
-        onReload={() => {
-          setNotice(null);
-          reload();
-        }}
+        onReload={reload}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
           <CompanyOrderCard
             order={item}
             busy={pendingId === item.id}
             disabled={pendingId !== null}
-            onQuickAction={(order, action) => void advance(order, action.next)}
+            onQuickAction={quickAction}
           />
         )}
         header={header}
+        bar={bar}
+        resetKey={`${tab}|${campaign}|${search}`}
         unavailableTitle="Commandes indisponibles"
         empty={
           orders && orders.length === 0
             ? {
-                icon: <PackageOpen size={28} color={forest[700]} />,
+                icon: <PackageOpen size={iconSize.hero} color={forest[700]} />,
                 title: "Aucune commande reçue",
                 description:
                   "Vos campagnes n'ont pas encore reçu d'engagements fermes de la part des revendeurs. Vérifiez que vos campagnes sont publiées et actives sur le marché.",
@@ -201,7 +213,7 @@ export default function CompanyOrdersScreen() {
                 onAction: () => router.navigate(companyRoutes.campaigns),
               }
             : {
-                icon: <PackageOpen size={28} color={forest[700]} />,
+                icon: <PackageOpen size={iconSize.hero} color={forest[700]} />,
                 title: "Aucun résultat trouvé",
                 description: "Aucune commande ne correspond aux filtres et termes de recherche sélectionnés.",
                 actionLabel: "Réinitialiser les filtres",
@@ -225,10 +237,19 @@ export default function CompanyOrdersScreen() {
       <FilterSheet
         visible={filtersOpen}
         onClose={() => setFiltersOpen(false)}
-        title="Filtrer par campagne"
+        title="Filtres des commandes"
         activeCount={active.length}
-        onReset={() => setCampaign(ALL_CAMPAIGNS)}
+        onReset={() => {
+          setTab("all");
+          setCampaign(ALL_CAMPAIGNS);
+        }}
       >
+        <FilterGroup<CompanyOrderTab>
+          label="Statut de la commande"
+          value={tab}
+          onChange={setTab}
+          options={COMPANY_ORDER_TABS.map((t) => ({ ...t, count: orders ? counts[t.value] : undefined }))}
+        />
         <FilterGroup<string> label="Campagne" value={campaign} onChange={setCampaign} options={campaigns} />
       </FilterSheet>
     </SafeAreaView>
@@ -261,6 +282,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: forest[50],
   },
-  searchRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   footer: { marginTop: spacing.lg, alignItems: "center" },
 });

@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/ui/AppText";
 import { readAppIdentity } from "@/config/appIdentity";
-import { amber } from "@/theme";
+import { amber, colors, fontSize, radius } from "@/theme";
 
 const app = readAppIdentity(Constants.expoConfig, __DEV__);
 /** Rien dans l'application de production ; en cas d'identité refusée, la mention reste visible. */
@@ -37,9 +37,9 @@ const styles = StyleSheet.create({
     height: 14,
     paddingHorizontal: 8,
     justifyContent: "center",
-    borderBottomLeftRadius: 6,
-    borderBottomRightRadius: 6,
+    borderBottomLeftRadius: radius.xs,
+    borderBottomRightRadius: radius.xs,
     backgroundColor: amber[700],
   },
-  label: { color: "#ffffff", fontSize: 9, lineHeight: 12, letterSpacing: 1 },
+  label: { color: colors.onDark, fontSize: fontSize.mark, lineHeight: 12, letterSpacing: 1 },
 });

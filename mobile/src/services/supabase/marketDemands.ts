@@ -7,15 +7,20 @@
  * - Demandes : générales actives, ou actives qui ciblent la société (filtre du Web ; la politique
  *   `demands_select` ne donne rien d'autre à une société). Celles qu'elle a refusées sont retirées
  *   (mission corrective A2). Lecture principale : son échec rend la page indisponible.
- * - Réponse de la société : seulement la sienne (`company_id`), lue à part sur la fiche ; illisible
- *   → `proposalUnavailable` (le formulaire de proposition reste bloqué, Lot 2C).
+ * - Réponses de la société : seulement les siennes (`company_id`), lues à part sur la fiche ; illisibles
+ *   → `proposalUnavailable` (le formulaire de proposition reste bloqué, Lot 2C). Une société peut avoir
+ *   plusieurs propositions pour la même demande (054, ADR-112) : la réponse actuelle et les précédentes
+ *   sont choisies par rules/demandResponses.ts.
+ * - Demande générale terminée : la politique `demands_select` ne la rend plus à la société. Ses propres
+ *   propositions restent lisibles : la fiche les montre au lieu de « Demande introuvable ».
  * - Revendeur auteur : dénomination, typologie et ville seulement ; aucune coordonnée.
  * - Analyse territoriale : vue anonymisée v_market_demands_aggregated (aucun revendeur identifiable).
  * - Écritures (2026-12-06) : refus et proposition comme refuseDemandAction et createDemandProposalAction
- *   du Web (src/lib/actions/demands.ts) : écriture directe dans demand_responses (une ligne par société
- *   et par demande), sous les politiques et la garde de la 030 (guard_demand_response_write : statuts
- *   « proposed » ou « refused » seulement, production de la société et du produit demandé, demande
- *   encore ouverte, proposition convertie intouchable). Notification du revendeur par
+ *   du Web (src/lib/actions/demands.ts) : écriture directe dans demand_responses, sous les politiques et
+ *   la garde de la 030 (guard_demand_response_write : statuts « proposed » ou « refused » seulement,
+ *   production de la société et du produit demandé, demande encore ouverte, proposition convertie
+ *   intouchable). La réponse en cours est mise à jour ; sans réponse en cours, une nouvelle ligne est
+ *   ajoutée (jamais d'« upsert » : la 054 garde les propositions terminées). Notification du revendeur par
  *   notify_reseller_of_demand_response, second appel comme sur le Web (son échec n'annule pas la
  *   proposition). Date de livraison estimée (MP-1, D-12, reprise le 2026-12-19) : facultative, contrôlée
  *   avant l'envoi avec la date du jour de la société (company_local_today, 045), la garde de la base
@@ -23,6 +28,7 @@
  */
 import type { DemandType } from "@/domain/demands";
 import type {
+  ClosedMarketDemand,
   CompanyDemandResponse,
   MarketAggregate,
   MarketDemand,
@@ -41,9 +47,20 @@ import { normalizeStatus } from "@/domain/status";
 import { PROPOSAL_MAX_VALUE, PROPOSAL_MESSAGES } from "@/domain/validation/proposal";
 import { fail, ok, type MarketDemandService, type Result } from "../contracts";
 import { isMalformedId } from "./campaigns";
-import type { DbClient, DbError } from "./client";
+import type { DbClient, DbError, DbResponse } from "./client";
 import { requireCompanyId } from "./companyShared";
 import { UNMASKED_CODES, failFrom, fromThrown, toServiceError } from "./errors";
+import {
+  earlierResponses,
+  isResponseAlreadySaved,
+  planDecline,
+  planProposal,
+  proposalNumbers,
+  RESPONSE_ALREADY_SAVED_MESSAGE,
+  shownResponse,
+  type ResponseWrite,
+} from "./rules/demandResponses";
+import { createRefusalReader, refusalFields, type RefusalReader } from "./rules/proposalRefusal";
 import { num, one, text, type Row } from "./resellerShared";
 
 export const MARKET_DEMANDS_LOAD_FAILED_MESSAGE = "Lecture des demandes générales impossible.";
@@ -69,14 +86,23 @@ export const PROPOSAL_USER_FACING_MESSAGES = [
   ESTIMATED_DELIVERY_NO_TIMEZONE_MESSAGE,
 ] as const;
 
+/** Messages ajoutés à la garde par la 054 (propositions terminées, ADR-110 et ADR-112), montrés de même. */
+export const REFUSAL_GUARD_MESSAGES = [
+  "Cette proposition a été refusée par le revendeur et ne peut plus être modifiée.",
+  "Cette proposition a été annulée et ne peut plus être modifiée.",
+  "Votre société a retiré cette proposition : elle ne peut plus être modifiée.",
+] as const;
+
 export function proposalErrorMessage(message: string | undefined | null, fallback: string): string {
-  return PROPOSAL_USER_FACING_MESSAGES.find((m) => message?.includes(m)) ?? fallback;
+  return [...PROPOSAL_USER_FACING_MESSAGES, ...REFUSAL_GUARD_MESSAGES].find((m) => message?.includes(m)) ?? fallback;
 }
 
 /** Refus d'une écriture : réseau et session gardés, message de la garde montré, technique masqué. */
 function writeFailure<T>(error: DbError, fallback: string): Result<T> {
   const mapped = toServiceError(error, fallback);
   if (UNMASKED_CODES.has(mapped.code)) return fail(mapped.code, mapped.message);
+  // Un collègue vient de répondre : la base n'accepte qu'une réponse en cours par société et par demande.
+  if (isResponseAlreadySaved(error)) return fail("VALIDATION", RESPONSE_ALREADY_SAVED_MESSAGE);
   return fail("VALIDATION", proposalErrorMessage(error.message, fallback));
 }
 
@@ -98,11 +124,22 @@ const RESPONSE_COLUMNS = `
         currency,
         message,
         estimated_delivery_date,
+        reseller_refused_at,
+        reseller_refusal_reason,
         created_at,
+        updated_at,
         production:productions (
           id,
           title
         )`;
+
+/** Réponses de la société relues juste avant une écriture (rules/demandResponses.ts). */
+export const RESPONSE_STATE_COLUMNS = `
+        id,
+        status,
+        unit_price,
+        reseller_refused_at,
+        created_at`;
 
 /** getCompanyGeneralDemands du Web. */
 export const MARKET_DEMAND_COLUMNS = `
@@ -158,8 +195,7 @@ export const MARKET_AGGREGATE_COLUMNS =
 /** Productions pouvant porter une proposition (page du Web). */
 export const PROPOSAL_PRODUCTION_COLUMNS = "id, title, expected_quantity, unit, status, product_id";
 
-function toResponse(r: Row | null): CompanyDemandResponse | null {
-  if (!r) return null;
+function toResponse(r: Row, numbers: ReadonlyMap<string, number>): CompanyDemandResponse | null {
   const id = text(r.id);
   const status = PROPOSAL_STATUSES.find((s) => s === r.status);
   if (!id || !status) return null;
@@ -173,11 +209,25 @@ function toResponse(r: Row | null): CompanyDemandResponse | null {
     message: text(r.message),
     productionTitle: text(one(r.production)?.title),
     createdAt: text(r.created_at) ?? "",
+    updatedAt: text(r.updated_at),
+    proposalNumber: numbers.get(id) ?? null,
     estimatedDeliveryDate: dateOnly(r.estimated_delivery_date),
+    ...refusalFields(r),
   };
 }
 
-export function toMarketDemand(row: Row, myResponse: CompanyDemandResponse | null, targetCompanyName: string | null): MarketDemand | null {
+/** Réponses de la société à une demande : l'actuelle, puis les précédentes (rules/demandResponses.ts). */
+type CompanyResponses = Pick<MarketDemand, "myResponse" | "earlierResponses">;
+function toCompanyResponses(mine: readonly Row[]): CompanyResponses {
+  const numbers = proposalNumbers(mine);
+  const shown = shownResponse(mine);
+  return {
+    myResponse: shown ? toResponse(shown, numbers) : null,
+    earlierResponses: earlierResponses(mine).map((r) => toResponse(r, numbers)).filter((r): r is CompanyDemandResponse => r !== null),
+  };
+}
+
+export function toMarketDemand(row: Row, responses: CompanyResponses, targetCompanyName: string | null): MarketDemand | null {
   const id = text(row.id);
   if (!id) return null;
   const product = one(row.product);
@@ -200,7 +250,7 @@ export function toMarketDemand(row: Row, myResponse: CompanyDemandResponse | nul
     notes: text(row.notes),
     createdAt: text(row.created_at) ?? "",
     targetCompanyName,
-    myResponse,
+    ...responses,
   };
 }
 
@@ -242,19 +292,22 @@ function toAggregate(a: Row): MarketAggregate | null {
 export async function readCompanyMarketDemands(
   db: DbClient,
   companyId: string,
-  targetCompanyName: string | null
+  targetCompanyName: string | null,
+  readWithRefusal: RefusalReader = createRefusalReader()
 ): Promise<{ data: MarketDemand[] } | { error: DbError }> {
-  const { data, error } = await db
-    .from("demands")
-    .select(MARKET_DEMAND_COLUMNS)
-    .or(`demand_type.eq.general,target_company_id.eq.${companyId}`)
-    .eq("status", "active")
-    .order("created_at", { ascending: false });
+  const { data, error } = await readWithRefusal(MARKET_DEMAND_COLUMNS, (columns) =>
+    db
+      .from("demands")
+      .select(columns)
+      .or(`demand_type.eq.general,target_company_id.eq.${companyId}`)
+      .eq("status", "active")
+      .order("created_at", { ascending: false })
+  );
   if (error) return { error };
   return {
     data: rows(data)
       .map((row) => {
-        const mine = toResponse(rows(row.responses).find((r) => r.company_id === companyId) ?? null);
+        const mine = toCompanyResponses(rows(row.responses).filter((r) => r.company_id === companyId));
         return toMarketDemand(row, mine, row.target_company_id === companyId ? targetCompanyName : null);
       })
       .filter((d): d is MarketDemand => d !== null && d.myResponse?.status !== "refused"),
@@ -264,6 +317,8 @@ export async function readCompanyMarketDemands(
 export const isUuid = (value: string) => UUID.test(value);
 
 export function createSupabaseMarketDemandService(db: DbClient): MarketDemandService {
+  const readWithRefusal = createRefusalReader();
+
   /** Lecture secondaire : `null` si elle échoue, jamais une liste vide (Lot 2C). */
   async function secondary<T>(run: () => PromiseLike<{ data: unknown; error: unknown }>, map: (r: Row) => T | null): Promise<T[] | null> {
     try {
@@ -296,6 +351,26 @@ export function createSupabaseMarketDemandService(db: DbClient): MarketDemandSer
       toProposalProduction
     );
 
+  /** Toutes les réponses de la société à une demande, sous RLS (politique demand_responses_select_policy). */
+  const ownResponses = (columns: string, demandId: string, companyId: string) =>
+    readWithRefusal(columns, (selection) =>
+      db.from("demand_responses").select(selection).eq("demand_id", demandId).eq("company_id", companyId)
+    );
+
+  /** Met à jour la réponse en cours, ou en ajoute une : jamais une proposition terminée. */
+  const saveResponse = (
+    write: ResponseWrite,
+    demandId: string,
+    companyId: string,
+    values: Record<string, unknown>
+  ): PromiseLike<DbResponse<unknown>> => {
+    const table = db.from("demand_responses");
+    const query = write.kind === "update"
+      ? table.update(values).eq("id", write.id)
+      : table.insert({ demand_id: demandId, company_id: companyId, ...values });
+    return query.select("id").single();
+  };
+
   return {
     async getOverview(): Promise<Result<MarketDemandsOverview>> {
       const company = await requireCompanyId(db, MARKET_DEMANDS_LOAD_FAILED_MESSAGE);
@@ -304,7 +379,7 @@ export function createSupabaseMarketDemandService(db: DbClient): MarketDemandSer
       if (!UUID.test(companyId)) return fail("UNKNOWN", MARKET_DEMANDS_LOAD_FAILED_MESSAGE);
       try {
         const name = await companyName(companyId);
-        const read = await readCompanyMarketDemands(db, companyId, name);
+        const read = await readCompanyMarketDemands(db, companyId, name, readWithRefusal);
         if ("error" in read) return failFrom(read.error, MARKET_DEMANDS_LOAD_FAILED_MESSAGE);
         const demands = read.data;
         const [aggregates, catalog, provinces, productions] = await Promise.all([
@@ -325,7 +400,7 @@ export function createSupabaseMarketDemandService(db: DbClient): MarketDemandSer
       }
     },
 
-    async getDemand(demandId: string): Promise<Result<MarketDemandDetail>> {
+    async getDemand(demandId: string): Promise<Result<MarketDemandDetail | ClosedMarketDemand>> {
       const company = await requireCompanyId(db, MARKET_DEMAND_LOAD_FAILED_MESSAGE);
       if (!company.ok) return company;
       const companyId = company.data;
@@ -335,7 +410,15 @@ export function createSupabaseMarketDemandService(db: DbClient): MarketDemandSer
           if (isMalformedId(error)) return fail("NOT_FOUND", MARKET_DEMAND_NOT_FOUND_MESSAGE);
           return failFrom(error, MARKET_DEMAND_LOAD_FAILED_MESSAGE);
         }
-        if (!data) return fail("NOT_FOUND", MARKET_DEMAND_NOT_FOUND_MESSAGE);
+        if (!data) {
+          // Demande générale terminée (illisible) : il reste les propositions que la société lui a envoyées.
+          const mine = await ownResponses(RESPONSE_COLUMNS, demandId, companyId);
+          if (mine.error) return failFrom(mine.error, MARKET_DEMAND_LOAD_FAILED_MESSAGE);
+          const { myResponse, earlierResponses: earlier } = toCompanyResponses(rows(mine.data));
+          return myResponse
+            ? ok({ closedDemandId: demandId, responses: [myResponse, ...earlier] })
+            : fail("NOT_FOUND", MARKET_DEMAND_NOT_FOUND_MESSAGE);
+        }
         const row = data as Row;
 
         const [name, productions, proposal, reseller, companyToday] = await Promise.all([
@@ -343,13 +426,8 @@ export function createSupabaseMarketDemandService(db: DbClient): MarketDemandSer
           productionsOf(companyId),
           (async () => {
             try {
-              const r = await db
-                .from("demand_responses")
-                .select(RESPONSE_COLUMNS)
-                .eq("demand_id", demandId)
-                .eq("company_id", companyId)
-                .maybeSingle();
-              return r.error ? { failed: true as const } : { failed: false as const, row: (r.data as Row | null) ?? null };
+              const r = await ownResponses(RESPONSE_COLUMNS, demandId, companyId);
+              return r.error ? { failed: true as const } : { failed: false as const, rows: rows(r.data) };
             } catch {
               return { failed: true as const };
             }
@@ -374,8 +452,8 @@ export function createSupabaseMarketDemandService(db: DbClient): MarketDemandSer
           })(),
         ]);
 
-        const myResponse = proposal.failed ? null : toResponse(proposal.row);
-        const demand = toMarketDemand(row, myResponse, text(one(row.target_company)?.name));
+        const responses = toCompanyResponses(proposal.failed ? [] : proposal.rows);
+        const demand = toMarketDemand(row, responses, text(one(row.target_company)?.name));
         if (!demand) return fail("NOT_FOUND", MARKET_DEMAND_NOT_FOUND_MESSAGE);
         return ok({ companyName: name, demand, reseller, productions, proposalUnavailable: proposal.failed, companyToday });
       } catch (thrown) {
@@ -383,22 +461,18 @@ export function createSupabaseMarketDemandService(db: DbClient): MarketDemandSer
       }
     },
 
-    /** refuseDemandAction du Web : réponse « refused » de la société, une seule par demande. */
+    /** refuseDemandAction du Web : réponse « refused » de la société ; une proposition en attente est retirée. */
     async refuse(demandId: string): Promise<Result<void>> {
       const company = await requireCompanyId(db, REFUSE_FAILED_MESSAGE);
       if (!company.ok) return company;
       if (!isUuid(demandId ?? "")) return fail("NOT_FOUND", MARKET_DEMAND_NOT_FOUND_MESSAGE);
       try {
-        const { error } = await db.from("demand_responses").upsert(
-          {
-            demand_id: demandId,
-            company_id: company.data,
-            production_id: null,
-            status: "refused",
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: "demand_id,company_id" }
-        );
+        const mine = await ownResponses(RESPONSE_STATE_COLUMNS, demandId, company.data);
+        if (mine.error) return writeFailure(mine.error, REFUSE_FAILED_MESSAGE);
+        const write = planDecline(rows(mine.data));
+        if (write.kind === "none") return ok(undefined);
+        // Base avec la 054 : les conditions d'une proposition retirée restent dans l'historique (garde).
+        const { error } = await saveResponse(write, demandId, company.data, { production_id: null, status: "refused" });
         if (error) return writeFailure(error, REFUSE_FAILED_MESSAGE);
         return ok(undefined);
       } catch (thrown) {
@@ -467,27 +541,21 @@ export function createSupabaseMarketDemandService(db: DbClient): MarketDemandSer
         // 3. Même produit (règle métier § 5, contrôlée aussi par la garde).
         if (text(prod.product_id) !== text(dem.product_id)) return fail("VALIDATION", PROPOSAL_PRODUCT_MISMATCH_MESSAGE);
 
-        // 4. Proposition (une par société et par demande ; unité de la production).
-        const saved = await db
-          .from("demand_responses")
-          .upsert(
-            {
-              demand_id: demandId,
-              company_id: companyId,
-              production_id: text(prod.id),
-              proposed_quantity: quantity,
-              unit: prod.unit ?? null,
-              unit_price: unitPrice,
-              currency,
-              message: input.message?.trim() || null,
-              estimated_delivery_date: estimatedDeliveryDate,
-              status: "proposed",
-              updated_at: new Date().toISOString(),
-            },
-            { onConflict: "demand_id,company_id" }
-          )
-          .select("id")
-          .single();
+        // 4. Proposition en attente modifiée, ou nouvelle proposition (unité de la production).
+        const mine = await ownResponses(RESPONSE_STATE_COLUMNS, demandId, companyId);
+        if (mine.error) return writeFailure(mine.error, PROPOSAL_FAILED_MESSAGE);
+        const write = planProposal(rows(mine.data), input.editedProposalId ?? null);
+        if (write.kind === "stale") return fail("VALIDATION", write.message);
+        const saved = await saveResponse(write, demandId, companyId, {
+          production_id: text(prod.id),
+          proposed_quantity: quantity,
+          unit: prod.unit ?? null,
+          unit_price: unitPrice,
+          currency,
+          message: input.message?.trim() || null,
+          estimated_delivery_date: estimatedDeliveryDate,
+          status: "proposed",
+        });
         if (saved.error) return writeFailure(saved.error, PROPOSAL_FAILED_MESSAGE);
         const responseId = text((saved.data as Row | null)?.id);
 

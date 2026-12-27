@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 
 import { colors, spacing } from "@/theme";
+import { KeyboardAwareScroll } from "./KeyboardAwareScroll";
 
 export interface ScreenProps {
   children: ReactNode;
@@ -15,7 +16,10 @@ export interface ScreenProps {
   backgroundColor?: string;
 }
 
-/** Conteneur d'écran : zones sûres, fond de l'application, clavier qui ne masque pas les champs. */
+/**
+ * Conteneur d'écran : zones sûres, fond de l'application, clavier qui ne masque pas les champs. Pour
+ * un formulaire avec ses actions fixées en bas, voir FormScreen.
+ */
 export function Screen({
   children,
   scroll = false,
@@ -24,23 +28,19 @@ export function Screen({
   backgroundColor,
 }: ScreenProps) {
   const background = backgroundColor ? { backgroundColor } : null;
-  const content = scroll ? (
-    <ScrollView
-      style={background}
-      contentContainerStyle={[styles.content, centered ? styles.centered : null]}
-      keyboardShouldPersistTaps="handled"
-    >
-      {children}
-    </ScrollView>
-  ) : (
-    <View style={[styles.content, styles.fill, background, centered ? styles.centered : null]}>{children}</View>
-  );
 
   return (
     <SafeAreaView edges={edges} style={[styles.fill, background]}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={[styles.fill, background]}>
-        {content}
-      </KeyboardAvoidingView>
+      {scroll ? (
+        <KeyboardAwareScroll
+          style={background}
+          contentContainerStyle={[styles.content, centered ? styles.centered : null]}
+        >
+          {children}
+        </KeyboardAwareScroll>
+      ) : (
+        <View style={[styles.content, styles.fill, background, centered ? styles.centered : null]}>{children}</View>
+      )}
     </SafeAreaView>
   );
 }

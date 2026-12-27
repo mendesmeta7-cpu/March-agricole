@@ -1,11 +1,22 @@
 import { useState } from "react";
-import { Alert, ScrollView, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
+import { StyleSheet, View } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { AlertCircle, Calendar, CheckCircle2, Layers, MapPin, ShieldCheck } from "lucide-react-native";
 
 import { DetailState } from "@/components/reseller";
-import { AppText, Button, Card, InfoRow, SelectField, StatusNotice, TextField } from "@/components/ui";
+import {
+  AppText,
+  Button,
+  Card,
+  FormScreen,
+  FormSection,
+  InfoRow,
+  NumberField,
+  Screen,
+  SelectField,
+  StatusNotice,
+  TextField,
+} from "@/components/ui";
 import { haptics } from "@/haptics";
 import {
   AVAILABILITY_UNKNOWN_LABEL,
@@ -21,13 +32,14 @@ import {
   type OrderInputErrors,
 } from "@/domain/validation/order";
 import { useOrderFormContext } from "@/hooks/reseller";
-import { formatDate, formatMoney, formatQuantity, formatQuantityWithUnit } from "@/lib/format";
+import { useDirtyForm } from "@/hooks/useLeaveGuard";
+import { formatDate, formatMoney, formatQuantity, formatQuantityWithUnit, unitLabel } from "@/lib/format";
 import { UNEXPECTED_ERROR } from "@/lib/resource";
 import { resellerRoutes } from "@/navigation/resellerRoutes";
 import { PreviewBanner } from "@/preview/PreviewBanner";
 import type { ServiceError } from "@/services";
 import { useServices } from "@/services/useServices";
-import { amber, colors, forest, gray, radius, spacing } from "@/theme";
+import { amber, colors, forest, gray, iconSize, radius, spacing } from "@/theme";
 
 /**
  * Passer une commande (OrderFormModal du Web), en plein écran : quantité, destination attribuée au
@@ -39,25 +51,20 @@ export default function OrderFormScreen() {
   const { campaignId } = useLocalSearchParams<{ campaignId: string }>();
   const { state, reload } = useOrderFormContext(String(campaignId ?? ""));
 
+  if (state.status === "success") return <OrderForm context={state.data} />;
   return (
-    <SafeAreaView edges={["bottom"]} style={styles.fill}>
-      {state.status === "success" ? (
-        <OrderForm context={state.data} />
-      ) : (
-        <ScrollView contentContainerStyle={styles.content}>
-          <PreviewBanner />
-          <DetailState
-            state={state}
-            onRetry={reload}
-            unavailableTitle="Formulaire de commande indisponible"
-            notFoundTitle="Campagne introuvable"
-            notFoundDescription="Cette campagne n'existe pas, n'est plus ouverte ou n'est pas accessible depuis votre compte."
-          >
-            {() => null}
-          </DetailState>
-        </ScrollView>
-      )}
-    </SafeAreaView>
+    <Screen edges={["bottom"]} scroll>
+      <PreviewBanner />
+      <DetailState
+        state={state}
+        onRetry={reload}
+        unavailableTitle="Formulaire de commande indisponible"
+        notFoundTitle="Campagne introuvable"
+        notFoundDescription="Cette campagne n'existe pas, n'est plus ouverte ou n'est pas accessible depuis votre compte."
+      >
+        {() => null}
+      </DetailState>
+    </Screen>
   );
 }
 
@@ -86,25 +93,11 @@ function OrderForm({ context }: { context: OrderFormContext }) {
   const [errors, setErrors] = useState<OrderInputErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<ServiceError | null>(null);
-  const [dirty, setDirty] = useState(false);
-
-  const touch = () => {
-    if (!dirty) setDirty(true);
-  };
-
-  // Protection de la saisie : retour (en-tête, geste, bouton Retour d'Android, « Annuler ») avec confirmation.
-  const disablePrevention = usePreventRemove(dirty, ({ repeat }) => {
-    Alert.alert("Abandonner la commande ?", "Votre saisie n'est pas enregistrée et sera perdue.", [
-      { text: "Continuer la saisie", style: "cancel" },
-      {
-        text: "Abandonner",
-        style: "destructive",
-        onPress: () => {
-          setDirty(false);
-          repeat();
-        },
-      },
-    ]);
+  const [attempt, setAttempt] = useState(0);
+  const { touch, release } = useDirtyForm({
+    title: "Abandonner la commande ?",
+    message: "Votre saisie n'est pas enregistrée et sera perdue.",
+    confirmLabel: "Abandonner la commande",
   });
 
   const quantity = parseQuantity(quantityText);
@@ -124,6 +117,7 @@ function OrderForm({ context }: { context: OrderFormContext }) {
     });
     if (!check.ok) {
       setErrors(check.errors);
+      setAttempt((n) => n + 1);
       haptics.warning();
       return;
     }
@@ -147,8 +141,7 @@ function OrderForm({ context }: { context: OrderFormContext }) {
     if (result.ok) {
       haptics.success();
       // Commande enregistrée : plus rien à protéger, le formulaire laisse place au détail.
-      setDirty(false);
-      disablePrevention();
+      release();
       router.replace(resellerRoutes.order(result.data.orderId, true));
       return;
     }
@@ -163,270 +156,262 @@ function OrderForm({ context }: { context: OrderFormContext }) {
     : AVAILABILITY_UNKNOWN_LABEL;
 
   return (
-    <>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <PreviewBanner />
-        <View style={styles.titleBlock}>
-          <AppText variant="title" accessibilityRole="header">
-            Passer une commande
-          </AppText>
-          <AppText variant="small" tone="muted">
-            {campaign.company.name} • {campaign.productName}
-          </AppText>
-        </View>
-
-        {!campaign.access.isEligible ? (
-          <StatusNotice
-            appear={false}
-            variant="unavailable"
-            title={`Cette campagne n'est pas disponible dans votre région (${provinceName})`}
-            description="La société ne dessert pas actuellement votre région de rattachement pour cette campagne."
-          />
-        ) : !orderable ? (
-          <StatusNotice
-            appear={false}
-            variant="unavailable"
-            title="Commande indisponible"
-            description={
-              !campaign.availability.known
-                ? ORDER_MESSAGES.availabilityUnknown
-                : campaign.access.message ?? "Cette campagne n'est pas ouverte à la commande actuellement."
-            }
-          />
-        ) : null}
-
-        <Card>
-          <View style={styles.recap}>
-            <View style={styles.recapHead}>
-              <AppText variant="label" style={styles.flex}>
-                {campaign.title}
-              </AppText>
-              <AppText variant="label" style={styles.price}>
-                {formatMoney(campaign.unitPrice, campaign.currency)} / {campaign.unit}
-              </AppText>
-            </View>
-            <View style={styles.line}>
-              <Layers size={14} color={gray[500]} />
-              <AppText
-                variant="caption"
-                tone="secondary"
-                style={[styles.flex, campaign.availability.known ? null : { color: amber[800] }]}
-              >
-                {campaign.availability.known ? `Stock restant réel : ${availabilityText}` : availabilityText}
-              </AppText>
-            </View>
-            <View style={styles.line}>
-              <MapPin size={14} color={gray[500]} />
-              <AppText variant="caption" tone="secondary" style={styles.flex}>
-                Votre région : {provinceName}
-              </AppText>
-            </View>
-          </View>
-        </Card>
-
-        <TextField
-          label={`Quantité à commander (${campaign.unit})`}
-          required
-          value={quantityText}
-          onChangeText={(value) => {
-            touch();
-            setQuantityText(value);
-            if (errors.quantity) setErrors((e) => ({ ...e, quantity: undefined }));
-          }}
-          keyboardType="decimal-pad"
-          placeholder={`Minimum : ${formatQuantity(minimum)} ${campaign.unit}`}
-          editable={orderable && !submitting}
-          error={errors.quantity}
-          helper={`Minimum requis : ${formatQuantityWithUnit(minimum, campaign.unit)} • Max disponible : ${
-            campaign.availability.known ? availabilityText : "momentanément indisponible"
-          }`}
-        />
-
-        <View style={styles.total} accessible accessibilityLabel={`Montant total de la commande : ${totalText}`}>
-          <View style={styles.flex}>
-            <AppText variant="caption" weight="bold" style={styles.totalLabel}>
-              Montant total de la commande
-            </AppText>
-            <AppText variant="caption" tone="secondary">
-              {quantity !== null ? formatQuantityWithUnit(quantity, campaign.unit) : "—"} ×{" "}
-              {formatMoney(campaign.unitPrice, campaign.currency)}/{campaign.unit}
-            </AppText>
-          </View>
-          <AppText variant="lead" weight="bold" style={styles.price}>
-            {totalText}
-          </AppText>
-        </View>
-
-        <View style={styles.section}>
-          <View style={styles.line}>
-            <MapPin size={16} color={forest[700]} />
-            <AppText variant="label" accessibilityRole="header" style={styles.flex}>
-              Destination & dépôt de retrait pour votre région
-            </AppText>
-          </View>
-
-          {destination ? (
-            <>
-              <Card padding="sm">
-                <View style={styles.recap}>
-                  <InfoRow
-                    label="Destination assignée à votre territoire"
-                    value={`${destination.cityName} (${provinceName})`}
-                    layout="stacked"
-                  />
-                  <InfoRow
-                    label="Date d'arrivée prévue"
-                    icon={<Calendar size={14} color={gray[500]} />}
-                    value={destination.expectedArrivalDate ? formatDate(destination.expectedArrivalDate, "long") : "Date à confirmer"}
-                  />
-                </View>
-              </Card>
-              {destination.depots.length > 0 ? (
-                <SelectField
-                  label={`Point / Dépôt de retrait (${destination.cityName})`}
-                  required
-                  value={depotId ?? ""}
-                  onChange={(value) => {
-                    touch();
-                    setDepotId(value);
-                    setAddress(depotAddress(destination, value) ?? "");
-                    if (errors.depot) setErrors((e) => ({ ...e, depot: undefined }));
-                  }}
-                  options={destination.depots.map((d) => ({ value: d.id, label: `${d.name} — ${d.commune}` }))}
-                  disabled={!orderable || submitting}
-                  error={errors.depot}
-                />
-              ) : (
-                <AppText variant="small" tone="muted">
-                  Aucun dépôt spécifique répertorié. L'enlèvement s'effectuera au dépôt central de la destination.
-                </AppText>
-              )}
-              {selectedDepot ? (
-                <View style={styles.depot}>
-                  <AppText variant="small" weight="semibold">
-                    {selectedDepot.name}
-                  </AppText>
-                  <AppText variant="caption" tone="secondary">
-                    Commune : {selectedDepot.commune}
-                    {selectedDepot.quartier ? ` • Quartier : ${selectedDepot.quartier}` : ""}
-                  </AppText>
-                  <AppText variant="caption" tone="secondary">
-                    Adresse / Rue : {selectedDepot.address}
-                  </AppText>
-                  {selectedDepot.complement ? (
-                    <AppText variant="caption" tone="muted">
-                      Repère : {selectedDepot.complement}
-                    </AppText>
-                  ) : null}
-                </View>
-              ) : null}
-            </>
-          ) : (
-            <>
-              <TextField
-                label="Ville / Siège de livraison"
-                value={city}
-                onChangeText={(v) => {
-                  touch();
-                  setCity(v);
-                }}
-                placeholder="Ex : Kinshasa, Matadi..."
-                autoComplete="postal-address-locality"
-                editable={orderable && !submitting}
-              />
-              <TextField label="Province de rattachement" value={provinceName} editable={false} />
-              <TextField
-                label="Adresse ou entrepôt de livraison"
-                value={address}
-                onChangeText={(v) => {
-                  touch();
-                  setAddress(v);
-                }}
-                placeholder="Ex : Hangar N°4, Marché Central..."
-                autoComplete="street-address"
-                editable={orderable && !submitting}
-              />
-            </>
-          )}
-
-          <TextField
-            label="Instructions particulières / Notes pour la société"
-            optional
-            multiline
-            value={notes}
-            onChangeText={(v) => {
-              touch();
-              setNotes(v);
-            }}
-            placeholder="Précisions de conditionnement, créneau horaire souhaité..."
-            editable={orderable && !submitting}
-          />
-        </View>
-
-        <View style={styles.guarantee}>
-          <ShieldCheck size={16} color={forest[700]} />
-          <AppText variant="caption" style={[styles.flex, { color: forest[900] }]}>
-            <AppText variant="caption" weight="bold" style={{ color: forest[900] }}>
-              Stock réservé
-            </AppText>{" "}
-            : la validation de cette commande réserve les{" "}
-            {quantity !== null ? formatQuantityWithUnit(quantity, campaign.unit) : `— ${campaign.unit}`} sur le stock de
-            la société, pour votre commande.
-          </AppText>
-        </View>
-
-        {errors.form ? <StatusNotice variant="error" title="Commande impossible" description={errors.form} /> : null}
-        {submitError ? (
+    <FormScreen
+      errorKey={attempt}
+      notice={
+        errors.form ? (
+          <StatusNotice variant="error" title="Commande impossible" description={errors.form} />
+        ) : submitError ? (
           <StatusNotice
             variant={submitError.code === "NOT_CONNECTED" ? "notConnected" : "error"}
             title={submitError.code === "NOT_CONNECTED" ? "Commande non envoyée" : "La commande n'a pas été enregistrée"}
             description={submitError.message}
           />
-        ) : null}
-      </ScrollView>
+        ) : null
+      }
+      primary={
+        <>
+          <View style={styles.footerTotal}>
+            <AppText variant="caption" tone="muted">
+              Montant total
+            </AppText>
+            <AppText variant="lead" weight="bold" style={styles.price}>
+              {totalText}
+            </AppText>
+          </View>
+          <Button
+            label={
+              !campaign.access.isEligible
+                ? "Non disponible dans votre région"
+                : !orderable
+                  ? "Commande indisponible"
+                  : "Confirmer la commande"
+            }
+            size="lg"
+            fullWidth
+            disabled={!orderable}
+            loading={submitting}
+            loadingLabel="Réservation en cours..."
+            leftIcon={
+              orderable ? <CheckCircle2 size={18} color={colors.onPrimary} /> : <AlertCircle size={18} color={gray[500]} />
+            }
+            onPress={() => void submit()}
+          />
+        </>
+      }
+      secondary={
+        <Button label="Annuler" variant="ghost" fullWidth disabled={submitting} onPress={() => router.back()} />
+      }
+    >
+      <PreviewBanner />
+      <View style={styles.titleBlock}>
+        <AppText variant="title" accessibilityRole="header">
+          Passer une commande
+        </AppText>
+        <AppText variant="small" tone="muted">
+          {campaign.company.name} • {campaign.productName}
+        </AppText>
+      </View>
 
-      <View style={styles.footer}>
-        <View style={styles.footerTotal}>
-          <AppText variant="caption" tone="muted">
-            Montant total
+      {!campaign.access.isEligible ? (
+        <StatusNotice
+          appear={false}
+          variant="unavailable"
+          title={`Cette campagne n'est pas disponible dans votre région (${provinceName})`}
+          description="La société ne dessert pas actuellement votre région de rattachement pour cette campagne."
+        />
+      ) : !orderable ? (
+        <StatusNotice
+          appear={false}
+          variant="unavailable"
+          title="Commande indisponible"
+          description={
+            !campaign.availability.known
+              ? ORDER_MESSAGES.availabilityUnknown
+              : campaign.access.message ?? "Cette campagne n'est pas ouverte à la commande actuellement."
+          }
+        />
+      ) : null}
+
+      <Card>
+        <View style={styles.recap}>
+          <View style={styles.recapHead}>
+            <AppText variant="label" style={styles.flex}>
+              {campaign.title}
+            </AppText>
+            <AppText variant="label" style={styles.price}>
+              {formatMoney(campaign.unitPrice, campaign.currency)} / {unitLabel(campaign.unit)}
+            </AppText>
+          </View>
+          <View style={styles.line}>
+            <Layers size={14} color={gray[500]} />
+            <AppText
+              variant="caption"
+              tone="secondary"
+              style={[styles.flex, campaign.availability.known ? null : { color: amber[800] }]}
+            >
+              {campaign.availability.known ? `Stock restant réel : ${availabilityText}` : availabilityText}
+            </AppText>
+          </View>
+          <View style={styles.line}>
+            <MapPin size={14} color={gray[500]} />
+            <AppText variant="caption" tone="secondary" style={styles.flex}>
+              Votre région : {provinceName}
+            </AppText>
+          </View>
+        </View>
+      </Card>
+
+      <NumberField
+        label={`Quantité à commander (${unitLabel(campaign.unit)})`}
+        required
+        value={quantityText}
+        onChangeText={(value) => {
+          touch();
+          setQuantityText(value);
+          if (errors.quantity) setErrors((e) => ({ ...e, quantity: undefined }));
+        }}
+        unit={unitLabel(campaign.unit)}
+        placeholder={`Minimum : ${formatQuantityWithUnit(minimum, campaign.unit)}`}
+        editable={orderable && !submitting}
+        error={errors.quantity}
+        helper={`Minimum requis : ${formatQuantityWithUnit(minimum, campaign.unit)} • Max disponible : ${
+          campaign.availability.known ? availabilityText : "momentanément indisponible"
+        }`}
+      />
+
+      <View style={styles.total} accessible accessibilityLabel={`Montant total de la commande : ${totalText}`}>
+        <View style={styles.flex}>
+          <AppText variant="caption" weight="bold" style={styles.totalLabel}>
+            Montant total de la commande
           </AppText>
-          <AppText variant="lead" weight="bold" style={styles.price}>
-            {totalText}
+          <AppText variant="caption" tone="secondary">
+            {quantity !== null ? formatQuantityWithUnit(quantity, campaign.unit) : "—"} ×{" "}
+            {formatMoney(campaign.unitPrice, campaign.currency)}/{unitLabel(campaign.unit)}
           </AppText>
         </View>
-        <Button
-          label={
-            !campaign.access.isEligible
-              ? "Non disponible dans votre région"
-              : !orderable
-                ? "Commande indisponible"
-                : "Confirmer la commande"
-          }
-          size="lg"
-          fullWidth
-          disabled={!orderable}
-          loading={submitting}
-          loadingLabel="Réservation en cours..."
-          leftIcon={
-            orderable ? <CheckCircle2 size={18} color={colors.onPrimary} /> : <AlertCircle size={18} color={gray[500]} />
-          }
-          onPress={() => void submit()}
-        />
-        <Button
-          label="Annuler"
-          variant="ghost"
-          fullWidth
-          disabled={submitting}
-          onPress={() => router.back()}
-        />
+        <AppText variant="lead" weight="bold" style={styles.price}>
+          {totalText}
+        </AppText>
       </View>
-    </>
+
+      <FormSection
+        title="Destination & dépôt de retrait pour votre région"
+        icon={<MapPin size={iconSize.md} color={forest[700]} />}
+      >
+        {destination ? (
+          <>
+            <View style={styles.recap}>
+              <InfoRow
+                label="Destination assignée à votre territoire"
+                value={`${destination.cityName} (${provinceName})`}
+                layout="stacked"
+              />
+              <InfoRow
+                label="Date d'arrivée prévue"
+                icon={<Calendar size={14} color={gray[500]} />}
+                value={destination.expectedArrivalDate ? formatDate(destination.expectedArrivalDate, "long") : "Date à confirmer"}
+              />
+            </View>
+            {destination.depots.length > 0 ? (
+              <SelectField
+                label={`Point / Dépôt de retrait (${destination.cityName})`}
+                required
+                value={depotId ?? ""}
+                onChange={(value) => {
+                  touch();
+                  setDepotId(value);
+                  setAddress(depotAddress(destination, value) ?? "");
+                  if (errors.depot) setErrors((e) => ({ ...e, depot: undefined }));
+                }}
+                options={destination.depots.map((d) => ({ value: d.id, label: `${d.name} — ${d.commune}` }))}
+                disabled={!orderable || submitting}
+                error={errors.depot}
+              />
+            ) : (
+              <AppText variant="small" tone="muted">
+                Aucun dépôt spécifique répertorié. L'enlèvement s'effectuera au dépôt central de la destination.
+              </AppText>
+            )}
+            {selectedDepot ? (
+              <View style={styles.depot}>
+                <AppText variant="small" weight="semibold">
+                  {selectedDepot.name}
+                </AppText>
+                <AppText variant="caption" tone="secondary">
+                  Commune : {selectedDepot.commune}
+                  {selectedDepot.quartier ? ` • Quartier : ${selectedDepot.quartier}` : ""}
+                </AppText>
+                <AppText variant="caption" tone="secondary">
+                  Adresse / Rue : {selectedDepot.address}
+                </AppText>
+                {selectedDepot.complement ? (
+                  <AppText variant="caption" tone="muted">
+                    Repère : {selectedDepot.complement}
+                  </AppText>
+                ) : null}
+              </View>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <TextField
+              label="Ville / Siège de livraison"
+              value={city}
+              onChangeText={(v) => {
+                touch();
+                setCity(v);
+              }}
+              placeholder="Ex : Kinshasa, Matadi..."
+              autoComplete="postal-address-locality"
+              editable={orderable && !submitting}
+            />
+            <TextField label="Province de rattachement" value={provinceName} editable={false} />
+            <TextField
+              label="Adresse ou entrepôt de livraison"
+              value={address}
+              onChangeText={(v) => {
+                touch();
+                setAddress(v);
+              }}
+              placeholder="Ex : Hangar N°4, Marché Central..."
+              autoComplete="street-address"
+              editable={orderable && !submitting}
+            />
+          </>
+        )}
+
+        <TextField
+          label="Instructions particulières / Notes pour la société"
+          optional
+          multiline
+          value={notes}
+          onChangeText={(v) => {
+            touch();
+            setNotes(v);
+          }}
+          placeholder="Précisions de conditionnement, créneau horaire souhaité..."
+          editable={orderable && !submitting}
+        />
+      </FormSection>
+
+      <View style={styles.guarantee}>
+        <ShieldCheck size={16} color={forest[700]} />
+        <AppText variant="caption" style={[styles.flex, { color: forest[900] }]}>
+          <AppText variant="caption" weight="bold" style={{ color: forest[900] }}>
+            Stock réservé
+          </AppText>{" "}
+          : la validation de cette commande réserve les{" "}
+          {quantity !== null ? formatQuantityWithUnit(quantity, campaign.unit) : `— ${unitLabel(campaign.unit)}`} sur le stock de
+          la société, pour votre commande.
+        </AppText>
+      </View>
+
+    </FormScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg },
   flex: { flex: 1 },
   titleBlock: { gap: spacing.xs },
   recap: { gap: spacing.sm },
@@ -444,7 +429,6 @@ const styles = StyleSheet.create({
     backgroundColor: forest[50],
   },
   totalLabel: { color: forest[900], textTransform: "uppercase", letterSpacing: 0.5 },
-  section: { gap: spacing.md },
   depot: {
     gap: 2,
     padding: spacing.md,
@@ -461,15 +445,6 @@ const styles = StyleSheet.create({
     backgroundColor: forest[50],
     borderWidth: 1,
     borderColor: forest[100],
-  },
-  footer: {
-    gap: spacing.xs,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.surface,
   },
   footerTotal: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" },
 });

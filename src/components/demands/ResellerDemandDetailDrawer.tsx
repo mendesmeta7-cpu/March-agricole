@@ -3,6 +3,8 @@
 import { DemandItem } from "@/lib/queries/demands";
 import { Drawer } from "@/components/ui/Drawer";
 import DemandStatusBadge from "./DemandStatusBadge";
+import ReceivedProposalBadge, { DECLINED_WITHOUT_OFFER, hasOffer } from "./ReceivedProposalBadge";
+import { proposalNumbers } from "@/lib/utils/demandResponses";
 import Button from "@/components/ui/Button";
 import {
   Package,
@@ -63,6 +65,7 @@ export default function ResellerDemandDetailDrawer({
   const isProductionDemand = demand.demand_type === "production";
   const responses = demand.responses || [];
   const responsesCount = responses.length;
+  const numbers = proposalNumbers(responses);
   const hasPeriod = demand.target_period_start || demand.target_period_end;
 
   return (
@@ -356,6 +359,8 @@ export default function ResellerDemandDetailDrawer({
             <div className="space-y-2.5">
               {responses.map((resp) => {
                 const totalAmount = (resp.proposed_quantity || 0) * (resp.unit_price || 0);
+                const number = numbers.get(resp.id);
+                const offer = hasOffer(resp);
                 return (
                   <div
                     key={resp.id}
@@ -366,19 +371,19 @@ export default function ResellerDemandDetailDrawer({
                         <p className="font-bold text-gray-950 truncate">
                           {resp.company?.name || "Société"}
                         </p>
+                        {number && <p className="text-xs font-semibold text-gray-700">Proposition n° {number}</p>}
                         <p className="text-xs text-gray-500">
-                          Production : {resp.production?.title || "non précisée"}
+                          {offer ? `Production : ${resp.production?.title || "non précisée"}` : DECLINED_WITHOUT_OFFER}
                         </p>
                       </div>
-                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 shrink-0">
-                        {resp.status === "ordered" ? "Commandée" : resp.status === "proposed" ? "Disponible" : resp.status}
-                      </span>
+                      <ReceivedProposalBadge response={resp} summary />
                     </div>
 
+                    {offer && (
                     <div className="grid grid-cols-3 gap-2 p-2 rounded-lg bg-gray-50 text-[11px]">
                       <div>
                         <span className="text-gray-500 block text-xs">Volume proposé</span>
-                        <strong className="text-gray-900">{resp.proposed_quantity} {demand.unit}</strong>
+                        <strong className="text-gray-900">{resp.proposed_quantity} {resp.unit || demand.unit}</strong>
                       </div>
                       <div>
                         <span className="text-gray-500 block text-xs">Prix unitaire</span>
@@ -389,6 +394,7 @@ export default function ResellerDemandDetailDrawer({
                         <strong className="text-earth-900">{formatMoney(totalAmount, resp.currency)}</strong>
                       </div>
                     </div>
+                    )}
                     {/* MP-1 : date de livraison estimée par la société (facultative) */}
                     {formatEstimatedDeliveryDate(resp.estimated_delivery_date) && (
                       <p className="text-[11px] text-gray-600">

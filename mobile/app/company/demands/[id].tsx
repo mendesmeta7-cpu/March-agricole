@@ -1,11 +1,11 @@
-import { useCallback, useRef } from "react";
 import { StyleSheet, View } from "react-native";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   Building2,
   Calendar,
   CheckCircle2,
   FileText,
+  History,
   Info,
   MapPin,
   Package,
@@ -14,80 +14,123 @@ import {
   Sprout,
 } from "lucide-react-native";
 
-import { Chip, DetailSection, DetailState, MediaImage } from "@/components/reseller";
-import { AppText, Button, InfoRow, Screen, StatusNotice } from "@/components/ui";
+import { CompanyProposalCard } from "@/components/company";
+import { Chip, DetailPage, DetailSection, MediaImage } from "@/components/reseller";
+import { AppText, Button, DetailScreen, StatusNotice, type DetailRefresh } from "@/components/ui";
 import { demandReference } from "@/domain/demands";
 import {
   DEMAND_DETAIL_TEXTS,
   PROPOSAL_TEXTS,
+  SUCCESSIVE_TEXTS,
+  awaitsProposal,
   compatibleLabel,
   demandResellerTypeLabel,
   eligibleProductions,
-  responseDisplay,
-  responseHasTerms,
-  responseWithoutTermsText,
-  type CompanyDemandResponse,
-  type MarketDemand,
+  isClosedMarketDemand,
+  type ClosedMarketDemand,
   type MarketDemandDetail,
 } from "@/domain/marketDemands";
-import { formatEstimatedDeliveryDate } from "@/domain/estimatedDeliveryDate";
 import { statusLabel } from "@/domain/status";
 import { useMarketDemand } from "@/hooks/company";
-import { formatDate, formatMoney, formatQuantity, formatQuantityWithUnit, unitLabel } from "@/lib/format";
+import { useReloadOnFocus } from "@/hooks/useReloadOnFocus";
+import { formatDate, formatQuantity, formatQuantityWithUnit, unitLabel } from "@/lib/format";
 import { companyRoutes } from "@/navigation/companyRoutes";
 import { PreviewBanner } from "@/preview/PreviewBanner";
-import { amber, colors, earth, emerald, forest, gray, radius, rose, spacing } from "@/theme";
+import { amber, colors, earth, emerald, forest, gray, radius, spacing } from "@/theme";
 
 /**
  * Fiche d'une demande pour la Société (CompanyDemandDetailView du Web) : produit, quantité,
- * destination, période, précisions et profil du revendeur ; puis la réponse déjà enregistrée par la
- * société, ou l'accès au formulaire de proposition. Une réponse existante illisible bloque la
- * proposition, comme sur le Web (aucune proposition en double).
+ * destination, période, précisions et profil du revendeur ; puis la réponse de la société, l'accès au
+ * formulaire de proposition, fixé en bas, et ses réponses précédentes. Après un refus du revendeur, elle
+ * peut proposer de nouveau (054, ADR-112). Une réponse existante illisible bloque la proposition, comme
+ * sur le Web (aucune proposition en double). Demande générale terminée, que la société ne lit plus : ses
+ * propositions restent consultables.
  */
 export default function CompanyDemandScreen() {
   const { id, avis } = useLocalSearchParams<{ id: string; avis?: string }>();
   const { state, reload } = useMarketDemand(String(id ?? ""));
 
   // Relecture au retour sur l'écran (après une proposition).
-  const firstFocus = useRef(true);
-  useFocusEffect(
-    useCallback(() => {
-      if (firstFocus.current) {
-        firstFocus.current = false;
-        return;
-      }
-      reload();
-    }, [reload])
-  );
+  useReloadOnFocus(reload);
 
   return (
-    <Screen edges={["bottom"]} scroll>
-      <PreviewBanner />
-      {typeof avis === "string" && avis ? (
-        <StatusNotice variant="info" title={PROPOSAL_TEXTS.successTitle} description={avis} />
-      ) : null}
-      <DetailState
-        state={state}
-        onRetry={reload}
-        unavailableTitle="Demande indisponible"
-        notFoundTitle="Demande introuvable"
-        notFoundDescription="Cette demande n'existe pas ou n'est pas visible pour votre société."
-      >
-        {(detail) => <DemandContent detail={detail} onRetry={reload} />}
-      </DetailState>
-    </Screen>
+    <DetailPage
+      state={state}
+      onRetry={reload}
+      unavailableTitle="Demande indisponible"
+      notFoundTitle="Demande introuvable"
+      notFoundDescription="Cette demande n'existe pas ou n'est pas visible pour votre société."
+    >
+      {(read, refresh) =>
+        isClosedMarketDemand(read) ? (
+          <ClosedDemand closed={read} refresh={refresh} />
+        ) : (
+          <DemandContent detail={read} sent={typeof avis === "string" && avis ? avis : null} refresh={refresh} />
+        )
+      }
+    </DetailPage>
   );
 }
 
-function DemandContent({ detail, onRetry }: { detail: MarketDemandDetail; onRetry: () => void }) {
-  const { demand, reseller } = detail;
+function ClosedDemand({ closed, refresh }: { closed: ClosedMarketDemand; refresh: DetailRefresh }) {
+  return (
+    <DetailScreen refresh={refresh}>
+      <PreviewBanner />
+      <View style={styles.titleBlock}>
+        <AppText variant="caption" tone="muted">
+          Demande {demandReference(closed.closedDemandId)}
+        </AppText>
+        <AppText variant="title" accessibilityRole="header">
+          {SUCCESSIVE_TEXTS.closedTitle}
+        </AppText>
+        <AppText variant="small" tone="muted">
+          {SUCCESSIVE_TEXTS.closedDescription}
+        </AppText>
+      </View>
+      {closed.responses.map((response) => (
+        <CompanyProposalCard key={response.id} response={response} hasHistory={closed.responses.length > 1} />
+      ))}
+    </DetailScreen>
+  );
+}
+
+function DemandContent({
+  detail,
+  sent,
+  refresh,
+}: {
+  detail: MarketDemandDetail;
+  /** Message d'arrivée après l'envoi de la proposition. */
+  sent: string | null;
+  refresh: DetailRefresh;
+}) {
+  const router = useRouter();
+  const { demand, reseller, productions, proposalUnavailable } = detail;
+  const matching = productions ? eligibleProductions(productions, demand.productId) : null;
+  // Une réponse en cours, ou qui n'a pas pu être vérifiée, exclut une nouvelle proposition.
+  const canPropose = awaitsProposal(demand) && !proposalUnavailable && matching !== null && matching.length > 0;
   const quantityText = formatQuantityWithUnit(demand.quantity, demand.unit);
   const period = demand.periodStart
     ? `${formatDate(demand.periodStart, "long")} → ${demand.periodEnd ? formatDate(demand.periodEnd, "long") : "Non précisée"}`
     : DEMAND_DETAIL_TEXTS.periodFallback;
 
   return (
-    <>
+    <DetailScreen
+      refresh={refresh}
+      primary={
+        canPropose ? (
+          <Button
+            label={demand.myResponse ? SUCCESSIVE_TEXTS.newAction : PROPOSAL_TEXTS.title}
+            fullWidth
+            leftIcon={<Send size={18} color={colors.onPrimary} />}
+            onPress={() => router.push(companyRoutes.propose(demand.id))}
+          />
+        ) : undefined
+      }
+    >
+      <PreviewBanner />
+      {sent ? <StatusNotice variant="success" title={PROPOSAL_TEXTS.successTitle} description={sent} /> : null}
+
       <View style={styles.titleBlock}>
         <AppText variant="caption" tone="muted">
           Examen de la demande {demandReference(demand.id)}
@@ -109,6 +152,8 @@ function DemandContent({ detail, onRetry }: { detail: MarketDemandDetail; onRetr
           />
         </View>
       </View>
+
+      <Answers detail={detail} matching={matching} onRetry={refresh.reload} />
 
       <DetailSection title="Fiche de la demande" icon={<FileText size={18} color={forest[700]} />}>
         <View style={styles.product}>
@@ -206,17 +251,20 @@ function DemandContent({ detail, onRetry }: { detail: MarketDemandDetail; onRetr
         </View>
       </DetailSection>
 
-      <ProposalBlock detail={detail} onRetry={onRetry} />
-    </>
+    </DetailScreen>
   );
 }
 
-/** Colonne de droite du Web : réponse enregistrée, blocage, ou formulaire de proposition. */
-function ProposalBlock({ detail, onRetry }: { detail: MarketDemandDetail; onRetry: () => void }) {
-  const router = useRouter();
-  const { demand, productions, proposalUnavailable } = detail;
+interface AnswersProps {
+  detail: MarketDemandDetail;
+  matching: ReturnType<typeof eligibleProductions> | null;
+  onRetry: () => void;
+}
 
-  if (demand.myResponse) return <ResponseCard response={demand.myResponse} demand={demand} />;
+/** Colonne de droite du Web : réponse actuelle, ce qu'il faut pour proposer, puis réponses précédentes. */
+function Answers({ detail, matching, onRetry }: AnswersProps) {
+  const { demand, proposalUnavailable } = detail;
+  const { myResponse, earlierResponses } = demand;
 
   if (proposalUnavailable) {
     return (
@@ -229,10 +277,31 @@ function ProposalBlock({ detail, onRetry }: { detail: MarketDemandDetail; onRetr
     );
   }
 
-  const matching = productions ? eligibleProductions(productions, demand.productId) : null;
-
+  const hasHistory = earlierResponses.length > 0;
   return (
-    <DetailSection title={DEMAND_DETAIL_TEXTS.formTitle} icon={<Send size={18} color={earth[800]} />}>
+    <>
+      {myResponse ? <CompanyProposalCard response={myResponse} demandUnit={demand.unit} hasHistory={hasHistory} /> : null}
+      {awaitsProposal(demand) ? <ProposeSection detail={detail} matching={matching} onRetry={onRetry} /> : null}
+      {!myResponse && demand.status !== "active" ? (
+        <StatusNotice appear={false} variant="info" title={SUCCESSIVE_TEXTS.notOpenTitle} description={SUCCESSIVE_TEXTS.notOpen} />
+      ) : null}
+      {hasHistory ? (
+        <DetailSection title={SUCCESSIVE_TEXTS.historyTitle(earlierResponses.length)} icon={<History size={18} color={earth[800]} />}>
+          {earlierResponses.map((response) => (
+            <CompanyProposalCard key={response.id} response={response} demandUnit={demand.unit} hasHistory />
+          ))}
+        </DetailSection>
+      ) : null}
+    </>
+  );
+}
+
+/** Productions compatibles, ou ce qui empêche de proposer ; le bouton est fixé en bas de l'écran. */
+function ProposeSection({ detail: { demand }, matching, onRetry }: AnswersProps) {
+  const router = useRouter();
+  const again = demand.myResponse !== null;
+  return (
+    <DetailSection title={again ? SUCCESSIVE_TEXTS.newTitle : DEMAND_DETAIL_TEXTS.formTitle} icon={<Send size={18} color={earth[800]} />}>
       {matching === null ? (
         <StatusNotice
           variant="unavailable"
@@ -267,69 +336,11 @@ function ProposalBlock({ detail, onRetry }: { detail: MarketDemandDetail; onRetr
             </AppText>
           </View>
           <AppText variant="caption" tone="muted">
-            {PROPOSAL_TEXTS.description}
+            {again ? SUCCESSIVE_TEXTS.newDescription : PROPOSAL_TEXTS.description}
           </AppText>
-          <Button
-            label={PROPOSAL_TEXTS.title}
-            fullWidth
-            leftIcon={<Send size={18} color={colors.onPrimary} />}
-            onPress={() => router.push(companyRoutes.propose(demand.id))}
-          />
         </>
       )}
     </DetailSection>
-  );
-}
-
-function ResponseCard({ response, demand }: { response: CompanyDemandResponse; demand: MarketDemand }) {
-  const display = responseDisplay(response.status);
-  const hasTerms = responseHasTerms(response);
-  const unit = response.unit || demand.unit;
-  const tone =
-    display.tone === "danger"
-      ? { border: rose[200], bg: rose[50] }
-      : display.tone === "neutral"
-        ? { border: gray[200], bg: gray[50] }
-        : { border: emerald[200], bg: emerald[50] };
-
-  return (
-    <View style={[styles.response, { borderColor: tone.border, backgroundColor: tone.bg }]}>
-      <View style={styles.row}>
-        <CheckCircle2 size={18} color={emerald[700]} />
-        <AppText variant="label" style={styles.flex} accessibilityRole="header">
-          {display.title}
-        </AppText>
-      </View>
-      {hasTerms ? (
-        <>
-          <InfoRow label={DEMAND_DETAIL_TEXTS.termsQuantity} value={formatQuantityWithUnit(response.proposedQuantity, unit)} emphasis />
-          <InfoRow label={DEMAND_DETAIL_TEXTS.termsPrice} value={`${formatMoney(response.unitPrice, response.currency)}/${unit}`} emphasis />
-          <InfoRow
-            label={DEMAND_DETAIL_TEXTS.termsTotal}
-            value={formatMoney(response.proposedQuantity * response.unitPrice, response.currency)}
-            emphasis
-          />
-          {response.productionTitle ? (
-            <InfoRow label={DEMAND_DETAIL_TEXTS.termsProduction} value={response.productionTitle} layout="stacked" />
-          ) : null}
-          {formatEstimatedDeliveryDate(response.estimatedDeliveryDate) ? (
-            <InfoRow label="Livraison estimée" value={formatEstimatedDeliveryDate(response.estimatedDeliveryDate) ?? ""} />
-          ) : null}
-        </>
-      ) : (
-        <AppText variant="small" tone="secondary">
-          {responseWithoutTermsText(response.status)}
-        </AppText>
-      )}
-      {response.message ? (
-        <AppText variant="caption" tone="secondary" style={styles.message}>
-          « {response.message} »
-        </AppText>
-      ) : null}
-      <View style={styles.badgeRow}>
-        <Chip label={display.badge} tone={display.tone === "danger" ? "danger" : display.tone === "neutral" ? "neutral" : "forest"} />
-      </View>
-    </View>
   );
 }
 
@@ -389,14 +400,4 @@ const styles = StyleSheet.create({
     borderColor: amber[200],
     backgroundColor: amber[50],
   },
-  response: { gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1 },
-  message: {
-    fontStyle: "italic",
-    padding: spacing.sm,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: emerald[200],
-    backgroundColor: colors.surface,
-  },
-  badgeRow: { flexDirection: "row", justifyContent: "center" },
 });
